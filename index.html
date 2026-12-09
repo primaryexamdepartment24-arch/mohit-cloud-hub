@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -5,113 +6,258 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#090f1d">
 <title>Mohit Cloud Hub</title>
-<style>
-:root{color-scheme:dark;--bg:#080e1b;--panel:#111b2d;--panel2:#17243a;--line:#263650;--text:#edf4ff;--muted:#9aabc4;--accent:#65b7ff;--accent2:#8b7cff}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#172d50 0,transparent 38%),var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100vh}
-.wrap{max-width:980px;margin:auto;padding:22px 16px 48px}.hero{background:linear-gradient(125deg,#152d4e,#171d39 65%,#29234a);border:1px solid #304565;border-radius:24px;padding:24px;box-shadow:0 18px 55px #0005}
-.brand{display:flex;align-items:center;gap:12px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(135deg,#67c6ff,#8d7bff);display:grid;place-items:center;color:#071326;font-size:25px;font-weight:900}.eyebrow{font-size:11px;letter-spacing:2px;color:#b8cce8;text-transform:uppercase}.hero h1{font-size:clamp(27px,6vw,42px);margin:13px 0 5px}.hero p{margin:0;color:#c0cde0}.tag{display:inline-block;margin-top:16px;border:1px solid #5a7295;border-radius:999px;padding:6px 10px;font-size:12px;color:#d8e8ff}
-.search{display:flex;gap:10px;margin:20px 0}.search input{width:100%;background:#101a2b;border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--text);font:inherit;outline:none}.search input:focus{border-color:var(--accent)}
-.section{margin-top:25px}.section h2{font-size:17px;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.app{display:flex;align-items:center;gap:12px;padding:14px;background:linear-gradient(145deg,var(--panel),#0e1727);border:1px solid var(--line);border-radius:17px;text-decoration:none;color:var(--text);min-height:76px;transition:.15s}.app:hover,.app:focus{border-color:#659bd4;transform:translateY(-1px);outline:none}.ico{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--panel2);font-size:21px;flex:none}.app b{display:block;font-size:14px}.app small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.fav{margin-left:auto;color:#8295b1;font-size:12px}.note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:24px}.empty{display:none;color:var(--muted);padding:20px;text-align:center}.footer{margin-top:30px;text-align:center;color:#71829d;font-size:11px}
-</style>
 
 <link rel="manifest" href="./manifest.webmanifest">
-<meta name="theme-color" content="#090f1d">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="./icon-192.png">
+
+<style>
+:root{
+ color-scheme:dark;
+ --bg:#080e1b;
+ --panel:#111b2d;
+ --panel2:#17243a;
+ --line:#263650;
+ --text:#edf4ff;
+ --muted:#9aabc4;
+ --accent:#65b7ff;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:radial-gradient(ellipse at 15% 0%,#172d50 0,transparent 38%),var(--bg);
+ color:var(--text);
+ font:15px system-ui,sans-serif;
+ min-height:100vh;
+}
+.wrap{max-width:980px;margin:auto;padding:22px 16px 48px}
+.hero{
+ background:linear-gradient(125deg,#152d4e,#171d39 65%,#29234a);
+ border:1px solid #304565;
+ border-radius:24px;
+ padding:24px;
+}
+.brand{display:flex;align-items:center;gap:12px}
+.logo{
+ width:46px;height:46px;border-radius:15px;
+ background:linear-gradient(135deg,#67c6ff,#8d7bff);
+ display:grid;place-items:center;color:#071326;
+ font-size:25px;font-weight:900;
+}
+.eyebrow{font-size:11px;letter-spacing:2px;color:#b8cce8}
+.hero h1{font-size:clamp(27px,6vw,42px);margin:13px 0 5px}
+.hero p{margin:0;color:#c0cde0}
+.tag{
+ display:inline-block;margin-top:16px;
+ border:1px solid #5a7295;border-radius:999px;
+ padding:6px 10px;font-size:12px;
+}
+.login-box{
+ margin-top:20px;padding:20px;
+ background:var(--panel);border:1px solid var(--line);
+ border-radius:18px;text-align:center;
+}
+button{
+ background:var(--accent);color:#071326;
+ border:0;border-radius:12px;padding:12px 20px;
+ font-size:15px;font-weight:700;cursor:pointer;
+}
+button:disabled{opacity:.6}
+.status{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.search{margin:20px 0}
+.search input{
+ width:100%;background:#101a2b;border:1px solid var(--line);
+ border-radius:14px;padding:14px;color:var(--text);font:inherit;
+}
+.section{margin-top:25px}
+.section h2{font-size:17px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.app{
+ display:flex;align-items:center;gap:12px;padding:14px;
+ background:linear-gradient(145deg,var(--panel),#0e1727);
+ border:1px solid var(--line);border-radius:17px;
+ text-decoration:none;color:var(--text);min-height:76px;
+}
+.ico{
+ width:42px;height:42px;border-radius:13px;
+ display:grid;place-items:center;background:var(--panel2);
+ font-size:21px;flex:none;
+}
+.app b{display:block;font-size:14px}
+.app small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.note{color:var(--muted);font-size:12px;line-height:1.6;margin-top:24px}
+.footer{text-align:center;color:#71829d;font-size:11px;margin-top:30px}
+#sections,#search-area{display:none}
+</style>
 </head>
+
 <body>
 <main class="wrap">
+
 <header class="hero">
-  <div class="brand"><div class="logo">M</div><div><div class="eyebrow">Personal workspace</div><strong>MOHIT CLOUD HUB</strong></div></div>
-  <h1>Your digital world.</h1><p>Useful web tools, together in one place.</p>
-  <span class="tag">✦ Personal hub · Free starter edition</span>
+ <div class="brand">
+  <div class="logo">M</div>
+  <div>
+   <div class="eyebrow">PERSONAL WORKSPACE</div>
+   <strong>MOHIT CLOUD HUB</strong>
+  </div>
+ </div>
+ <h1>Your digital world.</h1>
+ <p>Useful web tools, together in one place.</p>
+ <span class="tag">✦ Personal hub · Free edition</span>
 </header>
-<div class="search"><input id="search" type="search" placeholder="Search tools… (e.g. PDF, Excel, email)" aria-label="Search tools"></div>
-<div id="sections">
-<section class="section"><h2>📁 Office & Documents</h2><div class="grid">
-<a class="app" href="https://www.office.com/" target="_blank" rel="noopener"><span class="ico">📊</span><span><b>Microsoft 365</b><small>Word, Excel, PowerPoint online</small></span></a>
-<a class="app" href="https://docs.google.com/" target="_blank" rel="noopener"><span class="ico">📝</span><span><b>Google Docs</b><small>Documents and writing</small></span></a>
-<a class="app" href="https://sheets.google.com/" target="_blank" rel="noopener"><span class="ico">📈</span><span><b>Google Sheets</b><small>Spreadsheets online</small></span></a>
-<a class="app" href="https://slides.google.com/" target="_blank" rel="noopener"><span class="ico">📽️</span><span><b>Google Slides</b><small>Presentations</small></span></a>
-<a class="app" href="https://drive.google.com/" target="_blank" rel="noopener"><span class="ico">☁️</span><span><b>Google Drive</b><small>Cloud files and storage</small></span></a>
-<a class="app" href="https://www.ilovepdf.com/" target="_blank" rel="noopener"><span class="ico">📕</span><span><b>iLovePDF</b><small>PDF tools (free limits)</small></span></a>
-</div></section>
-<section class="section"><h2>🎨 Design & Media</h2><div class="grid">
-<a class="app" href="https://www.canva.com/" target="_blank" rel="noopener"><span class="ico">🎨</span><span><b>Canva</b><small>Posters, presentations, designs</small></span></a>
-<a class="app" href="https://www.photopea.com/" target="_blank" rel="noopener"><span class="ico">🖼️</span><span><b>Photopea</b><small>Browser photo editor</small></span></a>
-<a class="app" href="https://www.remove.bg/" target="_blank" rel="noopener"><span class="ico">✂️</span><span><b>Remove.bg</b><small>Background removal (limits)</small></span></a>
-</div></section>
-<section class="section"><h2>✉️ Communication & Planning</h2><div class="grid">
-<a class="app" href="https://mail.google.com/" target="_blank" rel="noopener"><span class="ico">✉️</span><span><b>Gmail</b><small>Email in your browser</small></span></a>
-<a class="app" href="https://calendar.google.com/" target="_blank" rel="noopener"><span class="ico">🗓️</span><span><b>Google Calendar</b><small>Schedule and reminders</small></span></a>
-<a class="app" href="https://keep.google.com/" target="_blank" rel="noopener"><span class="ico">📌</span><span><b>Google Keep</b><small>Notes and checklists</small></span></a>
-<a class="app" href="https://web.whatsapp.com/" target="_blank" rel="noopener"><span class="ico">💬</span><span><b>WhatsApp Web</b><small>Messaging in supported browsers</small></span></a>
-</div></section>
-<section class="section"><h2>🌐 Everyday Tools</h2><div class="grid">
-<a class="app" href="https://translate.google.com/" target="_blank" rel="noopener"><span class="ico">🌍</span><span><b>Google Translate</b><small>Translate text and pages</small></span></a>
-<a class="app" href="https://www.photopea.com/" target="_blank" rel="noopener"><span class="ico">🧰</span><span><b>Photopea</b><small>Image and design tools</small></span></a>
-<a class="app" href="https://pairdrop.net/" target="_blank" rel="noopener"><span class="ico">📲</span><span><b>PairDrop</b><small>Transfer files between devices</small></span></a>
-</div></section>
+
+<div class="login-box">
+ <h2>Welcome to Mohit Cloud Hub</h2>
+ <p class="status">Sign in with your Google Account to continue.</p>
+ <button id="google-login">Sign in with Google</button>
+ <p id="login-status" class="status">Not signed in</p>
+ <button id="logout" style="display:none">Sign out</button>
 </div>
-<div class="empty" id="empty">No matching tools. Try another search.</div>
-<p class="note">Privacy tip: This hub only stores links in this page; it does not store your passwords or files. Each service opens on its own website and may require sign-in. Free plans can have usage limits. Never enter school or personal passwords on unfamiliar pages.</p>
+
+<div id="search-area">
+ <div class="search">
+  <input id="search" type="search" placeholder="Search tools…">
+ </div>
+
+ <div id="sections">
+
+ <section class="section">
+ <h2>📁 Office & Documents</h2>
+ <div class="grid">
+ <a class="app" href="https://www.office.com/" target="_blank" rel="noopener"><span class="ico">📊</span><span><b>Microsoft 365</b><small>Word, Excel, PowerPoint</small></span></a>
+ <a class="app" href="https://docs.google.com/" target="_blank" rel="noopener"><span class="ico">📝</span><span><b>Google Docs</b><small>Documents and writing</small></span></a>
+ <a class="app" href="https://sheets.google.com/" target="_blank" rel="noopener"><span class="ico">📈</span><span><b>Google Sheets</b><small>Spreadsheets</small></span></a>
+ <a class="app" href="https://slides.google.com/" target="_blank" rel="noopener"><span class="ico">📽️</span><span><b>Google Slides</b><small>Presentations</small></span></a>
+ <a class="app" href="https://drive.google.com/" target="_blank" rel="noopener"><span class="ico">☁️</span><span><b>Google Drive</b><small>Cloud storage</small></span></a>
+ <a class="app" href="https://www.ilovepdf.com/" target="_blank" rel="noopener"><span class="ico">📕</span><span><b>iLovePDF</b><small>PDF tools</small></span></a>
+ </div>
+ </section>
+
+ <section class="section">
+ <h2>🎨 Design & Media</h2>
+ <div class="grid">
+ <a class="app" href="https://www.canva.com/" target="_blank" rel="noopener"><span class="ico">🎨</span><span><b>Canva</b><small>Design and presentations</small></span></a>
+ <a class="app" href="https://www.photopea.com/" target="_blank" rel="noopener"><span class="ico">🖼️</span><span><b>Photopea</b><small>Photo editor</small></span></a>
+ <a class="app" href="https://www.remove.bg/" target="_blank" rel="noopener"><span class="ico">✂️</span><span><b>Remove.bg</b><small>Background removal</small></span></a>
+ </div>
+ </section>
+
+ <section class="section">
+ <h2>✉️ Communication & Planning</h2>
+ <div class="grid">
+ <a class="app" href="https://mail.google.com/" target="_blank" rel="noopener"><span class="ico">✉️</span><span><b>Gmail</b><small>Email</small></span></a>
+ <a class="app" href="https://calendar.google.com/" target="_blank" rel="noopener"><span class="ico">🗓️</span><span><b>Google Calendar</b><small>Schedule and reminders</small></span></a>
+ <a class="app" href="https://keep.google.com/" target="_blank" rel="noopener"><span class="ico">📌</span><span><b>Google Keep</b><small>Notes and checklists</small></span></a>
+ <a class="app" href="https://web.whatsapp.com/" target="_blank" rel="noopener"><span class="ico">💬</span><span><b>WhatsApp Web</b><small>Messaging</small></span></a>
+ </div>
+ </section>
+
+ <section class="section">
+ <h2>🌐 Everyday Tools</h2>
+ <div class="grid">
+ <a class="app" href="https://translate.google.com/" target="_blank" rel="noopener"><span class="ico">🌍</span><span><b>Google Translate</b><small>Translation</small></span></a>
+ <a class="app" href="https://pairdrop.net/" target="_blank" rel="noopener"><span class="ico">📲</span><span><b>PairDrop</b><small>File transfer</small></span></a>
+ </div>
+ </section>
+
+ </div>
+ <p class="note">Each service opens on its own website and may require sign-in. Never share your passwords.</p>
+</div>
+
 <div class="footer">MOHIT CLOUD HUB · Personal web dashboard</div>
 </main>
-<script>
-const search=document.getElementById('search'), cards=[...document.querySelectorAll('.app')], sections=[...document.querySelectorAll('.section')], empty=document.getElementById('empty');
-search.addEventListener('input',()=>{const q=search.value.trim().toLowerCase();let shown=0;cards.forEach(a=>{const yes=a.innerText.toLowerCase().includes(q);a.style.display=yes?'flex':'none';if(yes)shown++});sections.forEach(s=>s.style.display=[...s.querySelectorAll('.app')].some(a=>a.style.display!=='none')?'block':'none');empty.style.display=shown?'none':'block'});
-</script>
-
-<script>
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(err =>
-      console.warn("Service worker registration failed:", err)
-    );
-  });
-}
-</script>
-<div id="admin-login-box" style="margin:20px;padding:18px;background:#17243a;border:1px solid #263650;border-radius:16px;color:white;text-align:center">
-  <h3>Mohit Cloud Hub Admin Setup</h3>
-  <button id="google-login" style="padding:12px 20px;border:0;border-radius:10px;background:#65b7ff;color:#071326;font-weight:bold">
-    Sign in with Google
-  </button>
-  <p id="login-status">Admin account से Login करें।</p>
-</div>
 
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+import {initializeApp}
+ from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import {
+ getAuth,GoogleAuthProvider,signInWithPopup,
+ onAuthStateChanged,signOut
+} from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyCTEL8sfT9FsHZoe3CjmdZB-CSp4PlzvbU",
-  authDomain: "mohit-cloud-hub.firebaseapp.com",
-  projectId: "mohit-cloud-hub",
-  storageBucket: "mohit-cloud-hub.firebasestorage.app",
-  messagingSenderId: "572884166400",
-  appId: "1:572884166400:web:e7b98b87cce0bb921ff5e5",
-  measurementId: "G-DQNVHLFPQE"
+const firebaseConfig={
+ apiKey:"AIzaSyCTEL8sfT9FsHZoe3CjmdZB-CSp4PlzvbU",
+ authDomain:"mohit-cloud-hub.firebaseapp.com",
+ projectId:"mohit-cloud-hub",
+ storageBucket:"mohit-cloud-hub.firebasestorage.app",
+ messagingSenderId:"572884166400",
+ appId:"1:572884166400:web:e7b98b87cce0bb921ff5e5",
+ measurementId:"G-DQNVHLFPQE"
 };
 
-const app = initializeApp(firebaseConfig);
-const auth = getAuth(app);
-const provider = new GoogleAuthProvider();
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const provider=new GoogleAuthProvider();
 
-document.getElementById("google-login").addEventListener("click", async () => {
-  const status = document.getElementById("login-status");
-  status.textContent = "Signing in...";
-  try {
-    const result = await signInWithPopup(auth, provider);
-    status.textContent =
-      "Email: " + result.user.email +
-      " | Firebase UID: " + result.user.uid;
-  } catch (error) {
-    status.textContent = "Login error: " + error.message;
-  }
+const adminEmail="primaryexamdepartment24@gmail.com";
+const loginBtn=document.getElementById("google-login");
+const logoutBtn=document.getElementById("logout");
+const status=document.getElementById("login-status");
+
+loginBtn.addEventListener("click",async()=>{
+ status.textContent="Signing in...";
+ loginBtn.disabled=true;
+ try{
+  await signInWithPopup(auth,provider);
+ }catch(error){
+  status.textContent="Login error: "+error.message;
+  loginBtn.disabled=false;
+ }
+});
+
+logoutBtn.addEventListener("click",async()=>{
+ await signOut(auth);
+});
+
+onAuthStateChanged(auth,user=>{
+ loginBtn.disabled=false;
+
+ if(!user){
+  status.textContent="Not signed in";
+  loginBtn.style.display="inline-block";
+  logoutBtn.style.display="none";
+  document.getElementById("search-area").style.display="none";
+  return;
+ }
+
+ status.textContent="Signed in: "+user.email+
+ " | UID: "+user.uid;
+
+ loginBtn.style.display="none";
+ logoutBtn.style.display="inline-block";
+
+ if(user.email===adminEmail){
+  status.textContent="Admin signed in: "+user.email+
+   " | UID: "+user.uid;
+  document.getElementById("search-area").style.display="block";
+  document.getElementById("sections").style.display="block";
+ }else{
+  status.textContent="Access request system will be available next. Your account: "+user.email;
+  document.getElementById("search-area").style.display="none";
+ }
+});
+
+const search=document.getElementById("search");
+search.addEventListener("input",()=>{
+ const q=search.value.trim().toLowerCase();
+ document.querySelectorAll(".app").forEach(card=>{
+  card.style.display=card.innerText.toLowerCase().includes(q)?"flex":"none";
+ });
+ document.querySelectorAll(".section").forEach(section=>{
+  section.style.display=[...section.querySelectorAll(".app")]
+   .some(card=>card.style.display!=="none")?"block":"none";
+ });
 });
 </script>
+
+<script>
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("./sw.js").catch(console.warn);
+ });
+}
+</script>
+
 </body>
 </html>
