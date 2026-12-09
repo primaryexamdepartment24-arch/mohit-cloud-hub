@@ -75,3 +75,43 @@ if ("serviceWorker" in navigator) {
 }
 </script>
 </body></html>
+</body>
+<div id="admin-login-box" style="margin:20px;padding:18px;background:#17243a;border:1px solid #263650;border-radius:16px;color:white;text-align:center">
+  <h3>Mohit Cloud Hub Admin Setup</h3>
+  <button id="google-login" style="padding:12px 20px;border:0;border-radius:10px;background:#65b7ff;color:#071326;font-weight:bold">
+    Sign in with Google
+  </button>
+  <p id="login-status">Admin account से Login करें।</p>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCTEL8sfT9FsHZoe3CjmdZB-CSp4PlzvbU",
+  authDomain: "mohit-cloud-hub.firebaseapp.com",
+  projectId: "mohit-cloud-hub",
+  storageBucket: "mohit-cloud-hub.firebasestorage.app",
+  messagingSenderId: "572884166400",
+  appId: "1:572884166400:web:e7b98b87cce0bb921ff5e5",
+  measurementId: "G-DQNVHLFPQE"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const provider = new GoogleAuthProvider();
+
+document.getElementById("google-login").addEventListener("click", async () => {
+  const status = document.getElementById("login-status");
+  status.textContent = "Signing in...";
+  try {
+    const result = await signInWithPopup(auth, provider);
+    status.textContent =
+      "Email: " + result.user.email +
+      " | Firebase UID: " + result.user.uid;
+  } catch (error) {
+    status.textContent = "Login error: " + error.message;
+  }
+});
+</script>
