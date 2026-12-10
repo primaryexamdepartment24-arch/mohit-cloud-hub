@@ -91,6 +91,28 @@ input{
 .app-stat{background:#0b1728;border:1px solid #2a3e5d;padding:8px 11px;border-radius:10px;color:#c7d7ef;font-size:12px}
 .category[hidden],.app[hidden]{display:none!important}
 .device-tag{font-size:10px!important;color:#ffd58b!important;letter-spacing:.04em;text-transform:uppercase}
+
+.workspace-nav{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.workspace-nav button{background:#1b2d47;border:1px solid #344d70}
+.workspace-nav button.active{background:#315b96;border-color:#77a9ff}
+.workspace-view{display:none}.workspace-view.active{display:block}
+.workspace-card{background:#0c1728;border:1px solid #2a3e5d;border-radius:13px;padding:14px;margin:10px 0}
+.workspace-area{width:100%;min-height:180px;background:#0b1424;color:#edf3ff;border:1px solid #314764;border-radius:10px;padding:13px;font:15px/1.6 Arial;resize:vertical}
+.workspace-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.workspace-toolbar button{padding:9px 12px}
+.workspace-table{width:100%;border-collapse:collapse;min-width:480px}
+.workspace-table th,.workspace-table td{border:1px solid #314764;padding:7px}
+.workspace-table input{margin:0;min-width:80px;padding:9px}
+.workspace-scroll{overflow-x:auto}
+.task-row{display:flex;align-items:center;gap:9px;padding:10px;border-bottom:1px solid #263750}
+.task-row input{width:auto;margin:0}
+.task-row span{flex:1}
+.task-row.done span{text-decoration:line-through;color:#91a2bb}
+.calc-display{font-size:26px;text-align:right;padding:16px;background:#0b1424;border:1px solid #314764;border-radius:10px;min-height:62px;overflow-wrap:anywhere}
+.calc-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.calc-grid button{padding:15px 5px;font-size:17px}
+@media(max-width:520px){.workspace-nav button{flex:1 1 30%}.workspace-table{font-size:12px}}
+
 @media(min-width:700px){.grid{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}}
 .request{
   background:#0c1728;border:1px solid var(--border);
@@ -439,6 +461,72 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         </div>
         <div class="app device-only" aria-label="Weather — Device Only">
           <span class="emoji">🌤️</span><strong>Weather</strong><small>Device Only · Device weather app</small>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="category" id="workspaceSuite">
+      <h3>🧰 Mohit Workspace · Built-in Tools</h3>
+      <p class="muted">Notes, documents, spreadsheets, tasks aur calculator — Hub ke andar. Aapka data isi browser ke local storage mein save hota hai.</p>
+      <div class="workspace-nav" id="workspaceNav">
+        <button type="button" class="active" data-view="notesView">📝 Notes</button>
+        <button type="button" data-view="docsView">📄 Documents</button>
+        <button type="button" data-view="sheetsView">📊 Sheets</button>
+        <button type="button" data-view="tasksView">☑️ Tasks</button>
+        <button type="button" data-view="calcView">🧮 Calculator</button>
+      </div>
+      <div class="workspace-card workspace-view active" id="notesView">
+        <div class="topline"><strong>Quick Notes</strong><span class="status approved" id="notesSaved">Auto-save on</span></div>
+        <input id="noteTitle" placeholder="Note title">
+        <textarea class="workspace-area" id="noteText" placeholder="Yahan apne notes likhein..."></textarea>
+        <div class="workspace-toolbar">
+          <button type="button" class="green" id="saveNote">Save note</button>
+          <button type="button" class="secondary" id="newNote">New note</button>
+          <button type="button" class="secondary" id="downloadNote">Download .txt</button>
+        </div>
+        <div id="notesList" class="muted"></div>
+      </div>
+      <div class="workspace-card workspace-view" id="docsView">
+        <strong>Document Editor</strong>
+        <input id="docTitle" placeholder="Document name">
+        <div class="workspace-toolbar">
+          <button type="button" class="secondary" data-format="bold"><b>B</b></button>
+          <button type="button" class="secondary" data-format="italic"><i>I</i></button>
+          <button type="button" class="secondary" data-format="underline"><u>U</u></button>
+          <button type="button" class="secondary" data-format="insertUnorderedList">• List</button>
+          <button type="button" class="green" id="saveDoc">Save document</button>
+          <button type="button" class="secondary" id="downloadDoc">Download .html</button>
+        </div>
+        <div id="docEditor" class="workspace-area" contenteditable="true" style="min-height:260px;overflow:auto" aria-label="Document editor"></div>
+        <p class="muted" id="docStatus">Basic editor — saved documents stay in this browser.</p>
+        <div id="docsList" class="muted"></div>
+      </div>
+      <div class="workspace-card workspace-view" id="sheetsView">
+        <div class="topline"><strong>Simple Spreadsheet</strong><span class="status">Editable table</span></div>
+        <p class="muted">Cells edit karein, row add karein aur CSV file download karein. CSV Excel / Google Sheets mein khul sakti hai.</p>
+        <div class="workspace-toolbar">
+          <button type="button" class="secondary" id="addSheetRow">＋ Add row</button>
+          <button type="button" class="green" id="downloadSheet">Download CSV</button>
+          <button type="button" class="secondary" id="saveSheet">Save table</button>
+        </div>
+        <div class="workspace-scroll"><table class="workspace-table" id="sheetTable"><thead><tr><th>Column A</th><th>Column B</th><th>Column C</th></tr></thead><tbody></tbody></table></div>
+        <p class="muted" id="sheetStatus">Changes can be saved in this browser.</p>
+      </div>
+      <div class="workspace-card workspace-view" id="tasksView">
+        <strong>My Tasks</strong>
+        <div class="topline"><input id="taskInput" placeholder="New task likhein..." style="flex:1"><button type="button" class="green" id="addTask">＋ Add</button></div>
+        <div id="taskList"></div>
+      </div>
+      <div class="workspace-card workspace-view" id="calcView">
+        <strong>Calculator</strong>
+        <div class="calc-display" id="calcDisplay">0</div>
+        <div class="calc-grid" id="calcKeys">
+          <button type="button" class="secondary" data-key="C">C</button><button type="button" class="secondary" data-key="(">(</button><button type="button" class="secondary" data-key=")">)</button><button type="button" class="secondary" data-key="/">÷</button>
+          <button type="button" class="secondary" data-key="7">7</button><button type="button" class="secondary" data-key="8">8</button><button type="button" class="secondary" data-key="9">9</button><button type="button" class="secondary" data-key="*">×</button>
+          <button type="button" class="secondary" data-key="4">4</button><button type="button" class="secondary" data-key="5">5</button><button type="button" class="secondary" data-key="6">6</button><button type="button" class="secondary" data-key="-">−</button>
+          <button type="button" class="secondary" data-key="1">1</button><button type="button" class="secondary" data-key="2">2</button><button type="button" class="secondary" data-key="3">3</button><button type="button" class="secondary" data-key="+">+</button>
+          <button type="button" class="secondary" data-key="0">0</button><button type="button" class="secondary" data-key=".">.</button><button type="button" class="secondary" data-key="back">⌫</button><button type="button" class="green" data-key="=">=</button>
         </div>
       </div>
     </div>
@@ -953,6 +1041,96 @@ document.querySelectorAll("#appsPanel .app").forEach(card => {
   }
 });
 refreshAppCards();
+
+
+/* Built-in Mohit Workspace tools */
+const store = {
+  get(key, fallback) { try { return JSON.parse(localStorage.getItem("mohitWorkspace_" + key)) ?? fallback; } catch { return fallback; } },
+  set(key, value) { localStorage.setItem("mohitWorkspace_" + key, JSON.stringify(value)); }
+};
+$("workspaceNav")?.addEventListener("click", e => {
+  const b = e.target.closest("[data-view]");
+  if (!b) return;
+  $("workspaceNav").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
+  document.querySelectorAll("#workspaceSuite .workspace-view").forEach(v => v.classList.toggle("active", v.id === b.dataset.view));
+});
+let notes = store.get("notes", []);
+let currentNoteId = null;
+function renderNotes() {
+  $("notesList").innerHTML = notes.length ? "<strong>Saved notes</strong>" + notes.map(n => '<div class="workspace-toolbar"><button type="button" class="secondary small" data-open-note="' + n.id + '">' + escapeHTML(n.title || "Untitled note") + '</button><button type="button" class="red small" data-delete-note="' + n.id + '">Delete</button></div>').join("") : "No saved notes yet.";
+}
+function saveCurrentNote() {
+  const item = {id: currentNoteId || String(Date.now()), title: $("noteTitle").value.trim() || "Untitled note", text: $("noteText").value, updated: new Date().toISOString()};
+  const i = notes.findIndex(n => n.id === item.id);
+  if (i >= 0) notes[i] = item; else notes.unshift(item);
+  currentNoteId = item.id; store.set("notes", notes); $("notesSaved").textContent = "Saved"; renderNotes();
+}
+$("saveNote").onclick = saveCurrentNote;
+$("noteText").addEventListener("input", () => { $("notesSaved").textContent = "Unsaved changes"; });
+$("noteTitle").addEventListener("input", () => { $("notesSaved").textContent = "Unsaved changes"; });
+$("newNote").onclick = () => { currentNoteId = null; $("noteTitle").value = ""; $("noteText").value = ""; $("notesSaved").textContent = "New note"; };
+$("notesList").addEventListener("click", e => {
+  const open = e.target.closest("[data-open-note]"), del = e.target.closest("[data-delete-note]");
+  if (open) { const n = notes.find(x => x.id === open.dataset.openNote); if (n) { currentNoteId=n.id; $("noteTitle").value=n.title; $("noteText").value=n.text; $("notesSaved").textContent="Saved"; } }
+  if (del) { notes=notes.filter(n=>n.id!==del.dataset.deleteNote); store.set("notes",notes); renderNotes(); }
+});
+$("downloadNote").onclick = () => {
+  const blob = new Blob([$("noteTitle").value + "\n\n" + $("noteText").value], {type:"text/plain;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=($("noteTitle").value||"Mohit-Note")+".txt"; a.click(); URL.revokeObjectURL(a.href);
+};
+renderNotes();
+
+let docs = store.get("docs", []);
+function renderDocs() { $("docsList").innerHTML = docs.length ? "<strong>Saved documents</strong>" + docs.map(d=>'<div class="workspace-toolbar"><button type="button" class="secondary small" data-open-doc="'+d.id+'">'+escapeHTML(d.title)+'</button><button type="button" class="red small" data-delete-doc="'+d.id+'">Delete</button></div>').join("") : "No saved documents yet."; }
+$("saveDoc").onclick = () => {
+  const title=$("docTitle").value.trim()||"Untitled document", html=$("docEditor").innerHTML, id=String(Date.now());
+  docs.unshift({id,title,html}); store.set("docs",docs); $("docStatus").textContent="Document saved in this browser."; renderDocs();
+};
+$("docsList").addEventListener("click",e=>{
+  const o=e.target.closest("[data-open-doc]"),d=e.target.closest("[data-delete-doc]");
+  if(o){const x=docs.find(v=>v.id===o.dataset.openDoc);if(x){$("docTitle").value=x.title;$("docEditor").innerHTML=x.html;}}
+  if(d){docs=docs.filter(v=>v.id!==d.dataset.deleteDoc);store.set("docs",docs);renderDocs();}
+});
+document.querySelectorAll("#docsView [data-format]").forEach(b=>b.onclick=()=>{ $("docEditor").focus(); document.execCommand(b.dataset.format,false,null); });
+$("downloadDoc").onclick=()=>{
+  const content="<!doctype html><meta charset=utf-8><title>"+escapeHTML($("docTitle").value||"Document")+"</title>"+$("docEditor").innerHTML;
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type:"text/html"}));a.download=($("docTitle").value||"Document")+".html";a.click();URL.revokeObjectURL(a.href);
+};
+renderDocs();
+
+function addSheetRow(values=["","",""]) {
+  const tr=document.createElement("tr");
+  values.forEach(v=>{const td=document.createElement("td"),input=document.createElement("input");input.value=v;input.setAttribute("aria-label","Spreadsheet cell");td.appendChild(input);tr.appendChild(td);});
+  $("sheetTable").tBodies[0].appendChild(tr);
+}
+function sheetData(){return [...$("sheetTable").tBodies[0].rows].map(r=>[...r.querySelectorAll("input")].map(i=>i.value));}
+function csvEscape(v){return '"'+String(v).replace(/"/g,'""')+'"';}
+function loadSheet(){const rows=store.get("sheet",null);$("sheetTable").tBodies[0].innerHTML="";(rows||Array.from({length:5},()=>["","",""])).forEach(addSheetRow);}
+$("addSheetRow").onclick=()=>addSheetRow();
+$("saveSheet").onclick=()=>{store.set("sheet",sheetData());$("sheetStatus").textContent="Table saved in this browser.";};
+$("downloadSheet").onclick=()=>{const rows=[["Column A","Column B","Column C"],...sheetData()];const blob=new Blob([rows.map(r=>r.map(csvEscape).join(",")).join("\n")],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="Mohit-Cloud-Sheet.csv";a.click();URL.revokeObjectURL(a.href);};
+loadSheet();
+
+let tasks=store.get("tasks",[]);
+function renderTasks(){ $("taskList").innerHTML=tasks.length?tasks.map(t=>'<div class="task-row '+(t.done?'done':'')+'"><input type="checkbox" data-task-check="'+t.id+'" '+(t.done?'checked':'')+'><span>'+escapeHTML(t.text)+'</span><button type="button" class="red small" data-task-delete="'+t.id+'">✕</button></div>').join(""):"No tasks yet. Add your first task."; }
+$("addTask").onclick=()=>{const text=$("taskInput").value.trim();if(!text)return;tasks.push({id:String(Date.now()),text,done:false});$("taskInput").value="";store.set("tasks",tasks);renderTasks();};
+$("taskInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("addTask").click();});
+$("taskList").addEventListener("change",e=>{const id=e.target.dataset.taskCheck;if(id){const t=tasks.find(x=>x.id===id);if(t)t.done=e.target.checked;store.set("tasks",tasks);renderTasks();}});
+$("taskList").addEventListener("click",e=>{const id=e.target.dataset.taskDelete;if(id){tasks=tasks.filter(t=>t.id!==id);store.set("tasks",tasks);renderTasks();}});
+renderTasks();
+
+let calcExpression="";
+$("calcKeys").addEventListener("click",e=>{
+  const key=e.target.dataset.key;if(!key)return;
+  if(key==="C")calcExpression="";
+  else if(key==="back")calcExpression=calcExpression.slice(0,-1);
+  else if(key==="="){
+    if(!/^[0-9+*/().\s-]+$/.test(calcExpression)){ $("calcDisplay").textContent="Invalid";calcExpression="";return; }
+    try { const result=Function('"use strict";return ('+calcExpression+')')();calcExpression=Number.isFinite(result)?String(result):""; }
+    catch {calcExpression="";}
+  } else calcExpression+=key;
+  $("calcDisplay").textContent=calcExpression||"0";
+});
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
