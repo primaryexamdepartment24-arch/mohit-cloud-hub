@@ -927,14 +927,15 @@ $("appFilters").addEventListener("click", event => {
 });
 document.querySelectorAll("#appsPanel .app").forEach(card => {
   const title = card.querySelector("strong")?.textContent || "";
-  const favourite = document.createElement("button");
-  favourite.type = "button";
+  const favourite = document.createElement("span");
+  favourite.setAttribute("role", "button");
+  favourite.setAttribute("tabindex", "0");
   favourite.className = "fav-toggle";
   favourite.textContent = favouriteApps.has(title) ? "★" : "☆";
   favourite.title = "Add to favourites";
   favourite.setAttribute("aria-label", "Toggle favourite for " + title);
-  favourite.style.cssText = "position:absolute;right:10px;top:9px;background:#263b59;color:#ffe08a;padding:5px 9px;border-radius:20px;font-size:17px;line-height:1";
-  favourite.addEventListener("click", event => {
+  favourite.style.cssText = "position:absolute;right:10px;top:9px;background:#263b59;color:#ffe08a;padding:5px 9px;border-radius:20px;font-size:17px;line-height:1;cursor:pointer";
+  const toggleFavourite = event => {
     event.preventDefault();
     event.stopPropagation();
     if (favouriteApps.has(title)) favouriteApps.delete(title);
@@ -942,7 +943,9 @@ document.querySelectorAll("#appsPanel .app").forEach(card => {
     localStorage.setItem("mohitHubFavourites", JSON.stringify([...favouriteApps]));
     favourite.textContent = favouriteApps.has(title) ? "★" : "☆";
     refreshAppCards();
-  });
+  };
+  favourite.addEventListener("click", toggleFavourite);
+  favourite.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") toggleFavourite(event); });
   card.appendChild(favourite);
   if (card.classList.contains("device-only")) {
     const small = card.querySelector("small");
