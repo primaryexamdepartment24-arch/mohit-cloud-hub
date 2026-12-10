@@ -573,14 +573,17 @@ $("buildAttendance")?.addEventListener("click", buildAttendancePreview);
 $("copyAttendance")?.addEventListener("click", async () => {
   if (!attendanceRows.length) return;
   const lines = [["Class","Date","Roll No","Status"], ...attendanceRows.map(row =>
-    [$("attClass").value || "5B", $("attDate").value, row.roll, row.status])];
+    [ $("attClass").value || "5B", $("attDate").value, row.roll, row.status ])];
   const csv = lines.map(line => line.map(csvCell).join(",")).join("\n");
   try {
     await navigator.clipboard.writeText(csv);
     $("attendanceSummary").textContent += " · Copied.";
   } catch (error) {
     $("attendanceSummary").textContent += " · Clipboard access is unavailable in this browser.";
-  $("downloadAttendance")?.addEventListener("click", () => {
+  }
+});
+
+$("downloadAttendance")?.addEventListener("click", () => {
   if (!attendanceRows.length) return;
 
   const canvas = document.createElement("canvas");
@@ -643,7 +646,6 @@ $("copyAttendance")?.addEventListener("click", async () => {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }, "image/jpeg", 0.92);
-}););
 });
 
 // Search applications
