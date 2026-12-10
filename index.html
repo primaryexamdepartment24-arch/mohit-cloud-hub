@@ -229,13 +229,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       <h3>🏛️ Government, Education & Travel</h3>
       <div class="grid">
         <a class="app" href="https://accounts.digilocker.gov.in/" target="_blank" rel="noopener">
-          <span class="emoji">🪪</span><strong>DigiLocker</strong><small>Direct DigiLocker sign-in</small>
+          <span class="emoji">🪪</span><strong>DigiLocker</strong><small>Official sign-in portal</small>
         </a>
-        <a class="app" href="https://diksha.gov.in/" target="_blank" rel="noopener">
-          <span class="emoji">📚</span><strong>DIKSHA Courses</strong><small>Open portal · use Login</small>
+        <a class="app" href="#" data-auth-flow="diksha">
+          <span class="emoji">📚</span><strong>DIKSHA Courses</strong><small>Direct Login · fresh secure request</small>
         </a>
-        <a class="app" href="https://portal.igotkarmayogi.gov.in/page/home" target="_blank" rel="noopener">
-          <span class="emoji">🎓</span><strong>iGOT Karmayogi</strong><small>Direct iGOT login portal</small>
+        <a class="app" href="#" data-auth-flow="igot">
+          <span class="emoji">🎓</span><strong>iGOT Karmayogi</strong><small>Direct Login · fresh secure request</small>
         </a>
         <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
           <span class="emoji">🏫</span><strong>KVS SAMAGAM</strong><small>Direct KVS sign-in</small>
@@ -1052,6 +1052,29 @@ $("calcKeys").addEventListener("click",e=>{
     catch {calcExpression="";}
   } else calcExpression+=key;
   $("calcDisplay").textContent=calcExpression||"0";
+});
+
+// Build fresh Sunbird authentication requests for DIKSHA and iGOT.
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[data-auth-flow]');
+  if (!link) return;
+  event.preventDefault();
+  const flow = link.dataset.authFlow;
+  const state = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  const configs = {
+    diksha: { origin: "https://diksha.gov.in", redirect: "https://diksha.gov.in/search/Library/1?selectedTab=all&auth_callback=1", version: "4" },
+    igot: { origin: "https://portal.igotkarmayogi.gov.in", redirect: "https://portal.igotkarmayogi.gov.in/protected/v8/resource/?auth_callback=1" }
+  };
+  const config = configs[flow];
+  if (!config) return;
+  const url = new URL("/auth/realms/sunbird/protocol/openid-connect/auth", config.origin);
+  url.searchParams.set("client_id", "portal");
+  url.searchParams.set("state", state);
+  url.searchParams.set("redirect_uri", config.redirect);
+  url.searchParams.set("scope", "openid");
+  url.searchParams.set("response_type", "code");
+  if (config.version) url.searchParams.set("version", config.version);
+  window.open(url.toString(), "_blank", "noopener");
 });
 
 // PWA service worker
