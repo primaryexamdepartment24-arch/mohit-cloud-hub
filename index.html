@@ -78,6 +78,12 @@ input{
 .app strong{font-size:14px;display:block;line-height:1.35}
 .app small{display:block;color:var(--muted);margin-top:6px;line-height:1.35}
 .app:not(a){opacity:.72;border-style:dashed}
+.daily-launch{margin:12px 0 18px;padding:14px;border:1px solid #3d6fae;border-radius:18px;background:linear-gradient(120deg,#17345a,#12243c);box-shadow:0 8px 24px #0004}
+.daily-launch-label{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#a9caff;margin:0 0 10px}
+.daily-launch .app{min-height:0;display:flex;align-items:center;gap:14px;padding:15px;background:linear-gradient(120deg,#204a78,#172d4a);border-color:#568cff}
+.daily-launch .app .emoji{font-size:34px;margin:0}
+.daily-launch .app strong{font-size:17px}
+.daily-launch .app small{font-size:12px}
 .category{margin-top:28px;padding-top:4px;scroll-margin-top:18px}
 .utility-panel{margin-top:10px}
 .utility-summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #2a3e5d;border-radius:12px;background:#111d30;font-weight:700}
@@ -212,6 +218,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       <span class="status approved">Available</span>
     </div>
 
+    <section class="daily-launch" id="dailySamagamLaunch" aria-label="Daily use shortcut">
+      <p class="daily-launch-label">⭐ Daily use · Quick access</p>
+      <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
+        <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
+      </a>
+    </section>
     <section class="panel" id="appWelcome">
       <h2>☁️ Your digital workspace</h2>
       <p class="muted">All your frequently used portals, productivity tools and services in one organised place. Search, filter and launch with one tap.</p>
