@@ -156,6 +156,22 @@ body{padding-bottom:88px}
 .center{text-align:center}
 #message{margin-top:12px;font-size:13px;line-height:1.5}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
+
+/* Four-across category launcher */
+.category-launch-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0 20px;align-items:start}
+.category-launch-grid>.category{margin:0;min-width:0;padding:0;border:0}
+.category-launch-grid>.category>.category-summary{height:104px;min-height:104px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:7px;padding:9px 5px;text-align:center;border:1px solid #344d70;border-radius:14px;background:linear-gradient(145deg,#1b304d,#111d30);font-size:11px;line-height:1.25}
+.category-launch-grid>.category>.category-summary:after{display:none}
+.category-icon{font-size:27px;line-height:1}
+.category-label{display:block;max-width:100%;font-size:11px;font-weight:700}
+.category-launch-grid>.category[open]{grid-column:1/-1;padding:10px;border:1px solid #344d70;border-radius:15px;background:#0d192a}
+.category-launch-grid>.category[open]>.category-summary{height:auto;min-height:0;flex-direction:row;justify-content:flex-start;text-align:left;margin:0 0 12px;padding:8px 10px;background:#1b304d;font-size:14px}
+.category-launch-grid>.category[open]>.category-summary:after{display:block;margin-left:auto;content:"−"}
+.category-launch-grid>.category[open] .category-icon{font-size:23px}
+.category-launch-grid>.category[open] .category-label{font-size:14px}
+.category-launch-grid>.category[hidden]{display:none!important}
+@media(max-width:520px){.category-launch-grid{gap:7px}.category-launch-grid>.category>.category-summary{height:91px;min-height:91px;padding:6px 3px}.category-label{font-size:10px}.category-icon{font-size:25px}}
+
 </style>
 </head>
 
@@ -249,8 +265,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <details class="category" data-category="Finance">
-      <summary class="category-summary">💳 Finance, Insurance & Payments</summary>
+    <div class="category-launch-grid" id="categoryLaunchGrid">
+<details class="category" data-category="Finance">
+      <summary class="category-summary"><span class="category-icon">💳</span><span class="category-label">Finance & Payments</span></summary>
       <div class="grid">
         <a class="app" href="https://www.acko.com/login?next=%2Fmyaccount" target="_blank" rel="noopener">
           <span class="emoji">🛡️</span><strong>ACKO</strong><small>Insurance, vehicle services &amp; claims</small>
@@ -267,7 +284,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </details>
     <details class="category" data-category="Government">
-      <summary class="category-summary">🏛️ Government, Education & Travel</summary>
+      <summary class="category-summary"><span class="category-icon">🏛️</span><span class="category-label">Government & Education</span></summary>
       <div class="grid">
         <a class="app" href="https://accounts.digilocker.gov.in/" target="_blank" rel="noopener">
           <span class="emoji">🪪</span><strong>DigiLocker</strong><small>Official sign-in portal</small>
@@ -302,7 +319,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         </div>
     </details>
     <details class="category" data-category="AI">
-      <summary class="category-summary">🤖 AI, Productivity & Cloud</summary>
+      <summary class="category-summary"><span class="category-icon">🤖</span><span class="category-label">AI & Cloud</span></summary>
       <div class="grid">
         <a class="app" href="https://express.adobe.com/" target="_blank" rel="noopener">
           <span class="emoji">🎨</span><strong>Adobe Express</strong><small>Design &amp; content</small>
@@ -352,7 +369,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </details>
     <details class="category" data-category="Shopping">
-      <summary class="category-summary">🛍️ Shopping, Telecom, Media & Auto</summary>
+      <summary class="category-summary"><span class="category-icon">🛍️</span><span class="category-label">Shopping & Media</span></summary>
       <div class="grid">
         <a class="app" href="https://www.airtel.in/manage-account/login?redirect=%2Fmanage-account%2F" target="_blank" rel="noopener">
           <span class="emoji">📶</span><strong>Airtel</strong><small>Direct account login</small>
@@ -399,7 +416,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </details>
     <details class="category" data-category="Device">
-      <summary class="category-summary">🔧 Google Services & Utilities</summary>
+      <summary class="category-summary"><span class="category-icon">🧰</span><span class="category-label">Google & Utilities</span></summary>
       <div class="grid">
         <a class="app" href="https://calendar.google.com/" target="_blank" rel="noopener">
           <span class="emoji">📅</span><strong>Calendar</strong><small>Google Calendar, if installed</small>
@@ -431,6 +448,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         </div>
     </details>
 
+</div>
     <div class="category" id="workspaceSuite">
       <h3>🧰 Mohit Workspace · Built-in Tools</h3>
       <p class="muted">Notes, documents, spreadsheets, tasks aur calculator — Hub ke andar. Aapka data isi browser ke local storage mein save hota hai.</p>
