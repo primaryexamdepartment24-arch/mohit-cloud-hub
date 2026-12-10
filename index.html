@@ -525,7 +525,7 @@ if (attendanceDateInput) {
 let attendanceRows = [];
 const attendanceStatuses = ["Present","Absent","Leave","Medical Leave","O/D","P.L.","Reported Late"];
 function parseAttendanceRolls(value) {
-  return [...new Set((value.match(/\\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 40))];
+  return [...new Set((value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 40))];
 }
 function csvCell(value) {
   return '"' + String(value ?? "").replace(/"/g, '""') + '"';
@@ -536,7 +536,7 @@ function buildAttendancePreview() {
   const specialText = $("specialRolls").value.trim();
   if (specialText) {
     specialText.split(",").forEach(entry => {
-      const match = entry.trim().match(/^(\\d+)\\s*:\\s*(.+)$/);
+      const match = entry.trim().match(/^(\d+)\s*:\s*(.+)$/);
       if (!match) return;
       const roll = Number(match[1]);
       const status = attendanceStatuses.find(s => s.toLowerCase() === match[2].trim().toLowerCase());
