@@ -69,15 +69,29 @@ input{
   gap:12px;margin-top:15px;
 }
 .app{
-  background:var(--panel2);border:1px solid var(--border);
-  padding:16px 12px;border-radius:13px;text-decoration:none;
-  color:var(--text);display:block;transition:.2s;
+  background:linear-gradient(145deg,#182943,#111d30);border:1px solid #2a3e5d;
+  padding:17px 14px;border-radius:16px;text-decoration:none;
+  color:var(--text);display:block;transition:transform .18s,border-color .18s,box-shadow .18s;min-height:126px;position:relative;overflow:hidden;
 }
-.app:hover{border-color:var(--blue);transform:translateY(-2px)}
-.app .emoji{font-size:25px;display:block;margin-bottom:10px}
-.app strong{font-size:14px}
-.app small{display:block;color:var(--muted);margin-top:5px}
-.category{margin-top:24px}
+.app:hover{border-color:var(--blue);transform:translateY(-3px);box-shadow:0 10px 26px #0005}
+.app .emoji{font-size:27px;display:block;margin-bottom:12px}
+.app strong{font-size:14px;display:block;line-height:1.35}
+.app small{display:block;color:var(--muted);margin-top:6px;line-height:1.35}
+.app:not(a){opacity:.72;border-style:dashed}
+.category{margin-top:28px;padding-top:4px;scroll-margin-top:18px}
+.category h3{font-size:16px;margin-bottom:12px}
+#appWelcome{background:radial-gradient(circle at 90% 0%,#254c7b 0,transparent 42%),linear-gradient(125deg,#14243d,#101a2c);border:1px solid #304b70}
+#appWelcome h2{font-size:22px;margin-bottom:6px}
+#appWelcome p{max-width:650px}
+.app-toolbar{display:grid;gap:10px;margin:16px 0}
+.filter-row{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:thin}
+.filter-chip{white-space:nowrap;background:#1a2a42;border:1px solid #314764;color:#dce8ff;padding:9px 13px;border-radius:22px;font-size:12px;font-weight:700}
+.filter-chip.active{background:#315b96;border-color:#6ca2ff}
+.app-stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.app-stat{background:#0b1728;border:1px solid #2a3e5d;padding:8px 11px;border-radius:10px;color:#c7d7ef;font-size:12px}
+.category[hidden],.app[hidden]{display:none!important}
+.device-tag{font-size:10px!important;color:#ffd58b!important;letter-spacing:.04em;text-transform:uppercase}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px}}
 .request{
   background:#0c1728;border:1px solid var(--border);
   border-radius:11px;padding:14px;margin:10px 0;
@@ -153,9 +167,25 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       <span class="status approved">Available</span>
     </div>
 
-    <input id="searchInput" type="search" placeholder="🔎 Search applications...">
+    <section class="panel" id="appWelcome">
+      <h2>☁️ Your digital workspace</h2>
+      <p class="muted">All your frequently used portals, productivity tools and services in one organised place. Search, filter and launch with one tap.</p>
+      <div class="app-stats"><span class="app-stat">🌐 Web portals</span><span class="app-stat">📱 Device apps</span><span class="app-stat">⭐ Favourites</span></div>
+    </section>
+    <div class="app-toolbar">
+      <input id="searchInput" type="search" placeholder="🔎 Search apps, services or categories...">
+      <div class="filter-row" id="appFilters" aria-label="Filter app categories">
+        <button type="button" class="filter-chip active" data-filter="all">All apps</button>
+        <button type="button" class="filter-chip" data-filter="Finance">💳 Finance</button>
+        <button type="button" class="filter-chip" data-filter="Government">🏛️ Government</button>
+        <button type="button" class="filter-chip" data-filter="AI">🤖 AI & Cloud</button>
+        <button type="button" class="filter-chip" data-filter="Shopping">🛍️ Shopping & Media</button>
+        <button type="button" class="filter-chip" data-filter="Device">📱 Device only</button>
+        <button type="button" class="filter-chip" data-filter="favourites">⭐ Favourites</button>
+      </div>
+    </div>
 
-    <div class="category">
+    <div class="category" data-category="Finance">
       <h3>💳 Finance, Banking & Insurance</h3>
       <div class="grid">
         <a class="app" href="https://www.acko.com/" target="_blank" rel="noopener">
@@ -185,7 +215,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <div class="category">
+    <div class="category" data-category="Government">
       <h3>🏛️ Government, Education & Travel</h3>
       <div class="grid">
         <a class="app" href="https://www.digilocker.gov.in/" target="_blank" rel="noopener">
@@ -218,7 +248,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <div class="category">
+    <div class="category" data-category="AI">
       <h3>🤖 AI, Productivity & Cloud</h3>
       <div class="grid">
         <a class="app" href="https://express.adobe.com/" target="_blank" rel="noopener">
@@ -269,7 +299,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <div class="category">
+    <div class="category" data-category="Shopping">
       <h3>🛍️ Shopping, Telecom, Media & Auto</h3>
       <div class="grid">
         <a class="app" href="https://www.airtel.in/" target="_blank" rel="noopener">
@@ -317,7 +347,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <div class="category">
+    <div class="category" data-category="Device">
       <h3>📱 Device / System Apps · Device Only</h3>
       <div class="grid">
         <div class="app device-only" aria-label="Google Assistant — Device Only">
@@ -864,21 +894,62 @@ macroSpecButton?.addEventListener("click", async () => {
   }
 });
 
-// Search applications
-$("searchInput").addEventListener("input", event => {
-  const query = event.target.value.toLowerCase();
-
-  document.querySelectorAll(".app").forEach(card => {
-    card.style.display =
-      card.textContent.toLowerCase().includes(query) ? "" : "none";
+// App dashboard: category filters, search and favourites
+let activeAppFilter = "all";
+const favouriteApps = new Set(JSON.parse(localStorage.getItem("mohitHubFavourites") || "[]"));
+function refreshAppCards() {
+  const query = $("searchInput").value.trim().toLowerCase();
+  document.querySelectorAll("#appsPanel .category[data-category]").forEach(category => {
+    const categoryName = category.dataset.category;
+    let visibleCards = 0;
+    category.querySelectorAll(".app").forEach(card => {
+      const name = card.querySelector("strong")?.textContent || "";
+      const matchesQuery = !query || card.textContent.toLowerCase().includes(query);
+      const matchesFilter = activeAppFilter === "all" ||
+        activeAppFilter === categoryName ||
+        (activeAppFilter === "favourites" && favouriteApps.has(name));
+      const visible = matchesQuery && matchesFilter;
+      card.hidden = !visible;
+      if (visible) visibleCards++;
+    });
+    category.hidden = visibleCards === 0;
   });
-
-  document.querySelectorAll(".category").forEach(category => {
-    const visible = [...category.querySelectorAll(".app")]
-      .some(card => card.style.display !== "none");
-    category.style.display = visible ? "" : "none";
-  });
+}
+$("searchInput").addEventListener("input", refreshAppCards);
+$("appFilters").addEventListener("click", event => {
+  const button = event.target.closest("[data-filter]");
+  if (!button) return;
+  activeAppFilter = button.dataset.filter;
+  $("appFilters").querySelectorAll(".filter-chip").forEach(chip =>
+    chip.classList.toggle("active", chip === button)
+  );
+  refreshAppCards();
 });
+document.querySelectorAll("#appsPanel .app").forEach(card => {
+  const title = card.querySelector("strong")?.textContent || "";
+  const favourite = document.createElement("button");
+  favourite.type = "button";
+  favourite.className = "fav-toggle";
+  favourite.textContent = favouriteApps.has(title) ? "★" : "☆";
+  favourite.title = "Add to favourites";
+  favourite.setAttribute("aria-label", "Toggle favourite for " + title);
+  favourite.style.cssText = "position:absolute;right:10px;top:9px;background:#263b59;color:#ffe08a;padding:5px 9px;border-radius:20px;font-size:17px;line-height:1";
+  favourite.addEventListener("click", event => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (favouriteApps.has(title)) favouriteApps.delete(title);
+    else favouriteApps.add(title);
+    localStorage.setItem("mohitHubFavourites", JSON.stringify([...favouriteApps]));
+    favourite.textContent = favouriteApps.has(title) ? "★" : "☆";
+    refreshAppCards();
+  });
+  card.appendChild(favourite);
+  if (card.classList.contains("device-only")) {
+    const small = card.querySelector("small");
+    if (small) small.classList.add("device-tag");
+  }
+});
+refreshAppCards();
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
