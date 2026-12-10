@@ -79,6 +79,19 @@ input{
 .app small{display:block;color:var(--muted);margin-top:6px;line-height:1.35}
 .app:not(a){opacity:.72;border-style:dashed}
 .category{margin-top:28px;padding-top:4px;scroll-margin-top:18px}
+.utility-panel{margin-top:10px}
+.utility-summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #2a3e5d;border-radius:12px;background:#111d30;font-weight:700}
+.utility-summary::-webkit-details-marker{display:none}
+.utility-summary:after{content:"＋";margin-left:auto;font-size:18px}
+.utility-panel[open]>.utility-summary:after{content:"−"}
+.utility-panel[open]>.utility-summary{margin-bottom:12px}
+.bottom-tools{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;padding:7px 10px;background:rgba(10,18,32,.94);border:1px solid #344764;border-radius:18px;box-shadow:0 8px 28px #0008;backdrop-filter:blur(12px)}
+.bottom-tool{display:flex;align-items:center;gap:7px;padding:8px 13px;border:0;border-radius:12px;background:#1b2d47;color:#eef4ff;font-weight:700}
+.bottom-tool span{font-size:19px}
+.bottom-tool small{font-size:12px}
+body{padding-bottom:88px}
+@media(max-width:480px){.bottom-tools{width:calc(100% - 24px);justify-content:space-around}.bottom-tool{flex:1;justify-content:center}}
+
 .category h3{font-size:16px;margin-bottom:12px}
 .category-summary,.dashboard-summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line,#26364d);border-radius:12px;background:rgba(255,255,255,.035);font-weight:700}
 .category-summary::-webkit-details-marker,.dashboard-summary::-webkit-details-marker{display:none}
@@ -458,8 +471,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <div class="category" id="automationCenter">
-      <h3>⚙️ Automation Center</h3>
+    <details class="utility-panel" id="automationCenter">
+      <summary class="utility-summary">⚙️ Automation Center</summary>
       <div class="request">
         <div class="topline">
           <strong>MacroDroid Device Bridge</strong>
@@ -471,10 +484,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         </div>
         <div id="automationMessage" class="muted" style="margin-top:10px" aria-live="polite">Safety: automation attendance status fill karne tak seemit rahegi. Final Save hamesha aapki manual approval ke baad hoga.</div>
       </div>
-    </div>
-
-    <div class="category" id="attendanceModule">
-      <h3>📝 SAMAGAM Attendance Helper</h3>
+    </details>
+    <details class="utility-panel" id="attendanceModule">
+      <summary class="utility-summary">📝 SAMAGAM Attendance Helper</summary>
       <p class="muted">Attendance preview for SAMAGAM. Default status is Present; roll numbers entered as absent will be marked Leave. Special cases can override the default. This helper does not log in to SAMAGAM or save attendance there.</p>
       <div class="request">
         <label for="attClass"><strong>Class</strong></label>
@@ -494,11 +506,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         <div id="attendanceSummary" class="muted" style="margin-top:12px" aria-live="polite">Enter absent roll numbers and create a preview.</div>
         <div id="attendancePreview" style="margin-top:12px"></div>
       </div>
-    </div>
+    </details>
 
   </section>
 
 </main>
+
+<nav class="bottom-tools" aria-label="Quick tools">
+  <button type="button" class="bottom-tool" data-open-panel="automationCenter"><span>⚙️</span><small>Automation</small></button>
+  <button type="button" class="bottom-tool" data-open-panel="attendanceModule"><span>📝</span><small>SAMAGAM</small></button>
+</nav>
 
 <footer>Mohit Cloud Hub · Personal Web App Portal</footer>
 
@@ -907,6 +924,16 @@ macroSpecButton?.addEventListener("click", async () => {
   } catch (error) {
     $("automationMessage").textContent = "Clipboard unavailable in this browser. Please use the manual setup route; no attendance change was performed.";
   }
+});
+
+// Bottom quick tools: open the selected compact panel and scroll it into view.
+document.querySelectorAll("[data-open-panel]").forEach(button => {
+  button.addEventListener("click", () => {
+    const panel = document.getElementById(button.dataset.openPanel);
+    if (!panel) return;
+    panel.open = !panel.open;
+    if (panel.open) panel.scrollIntoView({behavior:"smooth",block:"start"});
+  });
 });
 
 // App dashboard: category filters, search and favourites
