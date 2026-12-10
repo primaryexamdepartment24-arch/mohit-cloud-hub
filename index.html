@@ -80,6 +80,15 @@ input{
 .app:not(a){opacity:.72;border-style:dashed}
 .category{margin-top:28px;padding-top:4px;scroll-margin-top:18px}
 .category h3{font-size:16px;margin-bottom:12px}
+.category-summary,.dashboard-summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--line,#26364d);border-radius:12px;background:rgba(255,255,255,.035);font-weight:700}
+.category-summary::-webkit-details-marker,.dashboard-summary::-webkit-details-marker{display:none}
+.category-summary:after,.dashboard-summary:after{content:"＋";font-size:18px;opacity:.8}
+.category[open]>.category-summary:after,.dashboard-dropdown[open]>.dashboard-summary:after{content:"−"}
+.category[open]>.category-summary{margin-bottom:12px}
+.dashboard-summary small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+.dashboard-dropdown-content{padding-top:14px}
+.dashboard-dropdown{width:100%}
+.dashboard-dropdown[open]>.dashboard-summary{margin-bottom:8px}
 #appWelcome{background:radial-gradient(circle at 90% 0%,#254c7b 0,transparent 42%),linear-gradient(125deg,#14243d,#101a2c);border:1px solid #304b70}
 #appWelcome h2{font-size:22px;margin-bottom:6px}
 #appWelcome p{max-width:650px}
@@ -167,20 +176,21 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
   </section>
 
   <section class="panel hidden" id="adminPanel">
-    <div class="topline">
-      <div>
-        <h2>👑 Admin Dashboard</h2>
-        <p class="muted">Manage access requests for Mohit Cloud Hub.</p>
+    <details class="dashboard-dropdown">
+      <summary class="dashboard-summary">
+        <span><strong>👑 Admin Dashboard</strong><small>Manage access requests for Mohit Cloud Hub.</small></span>
+        <span class="status approved">Administrator</span>
+      </summary>
+      <div class="dashboard-dropdown-content">
+        <div class="topline">
+          <h3>Access Requests</h3>
+          <button class="secondary small" id="refreshBtn">↻ Refresh</button>
+        </div>
+        <div id="requestList">
+          <p class="muted">Loading requests...</p>
+        </div>
       </div>
-      <span class="status approved">Administrator</span>
-    </div>
-    <div class="topline">
-      <h3>Access Requests</h3>
-      <button class="secondary small" id="refreshBtn">↻ Refresh</button>
-    </div>
-    <div id="requestList">
-      <p class="muted">Loading requests...</p>
-    </div>
+    </details>
   </section>
 
   <section class="panel hidden" id="appsPanel">
@@ -207,8 +217,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
-    <div class="category" data-category="Finance">
-      <h3>💳 Finance, Insurance & Payments</h3>
+    <details class="category" data-category="Finance">
+      <summary class="category-summary">💳 Finance, Insurance & Payments</summary>
       <div class="grid">
         <a class="app" href="https://www.acko.com/login?next=%2Fmyaccount" target="_blank" rel="noopener">
           <span class="emoji">🛡️</span><strong>ACKO</strong><small>Insurance, vehicle services &amp; claims</small>
@@ -223,10 +233,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <span class="emoji">🏦</span><strong>LIC</strong><small>Life insurance &amp; policy services</small>
         </a>
       </div>
-    </div>
-
-    <div class="category" data-category="Government">
-      <h3>🏛️ Government, Education & Travel</h3>
+    </details>
+    <details class="category" data-category="Government">
+      <summary class="category-summary">🏛️ Government, Education & Travel</summary>
       <div class="grid">
         <a class="app" href="https://accounts.digilocker.gov.in/" target="_blank" rel="noopener">
           <span class="emoji">🪪</span><strong>DigiLocker</strong><small>Official sign-in portal</small>
@@ -253,10 +262,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <span class="emoji">🚇</span><strong>Delhi Metro · DMRC</strong><small>Official DMRC website</small>
         </a>
         </div>
-    </div>
-
-    <div class="category" data-category="AI">
-      <h3>🤖 AI, Productivity & Cloud</h3>
+    </details>
+    <details class="category" data-category="AI">
+      <summary class="category-summary">🤖 AI, Productivity & Cloud</summary>
       <div class="grid">
         <a class="app" href="https://express.adobe.com/" target="_blank" rel="noopener">
           <span class="emoji">🎨</span><strong>Adobe Express</strong><small>Design &amp; content</small>
@@ -304,10 +312,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <span class="emoji">📑</span><strong>WPS Office</strong><small>Office suite</small>
         </a>
       </div>
-    </div>
-
-    <div class="category" data-category="Shopping">
-      <h3>🛍️ Shopping, Telecom, Media & Auto</h3>
+    </details>
+    <details class="category" data-category="Shopping">
+      <summary class="category-summary">🛍️ Shopping, Telecom, Media & Auto</summary>
       <div class="grid">
         <a class="app" href="https://www.airtel.in/manage-account/login?redirect=%2Fmanage-account%2F" target="_blank" rel="noopener">
           <span class="emoji">📶</span><strong>Airtel</strong><small>Direct account login</small>
@@ -352,10 +359,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <span class="emoji">▶️</span><strong>YouTube</strong><small>Video</small>
         </a>
       </div>
-    </div>
-
-    <div class="category" data-category="Device">
-      <h3>🔧 Google Services & Utilities</h3>
+    </details>
+    <details class="category" data-category="Device">
+      <summary class="category-summary">🔧 Google Services & Utilities</summary>
       <div class="grid">
         <a class="app" href="https://calendar.google.com/" target="_blank" rel="noopener">
           <span class="emoji">📅</span><strong>Calendar</strong><small>Google Calendar, if installed</small>
@@ -385,8 +391,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <span class="emoji">▶️</span><strong>Play Store</strong><small>App store</small>
         </a>
         </div>
-    </div>
-
+    </details>
 
     <div class="category" id="workspaceSuite">
       <h3>🧰 Mohit Workspace · Built-in Tools</h3>
