@@ -172,6 +172,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 .category-launch-grid>.category[hidden]{display:none!important}
 @media(max-width:520px){.category-launch-grid{gap:7px}.category-launch-grid>.category>.category-summary{height:91px;min-height:91px;padding:6px 3px}.category-label{font-size:10px}.category-icon{font-size:25px}}
 
+
+/* Mohit AI Browser - phase 1 */
+.browser-shell{background:#0b1627;border:1px solid #355174;border-radius:15px;padding:13px;margin:14px 0}
+.browser-address{display:flex;gap:8px;align-items:center}
+.browser-address input{flex:1;min-width:0;margin:0}
+.browser-frame-wrap{margin-top:12px;border:1px solid #314764;border-radius:12px;overflow:hidden;background:#fff}
+.browser-frame{display:block;width:100%;height:68vh;min-height:430px;border:0;background:#fff}
+.browser-note{font-size:12px;color:var(--muted);line-height:1.55;margin:10px 2px 0}
+.browser-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+@media(max-width:520px){.browser-address{flex-wrap:wrap}.browser-address input{flex-basis:100%}.browser-frame{height:62vh;min-height:360px}}
 </style>
 </head>
 
@@ -241,7 +251,18 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       <span class="status approved">Available</span>
     </div>
 
-    <section class="daily-launch" id="dailySamagamLaunch" aria-label="Daily use shortcut">
+
+    <section class="panel" id="mohitBrowserPanel">
+      <div class="topline"><div><h2>🌐 Mohit AI Browser</h2><p class="muted">Phase 1 · Hub ke andar website kholne ka test</p></div><span class="status">Browser preview</span></div>
+      <div class="browser-shell">
+        <label for="browserAddress" class="muted">Website address</label>
+        <div class="browser-address"><input id="browserAddress" type="url" value="https://samagam.kvs.gov.in/login" placeholder="https://example.com"><button type="button" id="browserGo">Open</button></div>
+        <div class="browser-actions"><button type="button" class="secondary small" id="browserHome">KVS SAMAGAM</button><button type="button" class="secondary small" id="browserExternal">Open in Chrome</button></div>
+        <div class="browser-frame-wrap"><iframe class="browser-frame" id="browserFrame" title="Mohit Cloud Browser" referrerpolicy="strict-origin-when-cross-origin" allow="clipboard-read; clipboard-write; fullscreen"></iframe></div>
+        <p class="browser-note" id="browserStatus" aria-live="polite">Website load karne ke liye Open dabayein. Kuch portals security policy ki wajah se iframe ke andar khulne se mana kar sakte hain; aisa hone par Open in Chrome use karein.</p>
+      </div>
+    </section>
+\n    <section class="daily-launch" id="dailySamagamLaunch" aria-label="Daily use shortcut">
       <p class="daily-launch-label">⭐ Daily use · Quick access</p>
       <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
         <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
@@ -1152,7 +1173,24 @@ document.addEventListener("click", event => {
   window.open(url.toString(), "_blank", "noopener");
 });
 
-// PWA service worker
+
+// Mohit Cloud Browser: safe URL navigation prototype (phase 1).
+const browserAddress = document.getElementById("browserAddress");
+const browserFrame = document.getElementById("browserFrame");
+const browserStatus = document.getElementById("browserStatus");
+function openHubBrowser(){
+  let url;
+  try { url = new URL(browserAddress.value.trim()); } catch { browserStatus.textContent = "Valid website address daalein, jaise https://example.com"; return; }
+  if (!["http:","https:"].includes(url.protocol)) { browserStatus.textContent = "Security ke liye sirf http/https websites allowed hain."; return; }
+  browserAddress.value = url.href;
+  browserFrame.src = url.href;
+  browserStatus.textContent = "Loading: " + url.hostname + ". Agar portal blank rahe ya refuse kare, Open in Chrome dabayein.";
+}
+document.getElementById("browserGo")?.addEventListener("click",openHubBrowser);
+browserAddress?.addEventListener("keydown",e=>{if(e.key==="Enter")openHubBrowser();});
+document.getElementById("browserHome")?.addEventListener("click",()=>{browserAddress.value="https://samagam.kvs.gov.in/login";openHubBrowser();});
+document.getElementById("browserExternal")?.addEventListener("click",()=>{try{const u=new URL(browserAddress.value);if(["http:","https:"].includes(u.protocol))window.open(u.href,"_blank","noopener,noreferrer");}catch{browserStatus.textContent="Pehle valid website address daalein.";}});
+\n// PWA service worker
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js")
