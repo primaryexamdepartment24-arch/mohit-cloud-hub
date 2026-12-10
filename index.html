@@ -240,7 +240,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         <div class="actions">
           <button id="buildAttendance" class="green">Create attendance preview</button>
           <button id="copyAttendance" class="secondary" disabled>Copy preview</button>
-          <button id="downloadAttendance" class="secondary" disabled>Download CSV</button>
+          <button id="downloadAttendance" class="secondary" disabled>Download JPG Image</button>
         </div>
         <div id="attendanceSummary" class="muted" style="margin-top:12px" aria-live="polite">Enter absent roll numbers and create a preview.</div>
         <div id="attendancePreview" style="margin-top:12px"></div>
@@ -571,19 +571,70 @@ $("copyAttendance")?.addEventListener("click", async () => {
     $("attendanceSummary").textContent += " · Copied.";
   } catch (error) {
     $("attendanceSummary").textContent += " · Clipboard access is unavailable in this browser.";
-  }
-});
-$("downloadAttendance")?.addEventListener("click", () => {
+  $("downloadAttendance")?.addEventListener("click", () => {
   if (!attendanceRows.length) return;
-  const lines = [["Class","Date","Roll No","Status"], ...attendanceRows.map(row =>
-    [$("attClass").value || "5B", $("attDate").value, row.roll, row.status])];
-  const csv = lines.map(line => line.map(csvCell).join(",")).join("\n");
-  const url = URL.createObjectURL(new Blob([csv], {type:"text/csv;charset=utf-8"}));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "SAMAGAM_Attendance_" + ($("attClass").value || "5B").replace(/[^a-z0-9_-]/gi,"_") + ".csv";
-  link.click();
-  URL.revokeObjectURL(url);
+
+  const canvas = document.createElement("canvas");
+  const width = 1200;
+  const padding = 60;
+  const cols = 4;
+  const cellW = (width - padding * 2) / cols;
+  const rowsPerPage = Math.ceil(attendanceRows.length / cols);
+  const rowH = 105;
+  canvas.width = width;
+  canvas.height = 330 + rowsPerPage * rowH + 100;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f4f7fb";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = "#142b4b";
+  ctx.fillRect(0, 0, width, 220);
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "bold 48px Arial";
+  ctx.fillText("SAMAGAM ATTENDANCE", padding, 78);
+  ctx.font = "bold 30px Arial";
+  ctx.fillText("Class: " + ($("attClass").value || "5B"), padding, 137);
+  ctx.font = "24px Arial";
+  ctx.fillText("Date: " + ($("attDate").value || ""), padding, 182);
+
+  attendanceRows.forEach((item, index) => {
+    const col = Math.floor(index / rowsPerPage);
+    const row = index % rowsPerPage;
+    const x = padding + col * cellW;
+    const y = 260 + row * rowH;
+    const isPresent = item.status === "Present";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(x, y, cellW - 14, 82);
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeRect(x, y, cellW - 14, 82);
+    ctx.fillStyle = "#17243a";
+    ctx.font = "bold 25px Arial";
+    ctx.fillText("Roll " + item.roll, x + 18, y + 33);
+    ctx.fillStyle = isPresent ? "#087a58" : "#a04425";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText(item.status, x + 18, y + 64);
+  });
+
+  const counts = attendanceStatuses
+    .map(status => status + ": " + attendanceRows.filter(r => r.status === status).length)
+    .filter((value, index) => attendanceRows.some(r => r.status === attendanceStatuses[index]));
+  ctx.fillStyle = "#334155";
+  ctx.font = "22px Arial";
+  ctx.fillText("Total students: " + attendanceRows.length + "  |  " + counts.join("  •  "), padding, canvas.height - 42);
+
+  canvas.toBlob(blob => {
+    if (!blob) {
+      $("attendanceSummary").textContent += " · JPG image could not be created in this browser.";
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "SAMAGAM_Attendance_" + ($("attClass").value || "5B").replace(/[^a-z0-9_-]/gi,"_") + ".jpg";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }, "image/jpeg", 0.92);
+}););
 });
 
 // Search applications
