@@ -593,6 +593,24 @@ window.addEventListener("unhandledrejection", function(event) {
   if (box) { const reason = event.reason; box.textContent = "Page error: " + (reason && reason.message ? reason.message : String(reason)); box.style.color = "#ff8295"; }
 });
 </script>
+<script>
+// Mohit Cloud Browser: safe URL navigation prototype (phase 1).
+const browserAddress = document.getElementById("browserAddress");
+const browserFrame = document.getElementById("browserFrame");
+const browserStatus = document.getElementById("browserStatus");
+function openHubBrowser(){
+  let url;
+  try { url = new URL(browserAddress.value.trim()); } catch { browserStatus.textContent = "Valid website address daalein, jaise https://example.com"; return; }
+  if (!["http:","https:"].includes(url.protocol)) { browserStatus.textContent = "Security ke liye sirf http/https websites allowed hain."; return; }
+  browserAddress.value = url.href;
+  browserFrame.src = url.href;
+  browserStatus.textContent = "Loading: " + url.hostname + ". Agar portal blank rahe ya refuse kare, Open in Chrome dabayein.";
+}
+document.getElementById("browserGo")?.addEventListener("click",openHubBrowser);
+browserAddress?.addEventListener("keydown",e=>{if(e.key==="Enter")openHubBrowser();});
+document.getElementById("browserHome")?.addEventListener("click",()=>{browserAddress.value="https://samagam.kvs.gov.in/login";openHubBrowser();});
+document.getElementById("browserExternal")?.addEventListener("click",()=>{try{const u=new URL(browserAddress.value);if(["http:","https:"].includes(u.protocol))window.open(u.href,"_blank","noopener,noreferrer");}catch{browserStatus.textContent="Pehle valid website address daalein.";}});
+</script>
 <script type="module">
 import { initializeApp } from
   "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
@@ -1194,22 +1212,7 @@ document.addEventListener("click", event => {
 });
 
 
-// Mohit Cloud Browser: safe URL navigation prototype (phase 1).
-const browserAddress = document.getElementById("browserAddress");
-const browserFrame = document.getElementById("browserFrame");
-const browserStatus = document.getElementById("browserStatus");
-function openHubBrowser(){
-  let url;
-  try { url = new URL(browserAddress.value.trim()); } catch { browserStatus.textContent = "Valid website address daalein, jaise https://example.com"; return; }
-  if (!["http:","https:"].includes(url.protocol)) { browserStatus.textContent = "Security ke liye sirf http/https websites allowed hain."; return; }
-  browserAddress.value = url.href;
-  browserFrame.src = url.href;
-  browserStatus.textContent = "Loading: " + url.hostname + ". Agar portal blank rahe ya refuse kare, Open in Chrome dabayein.";
-}
-document.getElementById("browserGo")?.addEventListener("click",openHubBrowser);
-browserAddress?.addEventListener("keydown",e=>{if(e.key==="Enter")openHubBrowser();});
-document.getElementById("browserHome")?.addEventListener("click",()=>{browserAddress.value="https://samagam.kvs.gov.in/login";openHubBrowser();});
-document.getElementById("browserExternal")?.addEventListener("click",()=>{try{const u=new URL(browserAddress.value);if(["http:","https:"].includes(u.protocol))window.open(u.href,"_blank","noopener,noreferrer");}catch{browserStatus.textContent="Pehle valid website address daalein.";}});
+
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
