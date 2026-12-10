@@ -1190,7 +1190,8 @@ document.getElementById("browserGo")?.addEventListener("click",openHubBrowser);
 browserAddress?.addEventListener("keydown",e=>{if(e.key==="Enter")openHubBrowser();});
 document.getElementById("browserHome")?.addEventListener("click",()=>{browserAddress.value="https://samagam.kvs.gov.in/login";openHubBrowser();});
 document.getElementById("browserExternal")?.addEventListener("click",()=>{try{const u=new URL(browserAddress.value);if(["http:","https:"].includes(u.protocol))window.open(u.href,"_blank","noopener,noreferrer");}catch{browserStatus.textContent="Pehle valid website address daalein.";}});
-\n// PWA service worker
+
+// PWA service worker
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js")
