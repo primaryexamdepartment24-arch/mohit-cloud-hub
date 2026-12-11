@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "mohit-cloud-hub-v40";
+const CACHE_NAME = "mohit-cloud-hub-v41";
 
 const FILES = [
   "./",
