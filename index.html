@@ -1174,15 +1174,29 @@ if ("serviceWorker" in navigator) {
       "Additional instructions": $("teacherExtra").value.trim() || "Use professional judgement"
     };
     const format = isLesson ? `
-Create a COMPLETE, chapter-specific KVS lesson plan as TWO REAL DOWNLOADABLE FILES: PDF and editable DOCX. Use the exact two-page A4 portrait KVS grid/table format described below; preserve the organiser/implementation structure, not a generic essay.
+Create a COMPLETE, chapter-specific lesson plan as TWO REAL DOWNLOADABLE FILES: PDF and editable DOCX. The user has supplied an Excel master template named "NIOS_KVS_Lesson_Plan_Blank_Format-v3.xlsx". Reproduce THAT TEMPLATE'S STRUCTURE exactly; do NOT use the previously assumed two-page KVS organiser/implementation format.
 
-PAGE 1 — LESSON PLAN ORGANISER:
-Class; Chapter; Subject; Estimated time period (From–to); No. of periods required; No. of students; Concepts/Curricular Goals (CG1–13); Competencies/Learning Outcomes (NCERT); Integration with other subjects; Real-life applications/Joyful learning; 21st Century Skills/Value Education/Vocational skills; Post Teaching Reflection; Planning for remedial teaching; No. of remedial periods; Concepts needing remedial classes.
+EXACT PAGE / GRID SPECIFICATION:
+- One worksheet-style page, A4 portrait, one page wide and one page tall. Use a compact six-column grid A–F with proportions equivalent to Excel column widths 23,18,18,23,18,18. Retain thin black cell borders, merged cells, pale/clear section headings, consistent padding and readable compact text. No extra cover page, no generic essay, no second implementation page.
+- Top title across A1:F1: "मेरी पाठ योजना / LESSON PLAN ORGANISER".
+- Subtitle across A2:F2: "PM SHRI KENDRIYA VIDYALAYA • PRIMARY SECTION • NEP 2020 / NCF-FS & NCF-SE ALIGNED".
+- Metadata rows 3–7: A3:C3 Trainee Teacher; D3:F3 Class / Section. A4:C4 Subject; D4:F4 Chapter / Topic. A5:C5 Date / Period; D5:F5 No. of Periods & Duration. A6:C6 No. of Students; D6:F6 Source of LP. A7:C7 Lesson Plan Developer; D7:F7 Concepts (Key & Supporting).
+- Rows 9–10: left A:C CURRICULAR GOALS (CG); right D:F COMPETENCIES / LEARNING OUTCOMES (NCERT).
+- Rows 11–12: left A:C INTEGRATION WITH OTHER SUBJECTS; right D:F PEDAGOGICAL STRATEGIES.
+- Rows 13–14: left A:C ASSESSMENT (ITEM FORMAT); right D:F RESOURCES (DIGITAL / PHYSICAL).
+- Rows 15–16: left A:C COMPETENCY-BASED ASSESSMENT; right D:F HOMEWORK.
+- Rows 17–19: left A:C REAL-LIFE APPLICATIONS / JOYFUL LEARNING; right D:F 21ST CENTURY SKILLS / VALUE EDUCATION.
+- Row 20 across A:F: POST-TEACHING REFLECTION / REMEDIAL TEACHING.
+- Row 21 has three separate areas: A:B What went well?; C:D Learners needing support:; E:F Remedial concept / next step:. Row 22 is writing space for these.
+- Row 23: left A:C SELF-ASSESSMENT (Select YES / NO); right D:F VERIFICATION & SIGNATURES.
+- Rows 24–28: left A:B five self-assessment prompts, each with YES / NO selection: "All learners engaged:", "Questions appropriate:", "All stages completed:", "Time managed effectively:", "Modification needed:". Right D:F has teacher signature space at rows 24–25 and mentor/principal signature space at rows 26–28.
+- Row 29 across A:F: Activity / Date Alignment:.
 
-PAGE 2 — LESSON PLAN IMPLEMENTATION:
-Source of LP with separate Set/Resource Pool choice for Concepts 1, 2 and 3; Lesson Plan Developer for each concept; Pedagogical Strategies; Assessment (item formats); Resources (Digital/Physical); Competency-based tasks; Homework; all six Teacher Self-assessment questions with YES/NO; Signature of Teacher and Principal.
-
-CONTENT RULES: Fill every teaching section with specific, useful, age-appropriate chapter-linked content, activities, teacher/student actions, questions, assessment and resources. Use the selected NCERT book/chapter as source; verify chapter facts and relevant CG codes from official NCERT sources where possible. Never invent chapter facts, learning outcomes, CG codes or page numbers. If source material cannot be verified, keep the claim cautious rather than fabricate. Leave class strength, actual dates/from-to time, teacher/developer names, Set/Resource Pool choices and post-teaching reflection blank or "To be filled by teacher". Include practical differentiation and remedial teaching. Make both files genuinely downloadable, with matching content and the same two-page layout.
+CONTENT RULES:
+Fill all instructional sections with concise, useful, age-appropriate, chapter-specific content. Keep the exact section names and their positions. Populate curricular goals, NCERT competencies/learning outcomes, subject integration, pedagogical strategies, item-format assessment, digital/physical resources, competency-based assessment, homework, real-life/joyful learning and 21st-century/value education. Add realistic remedial guidance in the reflection/remedial area, but do not pre-fill post-teaching observations or learner-specific findings.
+Leave trainee teacher, dates/period, student count, source of LP, lesson plan developer, signature fields, actual post-teaching reflection, "What went well?", learner-specific support names, YES/NO selections and activity/date alignment blank or marked "To be filled by teacher". Do not invent these.
+Never fabricate textbook facts, NCERT outcomes, curricular goal codes or page numbers. Use only information supported by the selected chapter/source. If chapter source is not available or the chapter title is unverified, state this limitation and do not make up chapter-specific content.
+PDF and DOCX must match each other and reproduce this one-page six-column Excel layout, merged-section arrangement, headings, and writing spaces as closely as possible. Ensure no text overlaps, no clipped content, no extra page, and all content remains legible. The supplied Excel template is the formatting authority.
 
 FINAL RESPONSE: Return ONLY two clickable download links labelled PDF and Word. No introduction, explanation, summary, citations, or questions.` : "Create a complete, ready-to-use classroom resource.";
     const prompt = "You are my dedicated Indian school teacher resource assistant. Follow the user's selected textbook and chapter accurately. Do not invent textbook content or page numbers.\n\n" +
