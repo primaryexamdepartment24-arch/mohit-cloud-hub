@@ -296,23 +296,6 @@ footer{padding:15px 12px 22px}
 
     
 
-    <section class="daily-launch" id="chromeLaunch" aria-label="Browser shortcut">
-      <p class="daily-launch-label">🌐 Browser</p>
-      <a class="app" href="https://www.google.com/" target="_blank" rel="noopener">
-        <span class="emoji">🌐</span><span><strong>Google Chrome</strong><small>Open browser in a new tab</small></span>
-      </a>
-    </section>
-    <section class="daily-launch" id="dailySamagamLaunch" aria-label="Daily use shortcut">
-      <p class="daily-launch-label">⭐ Daily use · Quick access</p>
-      <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
-        <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
-      </a>
-    </section>
-    <section class="panel" id="appWelcome">
-      <h2>☁️ Your digital workspace</h2>
-      <p class="muted">All your frequently used portals, productivity tools and services in one organised place. Search, filter and launch with one tap.</p>
-      <div class="app-stats"><span class="app-stat">🌐 Web portals</span><span class="app-stat">🧰 Google &amp; utilities</span><span class="app-stat">⭐ Favourites</span></div>
-    </section>
     <div class="app-toolbar">
       <input id="searchInput" type="search" placeholder="🔎 Search apps, services or categories...">
       <div class="filter-row" id="appFilters" aria-label="Filter app categories">
@@ -328,6 +311,19 @@ footer{padding:15px 12px 22px}
     </div>
 
     <h2 class="section-heading" id="featuredHeading">Featured / Quick Access</h2>
+    <section class="daily-launch" id="chromeLaunch" aria-label="Browser shortcut">
+      <p class="daily-launch-label">🌐 Browser</p>
+      <a class="app" href="https://www.google.com/" target="_blank" rel="noopener">
+        <span class="emoji">🌐</span><span><strong>Google Chrome</strong><small>Open browser in a new tab</small></span>
+      </a>
+    </section>
+    <section class="daily-launch" id="dailySamagamLaunch" aria-label="Daily use shortcut">
+      <p class="daily-launch-label">⭐ Daily use · Quick access</p>
+      <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
+        <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
+      </a>
+    </section>
+
     <section class="featured-attendance" aria-label="Attendance shortcut"><span class="featured-icon">🗓️</span><span><strong>SAMAGAM Attendance Helper</strong><small>Quick attendance assist</small></span><button type="button" class="featured-open" data-open-panel="attendanceModule" aria-label="Open attendance helper">↗</button></section>
     <h2 class="section-heading categories-heading">Categories</h2>
     <div class="category-launch-grid" id="categoryLaunchGrid">
@@ -563,7 +559,12 @@ footer{padding:15px 12px 22px}
       </div>
     </details>
 </div>
-<details class="utility-panel" id="attendanceModule">
+    <section class="panel" id="appWelcome">
+      <h2>☁️ Your digital workspace</h2>
+      <p class="muted">All your frequently used portals, productivity tools and services in one organised place. Search, filter and launch with one tap.</p>
+      <div class="app-stats"><span class="app-stat">🌐 Web portals</span><span class="app-stat">🧰 Google &amp; utilities</span><span class="app-stat">⭐ Favourites</span></div>
+    </section>
+    <details class="utility-panel" id="attendanceModule">
       <summary class="utility-summary">📝 SAMAGAM Attendance Helper</summary>
       <p class="muted">Attendance preview for SAMAGAM. Default status is Present; roll numbers entered as absent will be marked Leave. Special cases can override the default. This helper does not log in to SAMAGAM or save attendance there.</p>
       <div class="request">
