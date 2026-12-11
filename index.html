@@ -482,13 +482,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <option value="Teacher Training Material">🎓 Teacher Training Material</option>
         </select>
         <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
-          <div><label for="teacherClass"><strong>Class</strong></label><select id="teacherClass"><option>Class 1</option><option>Class 2</option><option>Class 3</option><option>Class 4</option><option>Class 5</option><option>Class 6</option><option>Class 7</option><option>Class 8</option><option>Class 9</option><option>Class 10</option><option>Class 11</option><option>Class 12</option><option>All classes</option></select></div>
-          <div><label for="teacherSubject"><strong>Subject</strong></label><select id="teacherSubject"><option>Hindi</option><option>English</option><option>Mathematics</option><option>EVS</option><option>Science</option><option>Social Science</option><option>Computer</option><option>Art / Work Education</option><option>Other / Not applicable</option></select></div>
+          <div><label for="teacherClass"><strong>Class</strong></label><select id="teacherClass"><option>Class 1</option><option>Class 2</option><option>Class 3</option><option>Class 4</option><option>Class 5</option></select></div>
+          <div><label for="teacherSubject"><strong>Subject</strong></label><select id="teacherSubject"></select></div>
+          <div><label for="teacherBook"><strong>NCERT Book</strong></label><select id="teacherBook"></select></div>
+          <div><label for="teacherChapter"><strong>Chapter / पाठ</strong></label><select id="teacherChapter"></select></div>
           <div><label for="teacherLanguage"><strong>Output language</strong></label><select id="teacherLanguage"><option>Hindi</option><option>English</option><option>Hinglish</option><option>Hindi and English (Bilingual)</option></select></div>
-          <div><label for="teacherDuration"><strong>Duration / Size</strong></label><select id="teacherDuration"><option>One period</option><option>2–3 periods</option><option>One week</option><option>One month</option><option>Short / 5–7 slides or questions</option><option>Detailed / 10–15 slides or questions</option><option>As appropriate</option></select></div>
+          <div><label for="teacherDuration"><strong>Duration / Size</strong></label><select id="teacherDuration"><option>One period</option><option>2–3 periods</option><option>One week</option><option>One month</option><option>As appropriate</option></select></div>
         </div>
-        <label for="teacherTopic"><strong>Topic / Chapter / Theme</strong></label>
-        <input id="teacherTopic" placeholder="Topic ya chapter ka naam likhein">
+        <label for="teacherTopic"><strong>Topic / Chapter / Theme (optional)</strong></label>
+        <input id="teacherTopic" placeholder="Chapter ke kisi specific topic ka naam (optional)">
         <label for="teacherExtra"><strong>Describe anything else (additional instructions)</strong></label>
         <textarea id="teacherExtra" rows="3" placeholder="Jaise learning outcomes, student level, format, textbook, special needs..."></textarea>
         <div class="actions"><button type="button" class="green" id="teacherGenerate">✨ Generate with ChatGPT</button><button type="button" class="secondary" id="teacherReset">Reset</button></div>
@@ -1089,24 +1091,120 @@ if ("serviceWorker" in navigator) {
   const $ = id => document.getElementById(id);
   const task = $("teacherTask");
   if (!task) return;
+  const books = {
+    "1": {
+      "Hindi": ["Sarangi"],
+      "English": ["Mridang"],
+      "Mathematics": ["Joyful Mathematics"]
+    },
+    "2": {
+      "Hindi": ["Sarangi"],
+      "English": ["Mridang"],
+      "Mathematics": ["Joyful Mathematics"]
+    },
+    "3": {
+      "Hindi": ["Veena"], "English": ["Santoor"],
+      "Mathematics": ["Maths Mela"], "TWAU": ["Our Wondrous World"]
+    },
+    "4": {
+      "Hindi": ["Veena"], "English": ["Santoor"],
+      "Mathematics": ["Maths Mela"], "TWAU": ["Our Wondrous World"]
+    },
+    "5": {
+      "Hindi": ["Veena"], "English": ["Santoor"],
+      "Mathematics": ["Maths Mela"], "TWAU": ["Our Wondrous World"]
+    }
+  };
+  const chapterNames = {
+    "2|English": ["My Bicycle","Picture Reading","It is Fun","Seeing without Seeing","Come Back Soon","Between Home and School","This is My Town","A Show of Clouds","My Name","The Crow","The Smart Monkey","Little Drops of Water","We are all Indians"],
+    "2|Mathematics": ["A Day at the Beach","Shapes Around Us","Fun with Numbers","Shadow Story (Togalu)","Playing with Lines","Decoration for Festival","Rani's Gift","Grouping and Sharing","Which Season is it?","Fun at the Fair","Data Handling"],
+    "3|TWAU": ["Our Families and Communities","Going to Mela","Celebrating Festivals","Getting to Know Plants","Plants and Animals Live Together","Living in Harmony","Water—A Precious Gift","Food We Eat","Staying Healthy and Happy","The World of Things","Making Things","Taking Charge of Waste"],
+    "4|Hindi": ["चिड़िया का गीत","बगीचे का घोंघा","नीम","हमारा आहार","आसमान गिरा","जयपुर से पत्र","नकली हीरे","ओणम के रंग","मिठाइयों का सम्मेलन","कैमरा","कविता का कमाल","शतरंज में मात","हमारा आदित्य"],
+    "4|English": ["Together We Can","The Tinkling Bells","Be Smart, Be Safe","One Thing at a Time","The Old Stag","Braille","Fit Body, Fit Mind, Fit Nation","The Lagori Champions","Hekko","The Swing","A Journey to the Magical Mountains","Maheshwar"],
+    "5|Mathematics": ["We the Travellers — I","Fractions","Angles as Turns","We the Travellers — II","Far and Near","The Dairy Farm","Shapes and Patterns","Weight and Capacity","Coconut Farm","Symmetrical Designs","Grandmother's Quilt","Racing Seconds","Animal Jumps","Maps and Locations","Data Through Pictures"]
+  };
+  function fill(select, values, placeholder){
+    select.innerHTML="";
+    const first=document.createElement("option"); first.value=""; first.textContent=placeholder; select.appendChild(first);
+    values.forEach(value=>{const o=document.createElement("option");o.value=value;o.textContent=value;select.appendChild(o);});
+  }
+  function updateBooks(){
+    const grade=$("teacherClass").value.replace("Class ","");
+    const subjects=Object.keys(books[grade]||{});
+    fill($("teacherSubject"),subjects,"Select subject");
+    updateChapters();
+  }
+  function updateChapters(){
+    const grade=$("teacherClass").value.replace("Class ",""), subject=$("teacherSubject").value;
+    const list=chapterNames[grade+"|"+subject]||[];
+    const count=({"1|Hindi":19,"1|English":9,"1|Mathematics":13,"2|Hindi":26,"2|English":13,"2|Mathematics":11,"3|Hindi":18,"3|English":12,"3|Mathematics":14,"3|TWAU":12,"4|Hindi":13,"4|English":12,"4|Mathematics":14,"4|TWAU":10,"5|Hindi":13,"5|English":12,"5|Mathematics":15,"5|TWAU":10})[grade+"|"+subject]||0;
+    fill($("teacherBook"),books[grade]?.[subject]||[],"Select NCERT book");
+    const chapters=list.length?list:Array.from({length:count},(_,i)=>"Chapter "+(i+1)+" (title to be confirmed from current book)");
+    fill($("teacherChapter"),chapters,"Select chapter");
+    $("teacherChapter").dataset.verified=list.length?"yes":"number-only";
+  }
+  $("teacherClass").addEventListener("change",updateBooks);
+  $("teacherSubject").addEventListener("change",updateChapters);
+  updateBooks();
   $("teacherGenerate").addEventListener("click", function(){
+    const grade=$("teacherClass").value, subject=$("teacherSubject").value;
+    const chapter=$("teacherChapter").value;
+    if(!subject || !$("teacherBook").value || !chapter){$("teacherAiStatus").textContent="Pehle Class, Subject, Book aur Chapter select karein.";return;}
+    const isLesson=task.value==="Lesson Plan";
     const values = {
-      "Task": task.value,
-      "Class": $("teacherClass").value,
-      "Subject": $("teacherSubject").value,
-      "Language": $("teacherLanguage").value,
-      "Duration / size": $("teacherDuration").value,
-      "Topic / chapter / theme": $("teacherTopic").value.trim() || "Please suggest a suitable topic if needed",
-      "Additional instructions": $("teacherExtra").value.trim() || "Use your professional judgement"
+      "Task": task.value, "Class": grade, "Subject": subject,
+      "NCERT textbook": $("teacherBook").value, "Selected chapter": chapter,
+      "Language": $("teacherLanguage").value, "Duration / size": $("teacherDuration").value,
+      "Specific topic": $("teacherTopic").value.trim() || "Use the selected chapter",
+      "Additional instructions": $("teacherExtra").value.trim() || "Use professional judgement"
     };
-    const prompt = "You are my dedicated Indian school teacher resource assistant. Create the requested teaching resource in a classroom-ready, practical and well-organised format. Follow the details below. Ask concise clarifying questions only if absolutely necessary. Align with age-appropriate pedagogy and learning outcomes; do not invent textbook page numbers or official curriculum claims.\n\n" +
+    const format = isLesson ? `
+MANDATORY KVS LESSON PLAN FORMAT — reproduce and fill these sections in the same order; do not replace with a generic lesson plan.
+
+PAGE 251 — LESSON PLAN ORGANISER:
+1. Class
+2. पाठ/Chapter
+3. Subject
+4. Estimated time period (From–to)
+5. No. of periods required
+6. No. of students in the class
+7. Concepts/Curricular Goals (CG1–13)
+8. Competencies / Learning Outcomes (NCERT)
+9. Integration with other subjects
+10. Real life applications / Joyful learning
+11. 21st Century Skills / Value Education / Vocational skills
+12. Post Teaching Reflection
+13. Planning for remedial teaching
+14. No. of periods for remedial teaching
+15. Concepts for which remedial classes are required
+
+PAGE 252 — IMPLEMENTATION TABLE:
+16. Source of the LP: Concept 1, Concept 2, Concept 3; mark Set or Resource Pool for each as applicable
+17. Lesson Plan Developer for Concept 1, Concept 2, Concept 3
+18. Pedagogical Strategies (story telling, theatre, toy based, experiential etc.)
+19. Assessment (Item format)
+20. Resources (Digital / Physical)
+21. Competency based
+22. Homework
+23. Teacher Self-assessment YES/NO:
+   - Were all students engaged in all activities?
+   - Were the questions appropriate to test understanding?
+   - Was I able to move through stages successfully?
+   - Was I able to keep time?
+   - How satisfactory was implementation?
+   - Do I need modifications in the plan?
+24. Signature of Teacher and Signature of Principal (leave blank)
+
+Do not invent class strength, exact dates/timings, teacher/developer names, source Set/Resource Pool selections or post-teaching reflection. Mark these as "To be filled by teacher" or leave blank. Base content on the selected NCERT textbook and chapter. ` : "Create a complete, ready-to-use classroom resource.";
+    const prompt = "You are my dedicated Indian school teacher resource assistant. Follow the user's selected textbook and chapter accurately. Do not invent textbook content or page numbers.\n\n" +
       Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
-      "\n\nGive a complete, ready-to-use output. Include clear headings, examples and teacher instructions wherever useful.";
-    $("teacherAiStatus").textContent = "ChatGPT ek naye tab mein khul raha hai. Prompt wahan review karke Send karein.";
+      "\n\n"+format+
+      "\n\nOutput in the selected language. Keep it practical, age-appropriate and ready to use.";
+    $("teacherAiStatus").textContent = "ChatGPT ek naye tab mein khul raha hai. Prompt review karke Send karein.";
     window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
   });
   $("teacherReset").addEventListener("click", function(){
-    task.selectedIndex=0; $("teacherClass").selectedIndex=0; $("teacherSubject").selectedIndex=0;
+    task.selectedIndex=0; $("teacherClass").selectedIndex=0; updateBooks();
     $("teacherLanguage").selectedIndex=0; $("teacherDuration").selectedIndex=0;
     $("teacherTopic").value=""; $("teacherExtra").value="";
     $("teacherAiStatus").textContent="Form reset ho gaya.";
