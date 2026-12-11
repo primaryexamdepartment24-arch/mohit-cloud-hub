@@ -1259,5 +1259,47 @@ Do not invent class strength, exact dates/timings, teacher/developer names, sour
 })();
 </script>
 
+
+<script>
+// Independent dropdown recovery: keeps Teacher Resources selectors populated
+// even if another optional page script fails.
+(function(){
+  const byId=id=>document.getElementById(id);
+  const grade=byId("teacherClass"), subject=byId("teacherSubject"),
+        book=byId("teacherBook"), chapter=byId("teacherChapter");
+  if(!grade||!subject||!book||!chapter) return;
+  const books={
+    "1":{Hindi:"Sarangi",English:"Mridang",Mathematics:"Joyful Mathematics"},
+    "2":{Hindi:"Sarangi",English:"Mridang",Mathematics:"Joyful Mathematics"},
+    "3":{Hindi:"Veena",English:"Santoor",Mathematics:"Maths Mela",TWAU:"Our Wondrous World"},
+    "4":{Hindi:"Veena",English:"Santoor",Mathematics:"Maths Mela",TWAU:"Our Wondrous World"},
+    "5":{Hindi:"Veena",English:"Santoor",Mathematics:"Maths Mela",TWAU:"Our Wondrous World"}
+  };
+  const counts={"Hindi":19,"English":13,"Mathematics":15,"TWAU":12};
+  function options(el,items,placeholder){
+    el.replaceChildren();
+    const first=document.createElement("option"); first.value=""; first.textContent=placeholder; el.appendChild(first);
+    items.forEach(item=>{const o=document.createElement("option");o.value=item;o.textContent=item;el.appendChild(o);});
+  }
+  function update(){
+    const map=books[grade.value.replace("Class ","")]||{};
+    const subjects=Object.keys(map);
+    options(subject,subjects,"Select subject");
+    updateBook();
+  }
+  function updateBook(){
+    const map=books[grade.value.replace("Class ","")]||{};
+    const selected=subject.value;
+    options(book,selected&&map[selected]?[map[selected]]:[],"Select NCERT book");
+    const n=counts[selected]||12;
+    options(chapter,selected?Array.from({length:n},(_,i)=>"Chapter "+(i+1)+" (title to be confirmed from current book)"):[],"Select chapter");
+    chapter.dataset.verified="number-only";
+  }
+  grade.addEventListener("change",update);
+  subject.addEventListener("change",updateBook);
+  update();
+})();
+</script>
+
 </body>
 </html>
