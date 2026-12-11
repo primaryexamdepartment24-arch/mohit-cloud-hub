@@ -1166,45 +1166,6 @@ if ("serviceWorker" in navigator) {
     const chapter=$("teacherChapter").value;
     if(!subject || !$("teacherBook").value || !chapter){$("teacherAiStatus").textContent="Pehle Class, Subject, Book aur Chapter select karein.";return;}
     const isLesson=task.value==="Lesson Plan";
-    if(isLesson){
-      const instructionFile={
-        "workflow":"KVS_TWO_PAGE_LESSON_PLAN",
-        "selected_details":{
-          "class":grade,"subject":subject,"ncert_book":$("teacherBook").value,
-          "chapter":chapter,"output_language":$("teacherLanguage").value,
-          "suggested_duration":$("teacherDuration").value,
-          "specific_topic":$("teacherTopic").value.trim()||"Use the full selected chapter",
-          "additional_instructions":$("teacherExtra").value.trim()||"None"
-        },
-        "task":"Create a complete, chapter-specific and classroom-ready lesson plan. Do not return a blank template.",
-        "layout":{
-          "pages":2,"paper":"A4 portrait",
-          "page_1":"Reproduce the supplied KVS Lesson Plan Organiser layout with the original box/grid arrangement. Include Class, Chapter, Subject, Estimated time period, No. of periods, No. of students, Concepts/Curricular Goals (CG1–13), Competencies/Learning Outcomes (NCERT), Integration with other subjects, Real life applications/Joyful learning, 21st Century Skills/Value Education/Vocational skills, Post Teaching Reflection, Planning for remedial teaching, No. of remedial periods, and Concepts requiring remedial classes.",
-          "page_2":"Reproduce the supplied KVS Implementation layout. Include Source of LP with separate Set/Resource Pool choices for Concept 1, 2 and 3; Lesson Plan Developer for each concept; Pedagogical Strategies; Assessment (Item format); Resources (Digital/Physical); Competency based; Homework; all six Teacher Self-assessment questions with YES/NO; Teacher and Principal signature spaces."
-        },
-        "content_rules":[
-          "Use the selected NCERT book and chapter as the primary source. If the chapter text is not available, state what source material is needed; do not fabricate chapter-specific facts.",
-          "Fill every applicable teaching/content section with specific activities, examples, questions, assessment evidence, resources and homework aligned to this chapter.",
-          "For Curricular Goals, identify relevant CG1–CG13 only when verified against the applicable official NCERT curriculum; never guess codes. Explain alignment if exact code cannot be verified.",
-          "Keep class strength, dates, actual from-to period, teacher/developer names, Set/Resource Pool decisions and post-teaching reflection blank or mark To be filled by teacher.",
-          "Use age-appropriate pedagogy and include differentiation/remedial steps.",
-          "Keep the two-page KVS grid/table layout; do not simplify it into generic headings."
-        ],
-        "deliverables":{
-          "files":["KVS_Lesson_Plan.pdf","KVS_Lesson_Plan.docx"],
-          "must_be_real_downloads":true,
-          "final_response":"Only provide the two downloadable file links. No introduction, explanation, summary or follow-up questions."
-        }
-      };
-      const blob=new Blob([JSON.stringify(instructionFile,null,2)],{type:"application/json"});
-      const url=URL.createObjectURL(blob);
-      const a=document.createElement("a");a.href=url;a.download="Samadhan_KVS_Lesson_Plan_Instructions.json";a.click();
-      setTimeout(()=>URL.revokeObjectURL(url),5000);
-      const shortMessage="I have a JSON instruction file for this task. Please let me attach it, then follow it exactly and generate the requested PDF and DOCX files.";
-      window.open("https://chatgpt.com/?q="+encodeURIComponent(shortMessage),"_blank","noopener");
-      $("teacherAiStatus").textContent="JSON instruction file download ho gayi hogi. ChatGPT tab mein file attach karein, phir Send dabayein. File attach kiye bina ChatGPT ko chapter details nahi milengi.";
-      return;
-    }
     const values = {
       "Task": task.value, "Class": grade, "Subject": subject,
       "NCERT textbook": $("teacherBook").value, "Selected chapter": chapter,
@@ -1213,48 +1174,22 @@ if ("serviceWorker" in navigator) {
       "Additional instructions": $("teacherExtra").value.trim() || "Use professional judgement"
     };
     const format = isLesson ? `
-MANDATORY KVS LESSON PLAN FORMAT — reproduce and fill these sections in the same order; do not replace with a generic lesson plan.
+Create a COMPLETE, chapter-specific KVS lesson plan as TWO REAL DOWNLOADABLE FILES: PDF and editable DOCX. Use the exact two-page A4 portrait KVS grid/table format described below; preserve the organiser/implementation structure, not a generic essay.
 
-LESSON PLAN ORGANISER:
-1. Class
-2. पाठ/Chapter
-3. Subject
-4. Estimated time period (From–to)
-5. No. of periods required
-6. No. of students in the class
-7. Concepts/Curricular Goals (CG1–13)
-8. Competencies / Learning Outcomes (NCERT)
-9. Integration with other subjects
-10. Real life applications / Joyful learning
-11. 21st Century Skills / Value Education / Vocational skills
-12. Post Teaching Reflection
-13. Planning for remedial teaching
-14. No. of periods for remedial teaching
-15. Concepts for which remedial classes are required
+PAGE 1 — LESSON PLAN ORGANISER:
+Class; Chapter; Subject; Estimated time period (From–to); No. of periods required; No. of students; Concepts/Curricular Goals (CG1–13); Competencies/Learning Outcomes (NCERT); Integration with other subjects; Real-life applications/Joyful learning; 21st Century Skills/Value Education/Vocational skills; Post Teaching Reflection; Planning for remedial teaching; No. of remedial periods; Concepts needing remedial classes.
 
-IMPLEMENTATION TABLE:
-16. Source of the LP: Concept 1, Concept 2, Concept 3; mark Set or Resource Pool for each as applicable
-17. Lesson Plan Developer for Concept 1, Concept 2, Concept 3
-18. Pedagogical Strategies (story telling, theatre, toy based, experiential etc.)
-19. Assessment (Item format)
-20. Resources (Digital / Physical)
-21. Competency based
-22. Homework
-23. Teacher Self-assessment YES/NO:
-   - Were all students engaged in all activities?
-   - Were the questions appropriate to test understanding?
-   - Was I able to move through stages successfully?
-   - Was I able to keep time?
-   - How satisfactory was implementation?
-   - Do I need modifications in the plan?
-24. Signature of Teacher and Signature of Principal (leave blank)
+PAGE 2 — LESSON PLAN IMPLEMENTATION:
+Source of LP with separate Set/Resource Pool choice for Concepts 1, 2 and 3; Lesson Plan Developer for each concept; Pedagogical Strategies; Assessment (item formats); Resources (Digital/Physical); Competency-based tasks; Homework; all six Teacher Self-assessment questions with YES/NO; Signature of Teacher and Principal.
 
-Do not invent class strength, exact dates/timings, teacher/developer names, source Set/Resource Pool selections or post-teaching reflection. Mark these as "To be filled by teacher" or leave blank. Base content on the selected NCERT textbook and chapter. ` : "Create a complete, ready-to-use classroom resource.";
+CONTENT RULES: Fill every teaching section with specific, useful, age-appropriate chapter-linked content, activities, teacher/student actions, questions, assessment and resources. Use the selected NCERT book/chapter as source; verify chapter facts and relevant CG codes from official NCERT sources where possible. Never invent chapter facts, learning outcomes, CG codes or page numbers. If source material cannot be verified, keep the claim cautious rather than fabricate. Leave class strength, actual dates/from-to time, teacher/developer names, Set/Resource Pool choices and post-teaching reflection blank or "To be filled by teacher". Include practical differentiation and remedial teaching. Make both files genuinely downloadable, with matching content and the same two-page layout.
+
+FINAL RESPONSE: Return ONLY two clickable download links labelled PDF and Word. No introduction, explanation, summary, citations, or questions.` : "Create a complete, ready-to-use classroom resource.";
     const prompt = "You are my dedicated Indian school teacher resource assistant. Follow the user's selected textbook and chapter accurately. Do not invent textbook content or page numbers.\n\n" +
       Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
       "\n\n"+format+
       "\n\nOutput in the selected language. Keep it practical, age-appropriate and ready to use.";
-    $("teacherAiStatus").textContent = "ChatGPT ek naye tab mein khul raha hai. Prompt review karke Send karein.";
+    $("teacherAiStatus").textContent = "KVS format aur selected details ke saath prompt ChatGPT mein khul raha hai. Send dabayein.";
     window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
   });
   $("teacherReset").addEventListener("click", function(){
