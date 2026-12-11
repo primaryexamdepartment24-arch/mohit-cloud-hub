@@ -493,8 +493,8 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         <input id="teacherTopic" placeholder="Chapter ke kisi specific topic ka naam (optional)">
         <label for="teacherExtra"><strong>Describe anything else (additional instructions)</strong></label>
         <textarea id="teacherExtra" rows="3" placeholder="Jaise learning outcomes, student level, format, textbook, special needs..."></textarea>
-        <div class="actions"><button type="button" class="green" id="teacherGenerate">✨ Generate with ChatGPT</button><button type="button" class="secondary" id="teacherReset">Reset</button></div>
-        <p class="muted" id="teacherAiStatus" aria-live="polite">ChatGPT aapke answers ke saath khulega. Aap prompt review karke send kar sakte hain.</p>
+        <div class="actions"><button type="button" class="green" id="teacherGenerate">✨ Create Lesson Plan / Generate</button><button type="button" class="secondary" id="teacherReset">Reset</button></div>
+        <p class="muted" id="teacherAiStatus" aria-live="polite">Lesson Plan Samadhan mein banega; baaki resources ChatGPT prompt ke through khulenge.</p>
       </div>
     </details>
 </div>
@@ -1143,6 +1143,37 @@ if ("serviceWorker" in navigator) {
     fill($("teacherChapter"),chapters,"Select chapter");
     $("teacherChapter").dataset.verified=list.length?"yes":"number-only";
   }
+  function esc(value){return String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+  function makeKvsDocument(v){
+    const blank="____________________________________________";
+    const field=(n,label,value)=>'<tr><th>'+n+'. '+label+'</th><td>'+(value?esc(value):blank)+'</td></tr>';
+    const section=(heading,rows)=>'<h2>'+heading+'</h2><table>'+rows.join("")+'</table>';
+    const rows=[
+      field(1,"Class",v.grade),field(2,"पाठ / Chapter",v.chapter),field(3,"Subject",v.subject+" · "+v.book),
+      field(4,"Estimated time period (From–to)",""),field(5,"No. of periods required",v.periods),
+      field(6,"No. of students in the class","To be filled by teacher"),
+      field(7,"Concepts / Curricular Goals (CG1–13)","Identify relevant CGs from the current curriculum: "+blank),
+      field(8,"Competencies / Learning Outcomes (NCERT)","By the end of the lesson, learners will be able to: "+blank),
+      field(9,"Integration with other subjects",""),field(10,"Real life applications / Joyful learning",""),
+      field(11,"21st Century Skills / Value Education / Vocational skills",""),
+      field(12,"Post Teaching Reflection","To be filled after teaching"),
+      field(13,"Planning for remedial teaching","Identify learners and concepts requiring support: "+blank),
+      field(14,"No. of periods for remedial teaching",""),
+      field(15,"Concepts for which remedial classes are required","")
+    ];
+    const implementation=[
+      ["16. Source of LP","Concept 1: Set / Resource Pool: ____<br>Concept 2: Set / Resource Pool: ____<br>Concept 3: Set / Resource Pool: ____"],
+      ["17. Lesson Plan Developer","Concept 1: ____ &nbsp; Concept 2: ____ &nbsp; Concept 3: ____"],
+      ["18. Pedagogical Strategies","Story telling / theatre / toy-based / experiential / discussion / demonstration (select and detail): "+blank],
+      ["19. Assessment (Item format)","Oral questions / observation / worksheet / activity / exit ticket: "+blank],
+      ["20. Resources (Digital / Physical)","Textbook, teaching aids, digital resources: "+blank],
+      ["21. Competency based","Competency-based task / evidence of learning: "+blank],
+      ["22. Homework",""+blank]
+    ];
+    const checks=["Were all students engaged in all activities?","Were questions appropriate to test understanding?","Was I able to move through stages successfully?","Was I able to keep time?","How satisfactory was implementation?","Do I need modifications in the plan?"];
+    const self='<h3>23. Teacher Self-assessment (YES / NO)</h3><table>'+checks.map(q=>'<tr><td>'+q+'</td><td style="width:150px">YES / NO</td><td>Remarks: __________</td></tr>').join("")+'</table>';
+    return '<!doctype html><html><head><meta charset="utf-8"><title>KVS Lesson Plan</title><style>body{font:14px Arial,sans-serif;color:#111;margin:24px}h1{text-align:center;font-size:22px}h2{font-size:17px;background:#e9eef5;padding:8px;margin:18px 0 6px}h3{font-size:15px}table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #555;padding:8px;vertical-align:top;text-align:left}th{width:38%;background:#f6f7f9}.toolbar{display:flex;gap:10px;margin:0 0 18px}.toolbar button{padding:10px 16px;border:0;border-radius:6px;background:#245ca6;color:white;font-weight:bold;cursor:pointer}.note{font-size:12px;color:#555}@media print{.toolbar,.note{display:none}body{margin:12mm}h2{break-after:avoid}table{break-inside:avoid}}</style></head><body><div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button></div><h1>KENDRIYA VIDYALAYA SANGATHAN<br>LESSON PLAN</h1><p><b>Textbook:</b> '+esc(v.book)+' &nbsp; <b>Chapter:</b> '+esc(v.chapter)+'<br><b>Language:</b> '+esc(v.language)+' &nbsp; <b>Topic:</b> '+esc(v.topic||"As per selected chapter")+'</p>'+section("PAGE 251 — LESSON PLAN ORGANISER",rows)+'<h2>PAGE 252 — IMPLEMENTATION TABLE</h2><table>'+implementation.map(r=>'<tr><th>'+r[0]+'</th><td>'+r[1]+'</td></tr>').join("")+'</table>'+self+'<table><tr><td style="height:70px">24. Signature of Teacher: ____________________</td><td>Signature of Principal: ____________________</td></tr></table><p class="note">Template generated offline by Samadhan. Verify curricular goals and NCERT learning outcomes against the current official textbook/curriculum. Blank fields are intentionally left for teacher input.</p><script>function downloadWord(){const source='<!doctype html>'+document.documentElement.outerHTML;const blob=new Blob([source],{type:'application/msword'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='KVS_Lesson_Plan.doc';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}</script></body></html>';
+  }
   $("teacherClass").addEventListener("change",updateBooks);
   $("teacherSubject").addEventListener("change",updateChapters);
   updateBooks();
@@ -1151,6 +1182,14 @@ if ("serviceWorker" in navigator) {
     const chapter=$("teacherChapter").value;
     if(!subject || !$("teacherBook").value || !chapter){$("teacherAiStatus").textContent="Pehle Class, Subject, Book aur Chapter select karein.";return;}
     const isLesson=task.value==="Lesson Plan";
+    if(isLesson){
+      const previewValues={grade,subject,book:$("teacherBook").value,chapter,language:$("teacherLanguage").value,periods:$("teacherDuration").value,topic:$("teacherTopic").value.trim()};
+      const preview=window.open("","_blank");
+      if(!preview){$("teacherAiStatus").textContent="Preview popup block ho gaya. Browser mein pop-ups allow karke dobara try karein.";return;}
+      preview.document.open();preview.document.write(makeKvsDocument(previewValues));preview.document.close();
+      $("teacherAiStatus").textContent="KVS Lesson Plan preview khul gaya. Wahan Print / Save as PDF ya Download Word (.doc) chun sakte hain.";
+      return;
+    }
     const values = {
       "Task": task.value, "Class": grade, "Subject": subject,
       "NCERT textbook": $("teacherBook").value, "Selected chapter": chapter,
