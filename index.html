@@ -1301,5 +1301,91 @@ Do not invent class strength, exact dates/timings, teacher/developer names, sour
 })();
 </script>
 
+
+<script>
+(function(){
+ const $=id=>document.getElementById(id);
+ const loadScript=url=>new Promise((resolve,reject)=>{
+   const old=[...document.scripts].find(x=>x.src===url);
+   if(old){if(old.dataset.loaded==="yes")return resolve();old.addEventListener("load",resolve,{once:true});old.addEventListener("error",reject,{once:true});return;}
+   const s=document.createElement("script");s.src=url;s.onload=()=>{s.dataset.loaded="yes";resolve();};s.onerror=reject;document.head.appendChild(s);
+ });
+ const panel=$("teacherAiPanel"), generate=$("teacherGenerate");
+ if(!panel||!generate)return;
+ let current=null;
+ const output=document.createElement("section");
+ output.id="directLessonOutput";output.className="request";output.hidden=true;
+ output.innerHTML='<div class="topline"><strong>📄 KVS Lesson Plan</strong><button type="button" class="secondary small" id="directClose">Close</button></div><div class="actions" style="margin:10px 0"><button type="button" class="green" id="directPdf">⬇ Download PDF</button><button type="button" class="secondary" id="directWord">⬇ Download Word (.docx)</button></div><p class="muted" id="directStatus">Document ready.</p><iframe title="Lesson plan preview" id="directFrame" style="width:100%;height:70vh;min-height:600px;background:white;border:1px solid #52647c;border-radius:8px"></iframe>';
+ panel.appendChild(output);
+ $("directClose").onclick=()=>output.hidden=true;
+ function makeData(){
+  return {grade:$("teacherClass").value,subject:$("teacherSubject").value,book:$("teacherBook").value,chapter:$("teacherChapter").value,language:$("teacherLanguage").value,duration:$("teacherDuration").value,topic:$("teacherTopic").value.trim()};
+ }
+ function documentHtml(v){
+  const esc=x=>String(x||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const blank="____________________________________________";
+  const rows=[
+   ["1. Class",v.grade],["2. पाठ / Chapter",v.chapter],["3. Subject",v.subject+" · "+v.book],
+   ["4. Estimated time period (From–to)",blank],["5. No. of periods required",v.duration],
+   ["6. No. of students in the class","To be filled by teacher"],
+   ["7. Concepts / Curricular Goals (CG1–13)","Identify relevant CGs from current curriculum: "+blank],
+   ["8. Competencies / Learning Outcomes (NCERT)","Learners will be able to: "+blank],
+   ["9. Integration with other subjects",blank],["10. Real life applications / Joyful learning",blank],
+   ["11. 21st Century Skills / Value Education / Vocational skills",blank],
+   ["12. Post Teaching Reflection","To be filled after teaching"],["13. Planning for remedial teaching",blank],
+   ["14. No. of periods for remedial teaching",blank],["15. Concepts for which remedial classes are required",blank]
+  ];
+  const impl=[
+   ["16. Source of LP","Concept 1: Set / Resource Pool: ____<br>Concept 2: Set / Resource Pool: ____<br>Concept 3: Set / Resource Pool: ____"],
+   ["17. Lesson Plan Developer","Concept 1: ____ &nbsp; Concept 2: ____ &nbsp; Concept 3: ____"],
+   ["18. Pedagogical Strategies","Story telling / theatre / toy-based / experiential / discussion / demonstration: "+blank],
+   ["19. Assessment (Item format)","Oral questions / observation / worksheet / activity / exit ticket: "+blank],
+   ["20. Resources (Digital / Physical)","Textbook, teaching aids, digital resources: "+blank],
+   ["21. Competency based","Competency-based task / evidence of learning: "+blank],["22. Homework",blank]
+  ];
+  const checks=["Were all students engaged in all activities?","Were questions appropriate to test understanding?","Was I able to move through stages successfully?","Was I able to keep time?","How satisfactory was implementation?","Do I need modifications in the plan?"];
+  return '<!doctype html><html><head><meta charset="utf-8"><style>body{font:14px Arial,"Nirmala UI",sans-serif;color:#111;margin:22px}h1{text-align:center;font-size:22px}h2{font-size:17px;background:#e9eef5;padding:8px;margin:18px 0 6px}table{width:100%;border-collapse:collapse;margin-bottom:12px}th,td{border:1px solid #555;padding:8px;vertical-align:top;text-align:left}th{width:38%;background:#f6f7f9}.note{font-size:12px;color:#555}</style></head><body><h1>KENDRIYA VIDYALAYA SANGATHAN<br>LESSON PLAN</h1><p><b>Textbook:</b> '+esc(v.book)+' &nbsp; <b>Chapter:</b> '+esc(v.chapter)+'<br><b>Language:</b> '+esc(v.language)+' &nbsp; <b>Topic:</b> '+esc(v.topic||"As per selected chapter")+'</p><h2>PAGE 251 — LESSON PLAN ORGANISER</h2><table>'+rows.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[1])+'</td></tr>').join("")+'</table><h2>PAGE 252 — IMPLEMENTATION TABLE</h2><table>'+impl.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+r[1]+'</td></tr>').join("")+'</table><h3>23. Teacher Self-assessment (YES / NO)</h3><table>'+checks.map(q=>'<tr><td>'+esc(q)+'</td><td>YES / NO</td><td>Remarks: __________</td></tr>').join("")+'</table><table><tr><td style="height:65px">24. Signature of Teacher: ____________________</td><td>Signature of Principal: ____________________</td></tr></table><p class="note">Blank fields are intentionally left for teacher input. Verify curricular goals and NCERT learning outcomes against the current official textbook/curriculum.</p></body></html>';
+ }
+ generate.addEventListener("click",function(e){
+  e.preventDefault();e.stopImmediatePropagation();
+  const v=makeData();
+  if(!v.subject||!v.book||!v.chapter){$("teacherAiStatus").textContent="Pehle Class, Subject, Book aur Chapter select karein.";return;}
+  current=v;$("directFrame").srcdoc=documentHtml(v);output.hidden=false;output.scrollIntoView({behavior:"smooth",block:"start"});
+  $("directStatus").textContent="Preview taiyar hai. PDF ya Word download karein.";
+ },true);
+ $("directPdf").addEventListener("click",async()=>{
+  try{$("directStatus").textContent="PDF taiyar ho rahi hai...";
+   await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js");
+   const doc=$("directFrame").contentDocument;
+   await html2pdf().set({margin:10,filename:"KVS_Lesson_Plan.pdf",image:{type:"jpeg",quality:.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"]}}).from(doc.body).save();
+   $("directStatus").textContent="PDF download shuru ho gaya.";
+  }catch(err){$("directStatus").textContent="PDF library load nahi hui. Internet connection check karke dobara try karein.";}
+ });
+ $("directWord").addEventListener("click",async()=>{
+  try{$("directStatus").textContent="Word file taiyar ho rahi hai...";
+   await loadScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
+   const d=window.docx;if(!d)throw new Error("docx library missing");
+   const v=current, P=(label,value)=>new d.Paragraph({children:[new d.TextRun({text:label+": ",bold:true}),new d.TextRun(String(value||"________________________________"))],spacing:{after:140}});
+   const lines=[
+    new d.Paragraph({text:"KENDRIYA VIDYALAYA SANGATHAN",heading:d.HeadingLevel.HEADING_1,alignment:d.AlignmentType.CENTER}),
+    new d.Paragraph({text:"LESSON PLAN",heading:d.HeadingLevel.HEADING_2,alignment:d.AlignmentType.CENTER}),
+    P("Class",v.grade),P("पाठ / Chapter",v.chapter),P("Subject / Book",v.subject+" / "+v.book),P("Language",v.language),P("Topic",v.topic||"As per selected chapter"),
+    new d.Paragraph({text:"PAGE 251 — LESSON PLAN ORGANISER",heading:d.HeadingLevel.HEADING_2}),
+    ...[["4. Estimated time period (From–to)",""],["5. No. of periods required",v.duration],["6. No. of students in the class","To be filled by teacher"],["7. Concepts / Curricular Goals (CG1–13)","Identify relevant CGs from current curriculum: ______"],["8. Competencies / Learning Outcomes (NCERT)","Learners will be able to: ______"],["9. Integration with other subjects",""],["10. Real life applications / Joyful learning",""],["11. 21st Century Skills / Value Education / Vocational skills",""],["12. Post Teaching Reflection","To be filled after teaching"],["13. Planning for remedial teaching",""],["14. No. of periods for remedial teaching",""],["15. Concepts for which remedial classes are required",""]].map(x=>P(x[0],x[1])),
+    new d.Paragraph({text:"PAGE 252 — IMPLEMENTATION TABLE",heading:d.HeadingLevel.HEADING_2}),
+    ...[["16. Source of LP","Concept 1: Set / Resource Pool ____; Concept 2: ____; Concept 3: ____"],["17. Lesson Plan Developer","Concept 1: ____; Concept 2: ____; Concept 3: ____"],["18. Pedagogical Strategies","Story telling / theatre / toy-based / experiential / discussion / demonstration"],["19. Assessment (Item format)","Oral questions / observation / worksheet / activity / exit ticket"],["20. Resources (Digital / Physical)","Textbook, teaching aids, digital resources"],["21. Competency based","Competency-based task / evidence of learning"],["22. Homework",""]].map(x=>P(x[0],x[1])),
+    new d.Paragraph({text:"23. Teacher Self-assessment (YES / NO)",heading:d.HeadingLevel.HEADING_2}),
+    ...["Were all students engaged in all activities?","Were questions appropriate to test understanding?","Was I able to move through stages successfully?","Was I able to keep time?","How satisfactory was implementation?","Do I need modifications in the plan?"].map(x=>P(x,"YES / NO   Remarks: ______")),
+    P("24. Signature of Teacher","____________________"),P("Signature of Principal","____________________"),
+    new d.Paragraph({text:"Blank fields are intentionally left for teacher input. Verify curricular goals and NCERT learning outcomes against the current official textbook/curriculum.",italics:true})
+   ];
+   const blob=await d.Packer.toBlob(new d.Document({sections:[{children:lines}]}));
+   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="KVS_Lesson_Plan.docx";a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+   $("directStatus").textContent="Word (.docx) download shuru ho gaya.";
+  }catch(err){$("directStatus").textContent="Word library load nahi hui. Internet connection check karke dobara try karein.";}
+ });
+})();
+</script>
+
 </body>
 </html>
