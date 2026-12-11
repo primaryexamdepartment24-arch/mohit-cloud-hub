@@ -173,6 +173,31 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 @media(max-width:520px){.category-launch-grid{gap:7px}.category-launch-grid>.category>.category-summary{height:91px;min-height:91px;padding:6px 3px}.category-label{font-size:10px}.category-icon{font-size:25px}}
 
 
+
+/* Samadhan Teacher Resources — mobile-first, large touch-friendly controls */
+#teacherAiPanel{padding:clamp(16px,3.5vw,28px);border-radius:18px;background:linear-gradient(155deg,#101f35,#0b1525);border:1px solid #345071;box-shadow:0 12px 34px #0004}
+#teacherAiPanel h3{font-size:clamp(20px,4vw,25px);margin-bottom:8px}
+#teacherAiPanel>p.muted{font-size:14px;line-height:1.65;margin-bottom:20px}
+#teacherAiPanel label{display:block;font-size:14px;letter-spacing:.025em;text-transform:none;color:#dceaff;margin:18px 0 8px}
+#teacherAiPanel label strong{font-size:15px}
+#teacherAiPanel select,#teacherAiPanel input:not([type=file]),#teacherAiPanel textarea{width:100%;min-height:54px;padding:14px 15px;margin:0 0 7px;border:1px solid #405a7b;border-radius:12px;background:#101f34;color:#f5f8ff;font-size:16px;line-height:1.45}
+#teacherAiPanel select{height:56px;padding-right:40px;font-weight:600}
+#teacherAiPanel textarea{min-height:74px;height:74px;resize:vertical;transition:min-height .18s,height .18s}
+#teacherAiPanel textarea:focus{min-height:150px}
+#teacherAiPanel input:focus,#teacherAiPanel select:focus,#teacherAiPanel textarea:focus{outline:2px solid #568cff;outline-offset:2px;border-color:#75a5ff}
+#teacherAiPanel .grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))!important;gap:15px!important;margin-top:16px}
+#teacherTaskFields{margin:14px 0 4px}
+#teacherTaskFields>div{min-width:0;padding:12px;border:1px solid #2b4564;border-radius:13px;background:#13233a}
+#teacherTaskFields label{margin:0 0 9px}
+#teacherTaskFields select,#teacherTaskFields input{margin-bottom:0!important}
+#teacherAiPanel .special-format-card{margin:18px 0;padding:15px;border:1px solid #4771a0;border-radius:14px;background:linear-gradient(135deg,#172f4b,#12233a)}
+#teacherAiPanel .special-format-card label{margin:0 0 10px;font-size:15px}
+#teacherAiPanel .field-hint{font-size:13px;color:#a9bfdc;line-height:1.5;margin:6px 0 0}
+#teacherAiPanel .actions{gap:12px;margin-top:20px}
+#teacherAiPanel .actions button{min-height:52px;padding:13px 20px;font-size:15px}
+#teacherAiPanel #teacherAiStatus{margin-top:14px;padding:12px 14px;border-radius:11px;background:#10243a;color:#a9d7ff;font-size:14px}
+@media(max-width:600px){#teacherAiPanel{padding:15px;margin:8px 0}#teacherAiPanel .grid{grid-template-columns:1fr!important;gap:11px!important}#teacherAiPanel select,#teacherAiPanel input:not([type=file]){min-height:58px;font-size:16px}#teacherAiPanel label{font-size:14px;margin-top:15px}#teacherAiPanel .actions{display:grid;grid-template-columns:1fr 1fr}#teacherAiPanel .actions button{width:100%;padding:12px 8px}}
+
 </style>
 </head>
 
@@ -494,12 +519,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         <input id="teacherTopic" placeholder="Specific topic, sub-topic ya theme">
         <label for="teacherChapterScope"><strong>Additional chapters / syllabus coverage (optional)</strong></label>
         <textarea id="teacherChapterScope" rows="2" placeholder="Example: Chapter 2, Chapter 4, Chapter 6 — in sabhi se questions include karein. Ya selected chapter ke alawa koi topic..."></textarea>
-        <label for="teacherSpecialFormat"><strong>Kya kisi vishesh format / sample ke anusaar banana hai?</strong></label>
-        <select id="teacherSpecialFormat"><option value="no">No — normal professional format</option><option value="yes">Yes — mere paas sample format hai</option></select>
-        <div id="teacherReferenceUpload" hidden>
-          <label for="teacherReferenceFiles"><strong>Apna sample format select karein (optional reminder)</strong></label>
-          <input id="teacherReferenceFiles" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.txt">
-          <p class="muted">ChatGPT khulne par isi chat mein sample file attach karein. Samadhan se file apne-aap transfer nahi hoti. Aap chahein to file seedhe ChatGPT mein attach kar sakte hain.</p>
+        <div class="special-format-card">
+          <label for="teacherSpecialFormat"><strong>Kya kisi vishesh format / sample ke anusaar banana hai?</strong></label>
+          <select id="teacherSpecialFormat">
+            <option value="no">NO — Standard professional format</option>
+            <option value="yes">YES — Mere paas sample hai</option>
+          </select>
+          <p class="field-hint">YES: ChatGPT pehle sample file maangega. NO: Samadhan khud suitable standard format banwayega.</p>
         </div>
         <label for="teacherExtra"><strong>Describe anything else (additional instructions)</strong></label>
         <textarea id="teacherExtra" rows="3" placeholder="Jaise learning outcomes, student level, format, textbook, special needs..."></textarea>
@@ -1129,13 +1155,11 @@ if ("serviceWorker" in navigator) {
     $("teacherGenerate").textContent=task.value==="Lesson Plan"?"✨ Create Lesson Plan":"✨ Generate "+task.value;
   }
   task.addEventListener("change",renderTaskFields);
-  const specialFormat=$("teacherSpecialFormat");
-  const referenceUpload=$("teacherReferenceUpload");
-  specialFormat.addEventListener("change",()=>{
-    referenceUpload.hidden=specialFormat.value!=="yes";
-    if(specialFormat.value!=="yes") $("teacherReferenceFiles").value="";
-  });
   renderTaskFields();
+  document.querySelectorAll("#teacherAiPanel textarea").forEach(area=>{
+    area.addEventListener("focus",()=>{area.style.minHeight="150px";});
+    area.addEventListener("blur",()=>{area.style.minHeight="74px";area.style.height="74px";});
+  });
   const books = {
     "1": {
       "Hindi": ["Sarangi"],
@@ -1220,9 +1244,7 @@ if ("serviceWorker" in navigator) {
       "Additional instructions": $("teacherExtra").value.trim() || "Use professional judgement"
     };
     const wantsSpecialFormat=$("teacherSpecialFormat").value==="yes";
-    const referenceFiles=wantsSpecialFormat?Array.from($("teacherReferenceFiles").files||[]).map(f=>f.name):[];
-    values["Special format requested"]=wantsSpecialFormat?"YES — follow the sample the user attaches in this ChatGPT conversation":"NO — create a clean professional format";
-    values["Reference filenames selected in Samadhan (file bytes are NOT transferred)"]=referenceFiles.length?referenceFiles.join(", "):(wantsSpecialFormat?"No filename selected; ask for the sample attachment before creating the final resource.":"Not applicable");
+    values["Special format requested"]=wantsSpecialFormat?"YES — first ask only: \"Please upload your sample format.\" Do not explain anything else. Wait for the user's attachment. After the attachment, inspect it and create the requested resource matching its useful structure and style.":"NO — independently design a polished, suitable standard format for this resource and create the complete deliverable immediately. Do not ask for a sample.";
     const taskDetails=Array.from(taskFields.querySelectorAll("[data-task-field]")).map(el=>el.dataset.taskField+": "+el.value).join("\n") || "Use professional judgement";
     const format = isLesson ? `
 IMPORTANT: IGNORE ALL EARLIER LESSON-PLAN INSTRUCTIONS AND OLD FORMATS IN THIS CHAT. The ONLY layout authority is the supplied Excel workbook "NIOS_KVS_Lesson_Plan_Blank_Format-v3.xlsx". Reproduce its exact single-page A4 portrait worksheet with 29 rows, 6 columns A:F, original merged cells, headings, positions and visual hierarchy. Never use the old two-page KVS organiser/implementation format or a generic lesson-plan template.
@@ -1318,8 +1340,8 @@ Draft a respectful, concise, plain-language message for the selected channel and
 Create a facilitator-ready professional learning package with measurable objectives, timed agenda, key concepts, authentic classroom examples, participant tasks, discussion/reflection prompts, handouts or templates, practice/application task, feedback/evaluation and follow-up. Keep the training grounded in official guidance where cited and avoid unsupported policy claims.`
     };
     const sampleGate = wantsSpecialFormat
-      ? "IMPORTANT FIRST STEP — SPECIAL FORMAT REQUESTED: The user wants the deliverable to follow a specific sample/template. If the sample file is not attached to THIS ChatGPT message, do not start creating the resource and do not guess its layout. First ask the user to attach the sample file (PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX or image). Once attached, inspect it, identify its structure and formatting, then create the complete resource in that format. If the user attaches it together with this prompt, proceed to inspect it immediately. Do not claim to have seen a file merely because its filename was selected in Samadhan.\n\n"
-      : "SPECIAL FORMAT: The user selected NO. Do not ask for a sample; use a clean, professional, resource-appropriate format.\n\n";
+      ? "SAMPLE MODE — FIRST RESPONSE ONLY: Reply with exactly this one sentence and nothing else: \"Please upload your sample format.\" Do not explain, greet, summarise, ask other questions or start the work yet. After the user attaches the sample, inspect the actual attachment and immediately create the full requested resource using its relevant layout, structure and style. Do not ask again if the sample is already attached. Do not invent sample details.\n\n"
+      : "STANDARD MODE: Do not ask for a sample. Create a polished, professional, classroom-ready standard format yourself and complete the resource now. Do not provide explanations or progress narration.\n\n";
     const outputFormat = ({
       "Lesson Plan":"Deliver a downloadable PDF and editable DOCX, following the supplied lesson-plan template when YES.",
       "Worksheet":"Deliver a print-ready PDF and editable DOCX; keep student copy and answer key separate.",
@@ -1336,18 +1358,18 @@ Create a facilitator-ready professional learning package with measurable objecti
       "Parent Communication":"Deliver the final message in a copy-ready format and downloadable DOCX/PDF if file creation is available.",
       "Teacher Training Material":"Deliver a facilitator-ready PDF and editable DOCX; include PPTX if slides are requested."
     })[task.value] || "Return a downloadable, editable file in the most suitable format.";
-    const prompt = "Samadhan is working for you.\n\n" + sampleGate + "You are my expert KVS/NCERT primary-education resource designer. Create a complete, realistic, classroom-ready resource. Follow the selected textbook and exact syllabus scope.\n\n" +
+    const prompt = "SAMADHAN IS WORKING FOR YOU...\n\n" + sampleGate + "You are my expert KVS/NCERT primary-education resource designer. Create a complete, realistic, classroom-ready resource. Follow the selected textbook and exact syllabus scope.\n\n" +
       Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
       "\n\n"+universalQuality+"\n\n"+(resourcePlaybooks[task.value]||"RESOURCE STANDARD: Produce a complete, practical, age-appropriate and directly usable resource with clear teacher/student instructions and assessment evidence.")+
       "\n\n"+format+
-      "\n\nOUTPUT / DOWNLOAD REQUIREMENT: "+outputFormat+" Create the actual file(s), attach them in your response and provide direct download links. Do not merely say that file creation is available; if a requested file type cannot be generated, clearly state the limitation and provide the closest editable alternative.\n\nOutput in the selected language. Use realistic classroom practice, verify facts and sources, and return the requested usable file(s).";
-    $("teacherAiStatus").textContent = task.value+" ke hisaab se alag form details ke saath prompt ChatGPT mein khul raha hai. Send dabayein.";
+      "\n\nOUTPUT / DOWNLOAD REQUIREMENT: "+outputFormat+" Create the actual requested file(s) now. Attach each finished file and return ONLY the direct download link(s), with short file labels. No introduction, explanation, summary, suggestions, progress message or extra conversation. If file generation is unavailable, state that briefly and do not fabricate a link. Ensure the file is complete and opens correctly before linking it.";
+    $("teacherAiStatus").textContent = "SAMADHAN IS WORKING FOR YOU...";
     window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
   });
   $("teacherReset").addEventListener("click", function(){
     task.selectedIndex=0; $("teacherClass").selectedIndex=0; updateBooks();
     $("teacherLanguage").selectedIndex=0; $("teacherDuration").selectedIndex=0;
-    $("teacherTopic").value=""; $("teacherChapterScope").value=""; $("teacherSpecialFormat").value="no"; $("teacherReferenceUpload").hidden=true; $("teacherReferenceFiles").value=""; $("teacherExtra").value="";
+    $("teacherTopic").value=""; $("teacherChapterScope").value=""; $("teacherSpecialFormat").value="no"; $("teacherExtra").value="";
     $("teacherAiStatus").textContent="Form reset ho gaya.";
   });
 })();
