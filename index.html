@@ -489,6 +489,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
           <div><label for="teacherLanguage"><strong>Output language</strong></label><select id="teacherLanguage"><option>Hindi</option><option>English</option><option>Hinglish</option><option>Hindi and English (Bilingual)</option></select></div>
           <div><label for="teacherDuration"><strong>Duration / Size</strong></label><select id="teacherDuration"><option>One period</option><option>2–3 periods</option><option>One week</option><option>One month</option><option>As appropriate</option></select></div>
         </div>
+        <div id="teacherTaskFields" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px" aria-live="polite"></div>
         <label for="teacherTopic"><strong>Topic / Chapter / Theme (optional)</strong></label>
         <input id="teacherTopic" placeholder="Chapter ke kisi specific topic ka naam (optional)">
         <label for="teacherExtra"><strong>Describe anything else (additional instructions)</strong></label>
@@ -1091,6 +1092,24 @@ if ("serviceWorker" in navigator) {
   const $ = id => document.getElementById(id);
   const task = $("teacherTask");
   if (!task) return;
+  const taskFields = $("teacherTaskFields");
+  function renderTaskFields(){
+    const configs = {
+      "Lesson Plan": [["periods","No. of periods","number","1","1"],["focus","Teaching focus / learning needs","text","e.g. foundational skills, mixed ability",""]],
+      "PPT Making": [["slides","Number of slides","number","10","10"],["purpose","PPT purpose","select",["Teaching a new chapter","Revision","Concept explanation","Assessment / quiz","Assembly / project"],"Teaching a new chapter"],["visuals","Visual style","select",["Pictures + diagrams + examples","Activities + discussion prompts","Minimal text, more visuals","Balanced text and visuals"],"Pictures + diagrams + examples"],["speaker","Teacher notes","select",["Include speaker notes","No speaker notes"],"Include speaker notes"]],
+      "Worksheet": [["questions","Number of questions","number","20","20"],["types","Question types","select",["Mixed: MCQ, fill-ups, true/false, short answers","MCQ only","Fill in the blanks + true/false","Short and long answers","Competency-based / case-based"],"Mixed: MCQ, fill-ups, true/false, short answers"],["difficulty","Difficulty level","select",["Easy","Moderate","Challenging","Mixed levels"],"Mixed levels"],["answerKey","Answer key","select",["Yes, include separate answer key","No answer key"],"Yes, include separate answer key"],["marks","Total marks (optional)","text","e.g. 20 marks",""]]
+    };
+    const fields=configs[task.value]||[];
+    taskFields.innerHTML=fields.map(([id,label,type,opts,def])=>{
+      const control=type==="select" ? '<select data-task-field="'+id+'">'+opts.map(v=>'<option>'+v+'</option>').join("")+'</select>' : '<input data-task-field="'+id+'" type="'+type+'" '+(type==="number"?'min="1" ':'')+'placeholder="'+opts+'" value="'+def+'">';
+      return '<div><label><strong>'+label+'</strong></label>'+control+'</div>';
+    }).join("");
+    const durationLabel=document.querySelector('label[for="teacherDuration"] strong');
+    if(durationLabel) durationLabel.textContent=task.value==="PPT Making"?"Presentation length":task.value==="Worksheet"?"Worksheet time":"Duration / Size";
+    $("teacherGenerate").textContent=task.value==="Lesson Plan"?"✨ Create Lesson Plan":"✨ Generate "+task.value;
+  }
+  task.addEventListener("change",renderTaskFields);
+  renderTaskFields();
   const books = {
     "1": {
       "Hindi": ["Sarangi"],
@@ -1173,6 +1192,7 @@ if ("serviceWorker" in navigator) {
       "Specific topic": $("teacherTopic").value.trim() || "Use the selected chapter",
       "Additional instructions": $("teacherExtra").value.trim() || "Use professional judgement"
     };
+    const taskDetails=Array.from(taskFields.querySelectorAll("[data-task-field]")).map(el=>el.dataset.taskField+": "+el.value).join("\n") || "Use professional judgement";
     const format = isLesson ? `
 IMPORTANT: IGNORE ALL EARLIER LESSON-PLAN INSTRUCTIONS AND OLD FORMATS IN THIS CHAT. The ONLY layout authority is the supplied Excel workbook "NIOS_KVS_Lesson_Plan_Blank_Format-v3.xlsx". Reproduce its exact single-page A4 portrait worksheet with 29 rows, 6 columns A:F, original merged cells, headings, positions and visual hierarchy. Never use the old two-page KVS organiser/implementation format or a generic lesson-plan template.
 
@@ -1224,12 +1244,13 @@ SOURCE TRANSPARENCY:
 At the end of the document, in the Activity / Date Alignment area or a compact source note that fits the existing layout, name the exact NCERT textbook, chapter and official NCERT/NCF source documents actually consulted. Include page/activity references only if checked. Do not claim a source was consulted if it was not accessible.
 
 OUTPUT FILES:
-Create BOTH a downloadable PDF and an editable DOCX. Both must reproduce the exact Excel template layout and include the same verified, chapter-specific content. Before returning, check that all instructional columns are populated, CG point numbers are explicit where verified, NCERT learning outcomes are traceable, and textbook activities are authentic. If any official source is inaccessible, clearly flag that limitation in the relevant cell rather than fabricating. Return the two download links labelled PDF and Word.` : "Create a complete, ready-to-use classroom resource." : "Create a complete, ready-to-use classroom resource.";
+Create BOTH a downloadable PDF and an editable DOCX. Both must reproduce the exact Excel template layout and include the same verified, chapter-specific content. Before returning, check that all instructional columns are populated, CG point numbers are explicit where verified, NCERT learning outcomes are traceable, and textbook activities are authentic. If any official source is inaccessible, clearly flag that limitation in the relevant cell rather than fabricating. Return the two download links labelled PDF and Word.` : task.value==="PPT Making" ? `Create a classroom-ready PowerPoint for the selected NCERT class, subject, book and chapter. Create exactly the requested number of slides. For each slide provide title, concise student-facing text, teacher explanation/speaker notes, visual or diagram suggestion, chapter-grounded examples, and an interaction or check-for-understanding. Include an opening, progressive teaching sequence and recap/exit question. Keep slides uncluttered, age-appropriate, inclusive and classroom-projector friendly. Do not invent textbook facts, page numbers or activities; distinguish supplementary examples clearly. If file creation is available, return editable PPTX and PDF; otherwise provide complete slide-by-slide content ready for PowerPoint.\n\nPPT DETAILS:\n`+taskDetails+`\n` : task.value==="Worksheet" ? `Create a printable student worksheet based only on the selected NCERT class, subject, book and chapter. Include the requested number and types of questions, clear instructions, age-appropriate wording, adequate writing space and marks if specified. Balance recall, understanding and application. Keep every question chapter-specific. Put the answer key in a separate final section/page so it can be removed before distribution. If file creation is available, return editable DOCX and PDF; otherwise provide a clean print-ready layout.\n\nWORKSHEET DETAILS:\n`+taskDetails+`\n` : "Create a complete, ready-to-use classroom resource.";
+    values["Task-specific details"]=taskDetails;
     const prompt = "You are my dedicated Indian school teacher resource assistant. Follow the user's selected textbook and chapter accurately. Do not invent textbook content or page numbers.\n\n" +
       Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
       "\n\n"+format+
       "\n\nOutput in the selected language. Keep it practical, age-appropriate and ready to use.";
-    $("teacherAiStatus").textContent = "KVS format aur selected details ke saath prompt ChatGPT mein khul raha hai. Send dabayein.";
+    $("teacherAiStatus").textContent = task.value+" ke hisaab se alag form details ke saath prompt ChatGPT mein khul raha hai. Send dabayein.";
     window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
   });
   $("teacherReset").addEventListener("click", function(){
