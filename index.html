@@ -198,13 +198,39 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 #teacherAiPanel #teacherAiStatus{margin-top:14px;padding:12px 14px;border-radius:11px;background:#10243a;color:#a9d7ff;font-size:14px}
 @media(max-width:600px){#teacherAiPanel{padding:15px;margin:8px 0}#teacherAiPanel .grid{grid-template-columns:1fr!important;gap:11px!important}#teacherAiPanel select,#teacherAiPanel input:not([type=file]){min-height:58px;font-size:16px}#teacherAiPanel label{font-size:14px;margin-top:15px}#teacherAiPanel .actions{display:grid;grid-template-columns:1fr 1fr}#teacherAiPanel .actions button{width:100%;padding:12px 8px}}
 
+
+/* Screenshot-inspired Samadhan dashboard refresh */
+:root{--bg:#0b1424;--panel:#172538;--panel2:#20334b;--border:#34475f;--text:#f4f7ff;--muted:#a9b7cb}
+body{background:radial-gradient(ellipse at 90% 12%,#142b48 0,transparent 38%),linear-gradient(145deg,#0b1424,#101a2d 62%,#171d3b);font-family:Arial,Helvetica,sans-serif;padding-bottom:105px}
+.site-header{height:86px;padding:14px clamp(18px,5vw,44px);display:flex;align-items:center;gap:12px;text-align:left;background:rgba(11,20,36,.88);border-bottom:1px solid #27384e}
+.brand-mark{font-size:27px}.brand-copy h1{font-size:25px;margin:0;font-weight:800}.brand-copy p{font-size:13px;color:var(--muted);margin:5px 0 0}.header-actions{margin-left:auto;display:flex;gap:12px}.header-bell,.header-avatar{width:39px;height:39px;border:1px solid #40536c;border-radius:12px;display:grid;place-items:center;background:#1b2a40;color:#eaf1ff;font-size:18px}.header-avatar{border-radius:50%;background:#2b4267;font-size:13px;font-weight:700}
+.container{max-width:1000px;padding:18px clamp(14px,4vw,34px)}#accountPanels{margin:10px 0 18px}
+#userPanel,#adminPanel{background:linear-gradient(115deg,rgba(35,51,72,.96),rgba(23,37,57,.96));border:1px solid #40516a;border-radius:19px;box-shadow:0 12px 28px #0003}
+#userPanel{padding:20px}#welcomeText{font-size:20px;margin:0 0 6px}#userEmail{font-size:13px;margin:0}#adminPanel{padding:12px 16px}.dashboard-summary{border:0;background:transparent;padding:8px 4px}.dashboard-summary:after{display:none}.dashboard-summary>span:first-child{display:flex;align-items:center;gap:13px}.dashboard-summary>span:first-child:before{content:"♛";display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:#ffd36b;background:linear-gradient(145deg,#73552a,#3c352a);font-size:25px}
+.status.approved{border:1px solid #1f856c;background:#124c43;color:#71e7bc;box-shadow:0 0 15px #20c99722}
+.apps-heading{display:none}.app-toolbar{margin:16px 0 18px;gap:12px}#searchInput{height:52px;padding:0 17px;border-radius:13px;background:rgba(34,50,71,.9);border:1px solid #40536b;font-size:15px}
+.filter-row{gap:8px;padding-bottom:5px}.filter-chip{padding:9px 13px;background:#1a293d;border:1px solid #34465f;font-size:12px}.filter-chip.active{background:#315b96;border-color:#6ca2ff}
+.section-heading{font-size:19px;margin:24px 0 13px}
+.daily-launch{padding:10px;margin:10px 0 12px;border:1px solid #40536b;border-radius:16px;background:linear-gradient(120deg,#1b2d43,#1a293e);box-shadow:0 6px 18px #0002}.daily-launch-label{display:none}.daily-launch .app{min-height:66px;padding:10px 12px;border:0;background:transparent;box-shadow:none;display:flex;align-items:center;gap:13px}.daily-launch .app .emoji{display:grid;place-items:center;width:47px;height:47px;margin:0;border-radius:12px;background:#33465f;font-size:27px}.daily-launch .app strong{font-size:16px}.daily-launch .app small{font-size:12px}
+.featured-attendance{display:flex;align-items:center;gap:13px;margin:10px 0 22px;padding:12px 14px;border:1px solid #40536b;border-radius:16px;background:linear-gradient(120deg,#1b2d43,#1a293e)}.featured-icon{width:47px;height:47px;display:grid;place-items:center;border-radius:12px;background:#33465f;font-size:26px}.featured-attendance>span:nth-child(2){display:flex;flex-direction:column;gap:5px;min-width:0}.featured-attendance strong{font-size:15px}.featured-attendance small{font-size:12px;color:var(--muted)}.featured-open{margin-left:auto;padding:9px 12px;background:#293e59;border:1px solid #50647e;font-size:18px}
+.categories-heading{margin-top:28px}.category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 20px}.category-launch-grid>.category>.category-summary{height:116px;min-height:116px;align-items:flex-start;justify-content:center;padding:14px 13px;gap:10px;text-align:left;border-radius:16px;font-size:13px;position:relative;overflow:hidden}
+.category-launch-grid>.category>.category-summary:before{content:"";position:absolute;inset:0;opacity:.24;pointer-events:none}
+.category-launch-grid>.category:nth-child(1)>.category-summary{background:linear-gradient(135deg,#5b4828,#24344b);border-color:#826c45}.category-launch-grid>.category:nth-child(2)>.category-summary{background:linear-gradient(135deg,#164b65,#23344a);border-color:#387b9b}.category-launch-grid>.category:nth-child(3)>.category-summary{background:linear-gradient(135deg,#443779,#27324d);border-color:#6758a6}.category-launch-grid>.category:nth-child(4)>.category-summary{background:linear-gradient(135deg,#613044,#293149);border-color:#8a4c66}.category-launch-grid>.category:nth-child(5)>.category-summary{background:linear-gradient(135deg,#214b80,#25344d);border-color:#426eaa}.category-launch-grid>.category:nth-child(6)>.category-summary{background:linear-gradient(135deg,#66521d,#29364b);border-color:#927d39}
+.category-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#ffffff18;font-size:24px}.category-label{font-size:13px;line-height:1.25}.category-launch-grid>.category[open]{grid-column:1/-1;background:#101d30;border-color:#40536b;padding:12px}.category-launch-grid>.category[open]>.category-summary{height:auto;min-height:54px;flex-direction:row;align-items:center;padding:8px 10px}.category-launch-grid .grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}.category-launch-grid .app{min-height:108px}
+#appWelcome{margin:18px 0;background:linear-gradient(120deg,#25436f,#34305f);border:1px solid #526a9d;border-radius:18px;padding:19px}#appWelcome h2{font-size:17px}#appWelcome p{font-size:13px}.app-stat{border-radius:22px;background:#ffffff14;border-color:#ffffff20}
+.bottom-tools{width:100%;left:0;right:0;bottom:0;transform:none;border-radius:0;border:0;border-top:1px solid #35465d;padding:9px 12px calc(9px + env(safe-area-inset-bottom));background:rgba(14,24,40,.96);justify-content:space-around;gap:7px;backdrop-filter:blur(16px)}
+.bottom-tool{flex:1;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:5px 3px;background:transparent;color:#9eacc1;border-radius:14px}.bottom-tool span{font-size:22px;line-height:1.1}.bottom-tool small{font-size:10px}.bottom-tool.active{color:#e8f0ff}.bottom-tool.samagam-nav{flex:1.35;flex-direction:row;align-items:center;gap:7px;background:linear-gradient(120deg,#344b6a,#253b5a);border:1px solid #526984;border-radius:25px;color:#fff;padding:10px 12px}.bottom-tool.samagam-nav span{font-size:18px}
+footer{padding:15px 12px 22px}
+@media(max-width:520px){.container{padding:14px 13px}.site-header{height:78px;padding:12px 16px}.brand-copy h1{font-size:22px}.brand-copy p{font-size:12px}#userPanel{padding:16px}.category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.category-launch-grid>.category>.category-summary{height:105px;min-height:105px;padding:11px 9px;gap:8px}.category-icon{width:39px;height:39px;font-size:22px}.category-label{font-size:11px}.filter-chip{padding:9px 11px}.daily-launch .app{padding:8px}}
+@media(min-width:760px){.category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.container{padding-top:24px}}
+
 </style>
 </head>
 
 <body>
-<header>
-  <h1>💡 Samadhan</h1>
-  <p>Your personal collection of useful web applications</p>
+<header class="site-header">
+  <div class="brand-mark">💡</div><div class="brand-copy"><h1>Samadhan</h1><p>Your collection of useful web applications</p></div>
+  <div class="header-actions"><span class="header-bell" aria-hidden="true">♧</span><span class="header-avatar" aria-hidden="true">S</span></div>
 </header>
 
 <main class="container">
@@ -301,6 +327,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </div>
 
+    <h2 class="section-heading" id="featuredHeading">Featured / Quick Access</h2>
+    <section class="featured-attendance" aria-label="Attendance shortcut"><span class="featured-icon">🗓️</span><span><strong>SAMAGAM Attendance Helper</strong><small>Quick attendance assist</small></span><button type="button" class="featured-open" data-open-panel="attendanceModule" aria-label="Open attendance helper">↗</button></section>
+    <h2 class="section-heading categories-heading">Categories</h2>
     <div class="category-launch-grid" id="categoryLaunchGrid">
 <details class="category" data-category="Finance">
       <summary class="category-summary"><span class="category-icon">💳</span><span class="category-label">Finance & Payments</span></summary>
@@ -561,8 +590,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 
 </main>
 
-<nav class="bottom-tools" aria-label="Quick tools">
-  <button type="button" class="bottom-tool" data-open-panel="attendanceModule"><span>📝</span><small>SAMAGAM</small></button>
+<nav class="bottom-tools" aria-label="Main navigation">
+  <button type="button" class="bottom-tool active" data-scroll-target="appsPanel"><span>⌂</span><small>Home</small></button>
+  <button type="button" class="bottom-tool" data-scroll-target="categoryLaunchGrid"><span>▦</span><small>Categories</small></button>
+  <button type="button" class="bottom-tool samagam-nav" data-open-panel="attendanceModule"><span>💡</span><small>SAMAGAM</small></button>
+  <button type="button" class="bottom-tool" data-scroll-target="accountPanels"><span>♙</span><small>Account</small></button>
 </nav>
 
 <footer>Samadhan · Your Digital Solution Hub</footer>
@@ -974,6 +1006,7 @@ $("downloadAttendance")?.addEventListener("click", () => {
   }, "image/jpeg", 0.92);
 });
 
+document.querySelectorAll("[data-scroll-target]").forEach(button=>{button.addEventListener("click",()=>{const target=document.getElementById(button.dataset.scrollTarget);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".bottom-tool").forEach(item=>item.classList.toggle("active",item===button));});});
 // Bottom quick tools: open the selected compact panel and scroll it into view.
 document.querySelectorAll("[data-open-panel]").forEach(button => {
   button.addEventListener("click", () => {
