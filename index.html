@@ -534,21 +534,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
       </div>
     </details>
 </div>
-    <details class="utility-panel" id="automationCenter">
-      <summary class="utility-summary">⚙️ Automation Center</summary>
-      <div class="request">
-        <div class="topline">
-          <strong>MacroDroid Device Bridge</strong>
-          <span class="status pending">Not connected</span>
-        </div>
-        <p class="muted">Hub ka Automation Center taiyar hai, lekin is browser aur Android MacroDroid ke beech verified connection abhi set nahi hua hai. Isliye yahan se abhi phone ke taps ya SAMAGAM form control nahi honge.</p>
-        <div class="actions">
-          <button id="copyMacroSpec" class="secondary">Copy MacroDroid setup instructions</button>
-        </div>
-        <div id="automationMessage" class="muted" style="margin-top:10px" aria-live="polite">Safety: automation attendance status fill karne tak seemit rahegi. Final Save hamesha aapki manual approval ke baad hoga.</div>
-      </div>
-    </details>
-    <details class="utility-panel" id="attendanceModule">
+<details class="utility-panel" id="attendanceModule">
       <summary class="utility-summary">📝 SAMAGAM Attendance Helper</summary>
       <p class="muted">Attendance preview for SAMAGAM. Default status is Present; roll numbers entered as absent will be marked Leave. Special cases can override the default. This helper does not log in to SAMAGAM or save attendance there.</p>
       <div class="request">
@@ -576,7 +562,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
 </main>
 
 <nav class="bottom-tools" aria-label="Quick tools">
-  <button type="button" class="bottom-tool" data-open-panel="automationCenter"><span>⚙️</span><small>Automation</small></button>
   <button type="button" class="bottom-tool" data-open-panel="attendanceModule"><span>📝</span><small>SAMAGAM</small></button>
 </nav>
 
@@ -987,27 +972,6 @@ $("downloadAttendance")?.addEventListener("click", () => {
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }, "image/jpeg", 0.92);
-});
-
-// Automation Center: copy a safe, non-secret setup specification for MacroDroid
-const macroSpecButton = $("copyMacroSpec");
-macroSpecButton?.addEventListener("click", async () => {
-  const specification = [
-    "Macro name: SAMAGAM_5B_Attendance",
-    "Purpose: assist with filling attendance statuses on the already-open SAMAGAM Student Attendance Register.",
-    "Trigger: use a user-confirmed manual trigger or a properly configured, authenticated local/webhook bridge. Do not assume an MCP server exists.",
-    "Actions: check that the active app/browser is SAMAGAM and the Student Attendance Register is visible; stop if the expected screen is not detected.",
-    "Input: receive class, date, absent roll numbers, and explicit special-case roll/status pairs from the user.",
-    "Rules: default all 40 students to Present; absent roll numbers become Leave; explicit special cases override the default.",
-    "Safety: do not automate login, request/store passwords, or press any Save/Submit button. Pause for human review.",
-    "Test first with a harmless notification; then verify screen mapping before enabling any attendance-field interaction."
-  ].join("\n");
-  try {
-    await navigator.clipboard.writeText(specification);
-    $("automationMessage").textContent = "Setup instructions copied. No device action or attendance change was performed.";
-  } catch (error) {
-    $("automationMessage").textContent = "Clipboard unavailable in this browser. Please use the manual setup route; no attendance change was performed.";
-  }
 });
 
 // Bottom quick tools: open the selected compact panel and scroll it into view.
