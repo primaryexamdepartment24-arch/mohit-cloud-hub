@@ -1043,69 +1043,70 @@ document.querySelectorAll("#appsPanel .app").forEach(card => {
 refreshAppCards();
 
 
-/* Built-in Mohit Workspace tools */
-const store = {
-  get(key, fallback) { try { return JSON.parse(localStorage.getItem("mohitWorkspace_" + key)) ?? fallback; } catch { return fallback; } },
-  set(key, value) { localStorage.setItem("mohitWorkspace_" + key, JSON.stringify(value)); }
-};
-$("workspaceNav")?.addEventListener("click", e => {
-  const b = e.target.closest("[data-view]");
-  if (!b) return;
-  $("workspaceNav").querySelectorAll("button").forEach(x => x.classList.toggle("active", x === b));
-  document.querySelectorAll("#workspaceSuite .workspace-view").forEach(v => v.classList.toggle("active", v.id === b.dataset.view));
+// Build fresh Sunbird authentication requests for DIKSHA and iGOT.
+document.addEventListener("click", event => {
+  const link = event.target.closest('a[data-auth-flow]');
+  if (!link) return;
+  event.preventDefault();
+  const flow = link.dataset.authFlow;
+  const state = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  const configs = {
+    diksha: { origin: "https://diksha.gov.in", redirect: "https://diksha.gov.in/search/Library/1?selectedTab=all&auth_callback=1", version: "4" },
+    igot: { origin: "https://portal.igotkarmayogi.gov.in", redirect: "https://portal.igotkarmayogi.gov.in/protected/v8/resource/?auth_callback=1" }
+  };
+  const config = configs[flow];
+  if (!config) return;
+  const url = new URL("/auth/realms/sunbird/protocol/openid-connect/auth", config.origin);
+  url.searchParams.set("client_id", "portal");
+  url.searchParams.set("state", state);
+  url.searchParams.set("redirect_uri", config.redirect);
+  url.searchParams.set("scope", "openid");
+  url.searchParams.set("response_type", "code");
+  if (config.version) url.searchParams.set("version", config.version);
+  window.open(url.toString(), "_blank", "noopener");
 });
-let notes = store.get("notes", []);
-let currentNoteId = null;
-function renderNotes() {
-  $("notesList").innerHTML = notes.length ? "<strong>Saved notes</strong>" + notes.map(n => '<div class="workspace-toolbar"><button type="button" class="secondary small" data-open-note="' + n.id + '">' + escapeHTML(n.title || "Untitled note") + '</button><button type="button" class="red small" data-delete-note="' + n.id + '">Delete</button></div>').join("") : "No saved notes yet.";
-}
-function saveCurrentNote() {
-  const item = {id: currentNoteId || String(Date.now()), title: $("noteTitle").value.trim() || "Untitled note", text: $("noteText").value, updated: new Date().toISOString()};
-  const i = notes.findIndex(n => n.id === item.id);
-  if (i >= 0) notes[i] = item; else notes.unshift(item);
-  currentNoteId = item.id; store.set("notes", notes); $("notesSaved").textContent = "Saved"; renderNotes();
-}
-$("saveNote").onclick = saveCurrentNote;
-$("noteText").addEventListener("input", () => { $("notesSaved").textContent = "Unsaved changes"; });
-$("noteTitle").addEventListener("input", () => { $("notesSaved").textContent = "Unsaved changes"; });
-$("newNote").onclick = () => { currentNoteId = null; $("noteTitle").value = ""; $("noteText").value = ""; $("notesSaved").textContent = "New note"; };
-$("notesList").addEventListener("click", e => {
-  const open = e.target.closest("[data-open-note]"), del = e.target.closest("[data-delete-note]");
-  if (open) { const n = notes.find(x => x.id === open.dataset.openNote); if (n) { currentNoteId=n.id; $("noteTitle").value=n.title; $("noteText").value=n.text; $("notesSaved").textContent="Saved"; } }
-  if (del) { notes=notes.filter(n=>n.id!==del.dataset.deleteNote); store.set("notes",notes); renderNotes(); }
-});
-$("downloadNote").onclick = () => {
-  const blob = new Blob([$("noteTitle").value + "\n\n" + $("noteText").value], {type:"text/plain;charset=utf-8"});
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=($("noteTitle").value||"Mohit-Note")+".txt"; a.click(); URL.revokeObjectURL(a.href);
-};
-renderNotes();
 
-let docs = store.get("docs", []);
-function renderDocs() { $("docsList").innerHTML = docs.length ? "<strong>Saved documents</strong>" + docs.map(d=>'<div class="workspace-toolbar"><button type="button" class="secondary small" data-open-doc="'+d.id+'">'+escapeHTML(d.title)+'</button><button type="button" class="red small" data-delete-doc="'+d.id+'">Delete</button></div>').join("") : "No saved documents yet."; }
-$("saveDoc").onclick = () => {
-  const title=$("docTitle").value.trim()||"Untitled document", html=$("docEditor").innerHTML, id=String(Date.now());
-  docs.unshift({id,title,html}); store.set("docs",docs); $("docStatus").textContent="Document saved in this browser."; renderDocs();
-};
-$("docsList").addEventListener("click",e=>{
-  const o=e.target.closest("[data-open-doc]"),d=e.target.closest("[data-delete-doc]");
-  if(o){const x=docs.find(v=>v.id===o.dataset.openDoc);if(x){$("docTitle").value=x.title;$("docEditor").innerHTML=x.html;}}
-  if(d){docs=docs.filter(v=>v.id!==d.dataset.deleteDoc);store.set("docs",docs);renderDocs();}
-});
-document.querySelectorAll("#docsView [data-format]").forEach(b=>b.onclick=()=>{ $("docEditor").focus(); document.execCommand(b.dataset.format,false,null); });
-$("downloadDoc").onclick=()=>{
-  const content="<!doctype html><meta charset=utf-8><title>"+escapeHTML($("docTitle").value||"Document")+"</title>"+$("docEditor").innerHTML;
-  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([content],{type:"text/html"}));a.download=($("docTitle").value||"Document")+".html";a.click();URL.revokeObjectURL(a.href);
-};
-renderDocs();
 
-function addSheetRow(values=["","",""]) {
-  const tr=document.createElement("tr");
-  values.forEach(v=>{const td=document.createElement("td"),input=document.createElement("input");input.value=v;input.setAttribute("aria-label","Spreadsheet cell");td.appendChild(input);tr.appendChild(td);});
-  $("sheetTable").tBodies[0].appendChild(tr);
+
+
+// PWA service worker
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .catch(error => console.log("Service worker:", error));
+  });
 }
-function sheetData(){return [...$("sheetTable").tBodies[0].rows].map(r=>[...r.querySelectorAll("input")].map(i=>i.value));}
-function csvEscape(v){return '"'+String(v).replace(/"/g,'""')+'"';}
-function loadSheet(){const rows=store.get("sheet",null);$("sheetTable").tBodies[0].innerHTML="";(rows||Array.from({length:5},()=>["","",""])).forEach(addSheetRow);}
-$("addSheetRow").onclick=()=>addSheetRow();
-$("saveSheet").onclick=()=>{store.set("sheet",sheetData());$("sheetStatus").textContent="Table saved in this browser.";};
-$("downloadSheet").onclick=()=>{const rows=[["Column A","Column B","Column C"],...sheetData()];co
+</script>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const task = $("teacherTask");
+  if (!task) return;
+  $("teacherGenerate").addEventListener("click", function(){
+    const values = {
+      "Task": task.value,
+      "Class": $("teacherClass").value,
+      "Subject": $("teacherSubject").value,
+      "Language": $("teacherLanguage").value,
+      "Duration / size": $("teacherDuration").value,
+      "Topic / chapter / theme": $("teacherTopic").value.trim() || "Please suggest a suitable topic if needed",
+      "Additional instructions": $("teacherExtra").value.trim() || "Use your professional judgement"
+    };
+    const prompt = "You are my dedicated Indian school teacher resource assistant. Create the requested teaching resource in a classroom-ready, practical and well-organised format. Follow the details below. Ask concise clarifying questions only if absolutely necessary. Align with age-appropriate pedagogy and learning outcomes; do not invent textbook page numbers or official curriculum claims.\n\n" +
+      Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
+      "\n\nGive a complete, ready-to-use output. Include clear headings, examples and teacher instructions wherever useful.";
+    $("teacherAiStatus").textContent = "ChatGPT ek naye tab mein khul raha hai. Prompt wahan review karke Send karein.";
+    window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
+  });
+  $("teacherReset").addEventListener("click", function(){
+    task.selectedIndex=0; $("teacherClass").selectedIndex=0; $("teacherSubject").selectedIndex=0;
+    $("teacherLanguage").selectedIndex=0; $("teacherDuration").selectedIndex=0;
+    $("teacherTopic").value=""; $("teacherExtra").value="";
+    $("teacherAiStatus").textContent="Form reset ho gaya.";
+  });
+})();
+</script>
+
+</body>
+</html>
