@@ -271,6 +271,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         <button type="button" class="filter-chip" data-filter="AI">🤖 AI & Cloud</button>
         <button type="button" class="filter-chip" data-filter="Shopping">🛍️ Shopping & Media</button>
         <button type="button" class="filter-chip" data-filter="Device">🔧 Google &amp; Utilities</button>
+        <button type="button" class="filter-chip" data-filter="Teacher">👩‍🏫 Teacher Resources</button>
         <button type="button" class="filter-chip" data-filter="favourites">⭐ Favourites</button>
       </div>
     </div>
@@ -458,6 +459,42 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         </div>
     </details>
 
+    <details class="category" data-category="Teacher">
+      <summary class="category-summary"><span class="category-icon">👩‍🏫</span><span class="category-label">Teacher Resources</span></summary>
+      <div class="request" id="teacherAiPanel">
+        <h3>✨ AI Teaching Assistant</h3>
+        <p class="muted">Apna kaam chunein, basic details bharein aur ChatGPT se usi kaam ka result banwayein.</p>
+        <label for="teacherTask"><strong>Kaunsa kaam karna hai?</strong></label>
+        <select id="teacherTask">
+          <option value="Lesson Plan">📚 Lesson Plan</option>
+          <option value="Teaching Video">🎬 Teaching Video / Video Script</option>
+          <option value="PPT Making">📊 PPT Making</option>
+          <option value="Home Work">📝 Home Work</option>
+          <option value="MDP (Multi-Disciplinary Project)">🧩 MDP</option>
+          <option value="Worksheet">📄 Worksheet</option>
+          <option value="Question Paper">📋 Question Paper</option>
+          <option value="Teaching Learning Material (TLM)">🎨 TLM</option>
+          <option value="Classroom Activities">🎯 Classroom Activities</option>
+          <option value="Assessment / Rubrics">✅ Assessment / Rubrics</option>
+          <option value="Remedial Teaching">🌱 Remedial Teaching</option>
+          <option value="Annual / Unit Plan">🗓️ Annual / Unit Plan</option>
+          <option value="Parent Communication">👨‍👩‍👧 Parent Communication</option>
+          <option value="Teacher Training Material">🎓 Teacher Training Material</option>
+        </select>
+        <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
+          <div><label for="teacherClass"><strong>Class</strong></label><select id="teacherClass"><option>Class 1</option><option>Class 2</option><option>Class 3</option><option>Class 4</option><option>Class 5</option><option>Class 6</option><option>Class 7</option><option>Class 8</option><option>Class 9</option><option>Class 10</option><option>Class 11</option><option>Class 12</option><option>All classes</option></select></div>
+          <div><label for="teacherSubject"><strong>Subject</strong></label><select id="teacherSubject"><option>Hindi</option><option>English</option><option>Mathematics</option><option>EVS</option><option>Science</option><option>Social Science</option><option>Computer</option><option>Art / Work Education</option><option>Other / Not applicable</option></select></div>
+          <div><label for="teacherLanguage"><strong>Output language</strong></label><select id="teacherLanguage"><option>Hindi</option><option>English</option><option>Hinglish</option><option>Hindi and English (Bilingual)</option></select></div>
+          <div><label for="teacherDuration"><strong>Duration / Size</strong></label><select id="teacherDuration"><option>One period</option><option>2–3 periods</option><option>One week</option><option>One month</option><option>Short / 5–7 slides or questions</option><option>Detailed / 10–15 slides or questions</option><option>As appropriate</option></select></div>
+        </div>
+        <label for="teacherTopic"><strong>Topic / Chapter / Theme</strong></label>
+        <input id="teacherTopic" placeholder="Topic ya chapter ka naam likhein">
+        <label for="teacherExtra"><strong>Describe anything else (additional instructions)</strong></label>
+        <textarea id="teacherExtra" rows="3" placeholder="Jaise learning outcomes, student level, format, textbook, special needs..."></textarea>
+        <div class="actions"><button type="button" class="green" id="teacherGenerate">✨ Generate with ChatGPT</button><button type="button" class="secondary" id="teacherReset">Reset</button></div>
+        <p class="muted" id="teacherAiStatus" aria-live="polite">ChatGPT aapke answers ke saath khulega. Aap prompt review karke send kar sakte hain.</p>
+      </div>
+    </details>
 </div>
     <div class="category" id="workspaceSuite">
       <h3>🧰 Mohit Workspace · Built-in Tools</h3>
@@ -1194,5 +1231,36 @@ if ("serviceWorker" in navigator) {
   });
 }
 </script>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const task = $("teacherTask");
+  if (!task) return;
+  $("teacherGenerate").addEventListener("click", function(){
+    const values = {
+      "Task": task.value,
+      "Class": $("teacherClass").value,
+      "Subject": $("teacherSubject").value,
+      "Language": $("teacherLanguage").value,
+      "Duration / size": $("teacherDuration").value,
+      "Topic / chapter / theme": $("teacherTopic").value.trim() || "Please suggest a suitable topic if needed",
+      "Additional instructions": $("teacherExtra").value.trim() || "Use your professional judgement"
+    };
+    const prompt = "You are my dedicated Indian school teacher resource assistant. Create the requested teaching resource in a classroom-ready, practical and well-organised format. Follow the details below. Ask concise clarifying questions only if absolutely necessary. Align with age-appropriate pedagogy and learning outcomes; do not invent textbook page numbers or official curriculum claims.\n\n" +
+      Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
+      "\n\nGive a complete, ready-to-use output. Include clear headings, examples and teacher instructions wherever useful.";
+    $("teacherAiStatus").textContent = "ChatGPT ek naye tab mein khul raha hai. Prompt wahan review karke Send karein.";
+    window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
+  });
+  $("teacherReset").addEventListener("click", function(){
+    task.selectedIndex=0; $("teacherClass").selectedIndex=0; $("teacherSubject").selectedIndex=0;
+    $("teacherLanguage").selectedIndex=0; $("teacherDuration").selectedIndex=0;
+    $("teacherTopic").value=""; $("teacherExtra").value="";
+    $("teacherAiStatus").textContent="Form reset ho gaya.";
+  });
+})();
+</script>
+
 </body>
 </html>
