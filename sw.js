@@ -1,12 +1,13 @@
 
-const CACHE_NAME = "mohit-cloud-hub-v31";
+const CACHE_NAME = "mohit-cloud-hub-v32";
 
 const FILES = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icon-192.png",
-  "./icon-512.png"
+  "./icon-512.png",
+  "./icon.svg"
 ];
 
 self.addEventListener("install", event => {
