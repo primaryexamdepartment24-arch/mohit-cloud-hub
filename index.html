@@ -1000,7 +1000,13 @@ function refreshAppCards() {
       card.hidden = !visible;
       if (visible) visibleCards++;
     });
-    category.hidden = visibleCards === 0;
+    // Teacher Resources is a standalone assistant panel, not a list of .app links.
+    // Keep it visible in All / Teacher filters and when its own content matches search.
+    const teacherMatch = categoryName === "Teacher" &&
+      activeAppFilter !== "favourites" &&
+      (activeAppFilter === "all" || activeAppFilter === "Teacher") &&
+      (!query || category.textContent.toLowerCase().includes(query));
+    category.hidden = visibleCards === 0 && !teacherMatch;
   });
 }
 $("searchInput").addEventListener("input", refreshAppCards);
