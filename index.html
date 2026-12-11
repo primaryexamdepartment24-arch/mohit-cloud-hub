@@ -224,6 +224,9 @@ footer{padding:15px 12px 22px}
 @media(max-width:520px){.container{padding:14px 13px}.site-header{height:78px;padding:12px 16px}.brand-copy h1{font-size:22px}.brand-copy p{font-size:12px}#userPanel{padding:16px}.category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.category-launch-grid>.category>.category-summary{height:105px;min-height:105px;padding:11px 9px;gap:8px}.category-icon{width:39px;height:39px;font-size:22px}.category-label{font-size:11px}.filter-chip{padding:9px 11px}.daily-launch .app{padding:8px}}
 @media(min-width:760px){.category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.container{padding-top:24px}}
 
+
+/* Bottom navigation removed: normal page footer spacing */
+body{padding-bottom:24px!important}
 </style>
 </head>
 
@@ -323,8 +326,6 @@ footer{padding:15px 12px 22px}
         <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
       </a>
     </section>
-
-    <section class="featured-attendance" aria-label="Attendance shortcut"><span class="featured-icon">🗓️</span><span><strong>SAMAGAM Attendance Helper</strong><small>Quick attendance assist</small></span><button type="button" class="featured-open" data-open-panel="attendanceModule" aria-label="Open attendance helper">↗</button></section>
     <h2 class="section-heading categories-heading">Categories</h2>
     <div class="category-launch-grid" id="categoryLaunchGrid">
 <details class="category" data-category="Finance">
@@ -591,12 +592,6 @@ footer{padding:15px 12px 22px}
 
 </main>
 
-<nav class="bottom-tools" aria-label="Main navigation">
-  <button type="button" class="bottom-tool active" data-scroll-target="appsPanel"><span>⌂</span><small>Home</small></button>
-  <button type="button" class="bottom-tool" data-scroll-target="categoryLaunchGrid"><span>▦</span><small>Categories</small></button>
-  <button type="button" class="bottom-tool samagam-nav" data-open-panel="attendanceModule"><span>💡</span><small>SAMAGAM</small></button>
-  <button type="button" class="bottom-tool" data-scroll-target="accountPanels"><span>♙</span><small>Account</small></button>
-</nav>
 
 <footer>Samadhan · Your Digital Solution Hub</footer>
 
@@ -1007,7 +1002,6 @@ $("downloadAttendance")?.addEventListener("click", () => {
   }, "image/jpeg", 0.92);
 });
 
-document.querySelectorAll("[data-scroll-target]").forEach(button=>{button.addEventListener("click",()=>{const target=document.getElementById(button.dataset.scrollTarget);if(target)target.scrollIntoView({behavior:"smooth",block:"start"});document.querySelectorAll(".bottom-tool").forEach(item=>item.classList.toggle("active",item===button));});});
 // Bottom quick tools: open the selected compact panel and scroll it into view.
 document.querySelectorAll("[data-open-panel]").forEach(button => {
   button.addEventListener("click", () => {
