@@ -491,7 +491,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:25px}
         </div>
         <div id="teacherTaskFields" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px" aria-live="polite"></div>
         <label for="teacherTopic"><strong>Topic / Chapter / Theme (optional)</strong></label>
-        <input id="teacherTopic" placeholder="Chapter ke kisi specific topic ka naam (optional)">
+        <input id="teacherTopic" placeholder="Specific topic, sub-topic ya theme">
+        <label for="teacherChapterScope"><strong>Additional chapters / syllabus coverage (optional)</strong></label>
+        <textarea id="teacherChapterScope" rows="2" placeholder="Example: Chapter 2, Chapter 4, Chapter 6 — in sabhi se questions include karein. Ya selected chapter ke alawa koi topic..."></textarea>
+        <label for="teacherReferenceFiles"><strong>Reference file / sample upload (optional)</strong></label>
+        <input id="teacherReferenceFiles" type="file" multiple accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.jpg,.jpeg,.png,.webp,.txt">
+        <p class="muted">Sample format, purana question paper, blueprint, worksheet ya instructions attach kar sakte hain. File ChatGPT mein automatically attach nahi hogi: prompt khulne ke baad wahi file ChatGPT chat mein bhi attach karein. Upload zaroori nahi hai.</p>
         <label for="teacherExtra"><strong>Describe anything else (additional instructions)</strong></label>
         <textarea id="teacherExtra" rows="3" placeholder="Jaise learning outcomes, student level, format, textbook, special needs..."></textarea>
         <div class="actions"><button type="button" class="green" id="teacherGenerate">✨ Create Lesson Plan / Generate</button><button type="button" class="secondary" id="teacherReset">Reset</button></div>
@@ -1201,8 +1206,11 @@ if ("serviceWorker" in navigator) {
       "NCERT textbook": $("teacherBook").value, "Selected chapter": chapter,
       "Language": $("teacherLanguage").value, "Duration / size": $("teacherDuration").value,
       "Specific topic": $("teacherTopic").value.trim() || "Use the selected chapter",
+      "Additional chapters / syllabus coverage": $("teacherChapterScope").value.trim() || "No additional chapter specified; use the selected chapter only",
       "Additional instructions": $("teacherExtra").value.trim() || "Use professional judgement"
     };
+    const referenceFiles=Array.from($("teacherReferenceFiles").files||[]).map(f=>f.name);
+    values["Optional reference files selected in Samadhan (not automatically transferred)"]=referenceFiles.length?referenceFiles.join(", "):"None";
     const taskDetails=Array.from(taskFields.querySelectorAll("[data-task-field]")).map(el=>el.dataset.taskField+": "+el.value).join("\n") || "Use professional judgement";
     const format = isLesson ? `
 IMPORTANT: IGNORE ALL EARLIER LESSON-PLAN INSTRUCTIONS AND OLD FORMATS IN THIS CHAT. The ONLY layout authority is the supplied Excel workbook "NIOS_KVS_Lesson_Plan_Blank_Format-v3.xlsx". Reproduce its exact single-page A4 portrait worksheet with 29 rows, 6 columns A:F, original merged cells, headings, positions and visual hierarchy. Never use the old two-page KVS organiser/implementation format or a generic lesson-plan template.
@@ -1257,17 +1265,58 @@ At the end of the document, in the Activity / Date Alignment area or a compact s
 OUTPUT FILES:
 Create BOTH a downloadable PDF and an editable DOCX. Both must reproduce the exact Excel template layout and include the same verified, chapter-specific content. Before returning, check that all instructional columns are populated, CG point numbers are explicit where verified, NCERT learning outcomes are traceable, and textbook activities are authentic. If any official source is inaccessible, clearly flag that limitation in the relevant cell rather than fabricating. Return the two download links labelled PDF and Word.` : task.value==="PPT Making" ? `Create a classroom-ready PowerPoint for the selected NCERT class, subject, book and chapter. Create exactly the requested number of slides. For each slide provide title, concise student-facing text, teacher explanation/speaker notes, visual or diagram suggestion, chapter-grounded examples, and an interaction or check-for-understanding. Include an opening, progressive teaching sequence and recap/exit question. Keep slides uncluttered, age-appropriate, inclusive and classroom-projector friendly. Do not invent textbook facts, page numbers or activities; distinguish supplementary examples clearly. If file creation is available, return editable PPTX and PDF; otherwise provide complete slide-by-slide content ready for PowerPoint.\n\nPPT DETAILS:\n`+taskDetails+`\n` : task.value==="Worksheet" ? `Create a printable student worksheet based only on the selected NCERT class, subject, book and chapter. Include the requested number and types of questions, clear instructions, age-appropriate wording, adequate writing space and marks if specified. Balance recall, understanding and application. Keep every question chapter-specific. Put the answer key in a separate final section/page so it can be removed before distribution. If file creation is available, return editable DOCX and PDF; otherwise provide a clean print-ready layout.\n\nWORKSHEET DETAILS:\n`+taskDetails+`\n` : "Create a complete, ready-to-use classroom resource.";
     values["Task-specific details"]=taskDetails;
-    const prompt = "You are my dedicated Indian school teacher resource assistant. Follow the user's selected textbook and chapter accurately. Do not invent textbook content or page numbers.\n\n" +
+    const universalQuality = `
+MASTER QUALITY RULES FOR EVERY RESOURCE:
+- Treat the selected class, subject, NCERT book, chapter list, topic and duration as the actual scope. If multiple chapters are listed, cover ALL of them in a balanced, clearly labelled way; do not silently restrict the work to the dropdown chapter. If the requested scope is unclear or too large for the selected size, state a sensible proposed scope and ask for confirmation rather than silently dropping chapters.
+- First inspect the actual NCERT textbook content and any supplied reference/sample. Use the sample as the primary guide for layout, section order, marks distribution, question style, visual design, level of detail and terminology where relevant. Reproduce its useful structure, not its mistakes. Do not copy incorrect facts, outdated syllabus content or answer errors from a sample.
+- Keep the work realistic for Indian primary classrooms and KVS context: age-appropriate language, achievable time, ordinary school resources, inclusive participation, practical teacher instructions and genuine student tasks. Avoid generic filler, unrealistic technology assumptions and decorative activities with no learning purpose.
+- Align content to the selected chapter(s), NCERT competencies / learning outcomes and relevant NCF-FS / NCF-SE stage wherever applicable. Verify codes and official wording before naming them; never invent CG, competency or LO codes. Clearly flag source details that could not be verified.
+- Distinguish textbook-derived content from supplementary examples. Never fabricate NCERT page numbers, exercise numbers, quotations, textbook activities, official codes, school rules or learner data.
+- Provide a complete, usable deliverable, not merely advice or an outline. Include instructions, materials, sequence, expected learner response / answer, assessment or success criteria as appropriate to the resource. Use tables/checklists where they improve usability.
+- Use the requested output language consistently. For bilingual output, provide meaningful bilingual content rather than translating only headings. Make layout printable/editable and avoid clipped text or overcrowded pages.
+- Use the reference sample only if it is actually attached in the ChatGPT conversation. A filename selected in Samadhan is only a reminder; it does NOT transfer file contents. If a reference file is listed below but is not attached in this chat, ask the user to attach it before claiming to have followed its format. If no sample is attached, use a clean professional KVS/NCERT-appropriate format.
+- Before finalising, run a quality check for factual accuracy, chapter coverage, age appropriateness, completeness, consistency, spelling, marks/time totals and answer correctness. Mention any unavoidable assumptions.
+`;
+    const resourcePlaybooks = {
+      "Teaching Video": `VIDEO PRODUCTION STANDARD:
+Create a shoot-ready teaching video package: learning objective; hook; scene-by-scene storyboard with approximate timestamps; exact teacher narration in natural spoken language; on-screen text; visual/action direction; materials or props; pauses and questions for children; recap; short assessment; accessibility/captions. Keep the duration realistic. Do not write a lecture essay in place of a filmable script.`,
+      "PPT Making": `PRESENTATION STANDARD:
+Create exactly the requested slide count. Every slide must have a clear purpose, short student-facing text, suggested image/diagram, teacher explanation or speaker notes, and one question/activity where suitable. Build a logical teaching progression (hook, prior knowledge, concept development, guided practice, application, recap/exit check). Keep text sparse, visuals meaningful and examples chapter-authentic. Do not invent facts or claim to create a PPTX unless a real file is produced.`,
+      "Home Work": `HOMEWORK STANDARD:
+Make a balanced, achievable home-learning task set with clear child-friendly instructions, estimated time, mix of practice/application/observation where appropriate, and no dependence on costly materials or excessive parent help. Include an extension and a support option when useful. Provide expected answers or a teacher key separately if requested.`,
+      "MDP (Multi-Disciplinary Project)": `MDP STANDARD:
+Design an authentic interdisciplinary project around a meaningful driving question. Map each included subject to a real contribution, define student-friendly objectives, project phases, timeline, group roles, low-cost materials, field/home observation only where safe, final product, presentation, assessment rubric and inclusion adaptations. Avoid superficial subject-name listing; show exactly how disciplines connect. Provide student instructions and teacher facilitation notes.`,
+      "Worksheet": `WORKSHEET STANDARD:
+Produce a print-ready worksheet with name/date/class fields, clear instructions, requested question count and types, age-appropriate progression, adequate answer space, chapter-specific items and marks where relevant. Cover every chapter in the stated scope. Keep answer key / marking hints separate from the student copy. Check that every question has a valid answer and matches the requested level.`,
+      "Question Paper": `QUESTION PAPER STANDARD:
+Prepare a formal, print-ready question paper based on ALL chapters/topics in the stated coverage. If a sample or blueprint is attached, follow its structure, section order, numbering, typography style, marks pattern and difficulty balance as closely as appropriate. Show school/exam heading placeholders, class, subject, chapters, time and maximum marks. Include clear general instructions; section-wise question types; marks per question; balanced chapter-wise and cognitive-level coverage; a sensible mix of recall, understanding, application and competency/case-based items. Ensure marks add exactly to the maximum, time is realistic, no ambiguity or duplicate questions, and no content outside the stated syllabus. Provide a separate answer key with marking scheme and acceptable alternative answers. Never assume four chapters unless the user lists them.`,
+      "Teaching Learning Material (TLM)": `TLM STANDARD:
+Design a practical, low-cost/no-cost, safe and reusable teaching aid. Provide purpose and concept mapping, finished design description, exact materials, dimensions/quantity where useful, step-by-step preparation, classroom demonstration/use sequence, teacher prompts, learner interaction, storage/reuse, safety and adaptations for diverse learners. Prefer locally available materials; do not assume expensive equipment.`,
+      "Classroom Activities": `CLASSROOM ACTIVITY STANDARD:
+Give ready-to-run activities with objective, duration, grouping, materials, exact teacher instructions, student steps, discussion prompts, expected evidence of learning, quick assessment and inclusion/safety adaptations. Ensure the activity teaches or assesses the selected chapter concept rather than being entertainment alone.`,
+      "Assessment / Rubrics": `ASSESSMENT STANDARD:
+Create valid assessment tasks directly mapped to stated learning outcomes. Provide clear criteria, observable indicators, age-appropriate descriptors, scoring / rubric levels, evidence collection method and actionable feedback / next steps. Avoid vague criteria such as 'good participation' without observable behaviours. Ensure scoring totals are consistent.`,
+      "Remedial Teaching": `REMEDIAL STANDARD:
+Start from the stated learning gap; break the concept into prerequisite micro-skills; offer a short diagnostic check, concrete-to-pictorial-to-abstract or other suitable scaffold, teacher modelling, guided practice, independent practice, differentiated tasks, peer support where appropriate, and a short reassessment. Include mastery indicators and next steps; never label or stigmatise learners.`,
+      "Annual / Unit Plan": `PLANNING STANDARD:
+Create a practical sequence with chapter/topic coverage, learning outcomes, estimated periods, teaching-learning experiences, resources, formative checkpoints, assessment, integration and buffer/revision time. Respect the specified timeframe and available periods; show a realistic calendar/sequence and dependencies. Flag dates or school calendar assumptions instead of inventing them.`,
+      "Parent Communication": `PARENT COMMUNICATION STANDARD:
+Draft a respectful, concise, plain-language message for the selected channel and purpose. State the action/date/details clearly, avoid blame or disclosure of other children's information, and make requests realistic for families with varied resources and literacy levels. Include a suitable subject/closing where relevant.`,
+      "Teacher Training Material": `TEACHER DEVELOPMENT STANDARD:
+Create a facilitator-ready professional learning package with measurable objectives, timed agenda, key concepts, authentic classroom examples, participant tasks, discussion/reflection prompts, handouts or templates, practice/application task, feedback/evaluation and follow-up. Keep the training grounded in official guidance where cited and avoid unsupported policy claims.`
+    };
+    const prompt = "You are my expert KVS/NCERT primary-education resource designer. Create a complete, realistic, classroom-ready resource. Follow the selected textbook and exact syllabus scope.\n\n" +
       Object.entries(values).map(([k,v])=>k+": "+v).join("\n") +
+      "\n\n"+universalQuality+"\n\n"+(resourcePlaybooks[task.value]||"RESOURCE STANDARD: Produce a complete, practical, age-appropriate and directly usable resource with clear teacher/student instructions and assessment evidence.")+
       "\n\n"+format+
-      "\n\nOutput in the selected language. Keep it practical, age-appropriate and ready to use.";
+      "\n\nOutput in the selected language. Use realistic classroom practice, verify facts and sources, and return the requested usable file(s) when file creation is available.";
     $("teacherAiStatus").textContent = task.value+" ke hisaab se alag form details ke saath prompt ChatGPT mein khul raha hai. Send dabayein.";
     window.open("https://chatgpt.com/?q="+encodeURIComponent(prompt), "_blank", "noopener");
   });
   $("teacherReset").addEventListener("click", function(){
     task.selectedIndex=0; $("teacherClass").selectedIndex=0; updateBooks();
     $("teacherLanguage").selectedIndex=0; $("teacherDuration").selectedIndex=0;
-    $("teacherTopic").value=""; $("teacherExtra").value="";
+    $("teacherTopic").value=""; $("teacherChapterScope").value=""; $("teacherReferenceFiles").value=""; $("teacherExtra").value="";
     $("teacherAiStatus").textContent="Form reset ho gaya.";
   });
 })();
