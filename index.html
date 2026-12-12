@@ -1487,20 +1487,6 @@ if ("serviceWorker" in navigator) {
     const cell=(label,value="",cls="")=>'<div class="cell '+cls+'"><div class="label">'+label+'</div><div class="value">'+(value?esc(value):blank)+'</div></div>';
     const checks=["Were all students engaged in all activities?","Were the questions posed to test students’ understanding appropriate?","Was I able to move through the various stages successfully?","Was I able to keep time?","How satisfactory has been the implementation of the plan?","Do I need any modifications in the plan?"];
     return '<!doctype html><html><head><meta charset="utf-8"><title>KVS Lesson Plan</title><style>*{box-sizing:border-box}body{font:11px Arial,"Nirmala UI",sans-serif;color:#111;margin:0;background:#eee}.sheet{width:210mm;min-height:297mm;margin:12px auto;padding:12mm 13mm;background:#fff;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}.heading{text-align:center;font-weight:bold;font-size:17px;margin:0 0 8px}.serial{float:left;font-size:11px}.grid{display:grid;border-top:1px solid #333;border-left:1px solid #333}.cell{border-right:1px solid #333;border-bottom:1px solid #333;padding:5px;min-width:0}.label{font-size:10px;line-height:1.25}.value{min-height:18px;margin-top:5px;line-height:1.35;overflow-wrap:anywhere}.top{grid-template-columns:1fr 1.25fr 1fr}.top .cell{min-height:39px}.main{grid-template-columns:1fr 1.25fr 1fr;margin-top:0}.main .cell{min-height:86mm}.main .stack{display:grid;grid-template-rows:1fr 1fr;padding:0}.stack .cell{min-height:43mm;border-right:0}.band{border:1px solid #333;border-top:0;padding:5px;min-height:11mm}.reflection{border:1px solid #333;border-top:0;padding:7px;min-height:28mm}.second .source{border:1px solid #333;padding:7px;line-height:2}.second .developer{border:1px solid #333;border-top:0;padding:6px}.work{display:grid;grid-template-columns:1.2fr .8fr .8fr;border-left:1px solid #333;border-top:1px solid #333;margin-top:6px}.work .cell{min-height:88mm}.work .middle,.work .right{display:grid;grid-template-rows:1fr 30mm;padding:0}.work .middle .cell,.work .right .cell{border-right:0}.selftitle{text-align:center;border:1px solid #333;border-top:0;padding:5px;font-weight:bold}.self{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #333}.self .cell{min-height:15mm}.sign{display:flex;justify-content:space-between;padding:10px 4px;border:1px solid #333;border-top:0;min-height:18mm;align-items:end}.tiny{font-size:9px}.checks{min-height:0!important}.toolbar{width:210mm;margin:12px auto;display:flex;gap:8px}.toolbar button{padding:10px 14px;border:0;border-radius:5px;background:#245ca6;color:white;font-weight:bold}@media print{body{background:#fff}.sheet{margin:0;box-shadow:none}.toolbar{display:none}}@page{size:A4 portrait;margin:0}</style></head><body><div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button></div><section class="sheet"><div class="serial">33.</div><h1 class="heading">मेरी पाठ योजना / LESSON PLAN ORGANISER</h1><div class="grid top">'+cell("वर्ग / Class",v.grade)+cell("पाठ / Chapter",v.chapter)+cell("No. of periods required",v.periods)+'</div><div class="grid top" style="border-top:0">'+cell("विषय / Subject",v.subject+" · "+v.book)+cell("समयावधि / Estimated time period<br>From: __________ to: __________","")+cell("विद्यार्थियों की संख्या / No. of students in the class","")+'</div><div class="grid main"><div class="cell">'+cell("अवधारणाएँ / Concepts / Curricular goals (CG1–13)","")+'</div><div class="cell">'+cell("क्षमताएँ / दक्षता के परिणाम / Competencies / Learning Outcomes (NCERT)","")+'</div><div class="stack">'+cell("अन्य विषयों के साथ एकीकरण / Integration with other subjects","")+cell("वास्तविक जीवन में अनुप्रयोग / Real life applications / Joyful learning","")+'</div></div><div class="band">21वीं सदी के कौशल / 21st Century Skills / मूल्य शिक्षा / Value Education / व्यावसायिक कौशल / Vocational skills</div><div class="reflection"><b>Post Teaching Reflection</b><br><br>उपचारात्मक शिक्षण की योजना / Planning for remedial teaching: '+blank+'<br><br>Concepts for which remedial classes are required: '+blank+'<br><br>उपचारात्मक शिक्षण हेतु अवधि / No. of periods: '+blank+'</div></section><section class="sheet second"><h1 class="heading">LESSON PLAN — IMPLEMENTATION</h1><div class="source"><b>पाठ योजना स्रोत / Source of the LP:</b><br>Concept 1: &nbsp; Set □ &nbsp; Resource Pool □ &nbsp;&nbsp; Concept 2: &nbsp; Set □ &nbsp; Resource Pool □ &nbsp;&nbsp; Concept 3: &nbsp; Set □ &nbsp; Resource Pool □</div><div class="developer"><b>Lesson Plan Developer (विकासक):</b> &nbsp; Concept 1: _____________ &nbsp; Concept 2: _____________ &nbsp; Concept 3: _____________</div><div class="work"><div class="cell">'+cell("Pedagogical Strategies प्रयुक्त शैक्षणिक रणनीतियाँ<br>(Story telling, Theatre, Toy based, Experiential)","")+'</div><div class="middle">'+cell("Assessment मूल्यांकन (Item format)","")+cell("Competency based / योग्यता आधारित","")+'</div><div class="right">'+cell("Resources / संसाधन<br>(Digital / Physical)","")+cell("Homework / गृहकार्य","")+'</div></div><div class="selftitle">शिक्षक द्वारा आत्म मूल्यांकन / Self-assessment by the teacher</div><div class="self">'+checks.map(q=>'<div class="cell checks">'+esc(q)+' &nbsp; YES / NO</div>').join("")+'</div><div class="sign"><span>Signature of Teacher</span><span>Signature of Principal</span></div></section><script>function downloadWord(){const source="<!doctype html>"+document.documentElement.outerHTML;const blob=new Blob([source],{type:"application/msword"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="KVS_Lesson_Plan.doc";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}<\/script>
-<script>
-// Accordion behaviour: keep only one details/dropdown section open at a time.
-document.addEventListener("DOMContentLoaded", () => {
-  const dropdowns = Array.from(document.querySelectorAll("details"));
-  dropdowns.forEach(current => {
-    current.addEventListener("toggle", () => {
-      if (!current.open) return;
-      dropdowns.forEach(other => {
-        if (other !== current && other.open) other.open = false;
-      });
-    });
-  });
-});
-</script>
 </body></html>';
   }
   const previewPanel=document.createElement("section");
@@ -1703,5 +1689,17 @@ Create a facilitator-ready professional learning package with measurable objecti
 
 
 
+<script>
+// Close every other disclosure before the clicked details element opens.
+document.addEventListener("click", function(event) {
+  const summary = event.target.closest("summary");
+  if (!summary) return;
+  const current = summary.parentElement;
+  if (!current || current.tagName !== "DETAILS") return;
+  document.querySelectorAll("details[open]").forEach(function(other) {
+    if (other !== current && !other.contains(current)) other.open = false;
+  });
+}, true);
+</script>
 </body>
 </html>
