@@ -1120,6 +1120,12 @@ onAuthStateChanged(auth, async user => {
     $("requestArea").classList.add("hidden");
     $("userPanel").classList.remove("hidden");
     $("userEmail").textContent = (user.email || "") + " · Admin";
+    // Keep the admin's database manager inside the popup, not permanently on the dashboard.
+    const adminDbArea = $("databaseAccessArea");
+    const adminDbBody = $("adminDatabaseModalBody");
+    if (adminDbArea && adminDbBody && adminDbArea.parentElement !== adminDbBody) {
+      adminDbBody.appendChild(adminDbArea);
+    }
     await refreshOwnDatabaseAccess();
     await loadAdminRequests();
     return;
@@ -1373,9 +1379,13 @@ document.addEventListener("click", event => {
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js")
-      .catch(error => console.log("Service worker:", error));
+  window.addEventListener("load", async () => {
+    try {
+      const registration = await navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" });
+      await registration.update();
+    } catch (error) {
+      console.log("Service worker update:", error);
+    }
   });
 }
 </script>
