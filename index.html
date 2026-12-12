@@ -230,6 +230,8 @@ footer{padding:15px 12px 22px}
 
 /* Bottom navigation removed: normal page footer spacing */
 body{padding-bottom:24px!important}
+
+.db-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,8,18,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.db-modal.hidden{display:none}.db-modal-card{width:min(100%,680px);max-height:90vh;overflow:auto;background:#111b2d;border:1px solid #344761;border-radius:18px;padding:17px;box-shadow:0 20px 70px #0009}.db-modal-card #permanentDatabaseManager{display:block!important}
 </style>
 </head>
 
@@ -299,11 +301,12 @@ body{padding-bottom:24px!important}
       <div class="dashboard-dropdown-content">
         <div class="topline">
           <h3>Access Requests</h3>
-          <button class="secondary small" id="refreshBtn">↻ Refresh</button>
+          <div class="actions">
+            <button class="secondary small" id="adminDatabaseOpenBtn" type="button">🗄️ Database Upload</button>
+            <button class="secondary small" id="refreshBtn">↻ Refresh</button>
+          </div>
         </div>
-        <h3 style="margin-top:22px">🗄️ Database Permissions</h3>
-        <p class="muted">Grant or revoke private database access separately from normal website access. Granting access creates that user's private storage space.</p>
-        <div id="databasePermissionList"><p class="muted">Loading database permissions...</p></div>
+        <p class="muted">Har user ki Website Access aur Database Save Access ki permission yahin alag-alag approve karein.</p>
         <div id="requestList">
           <p class="muted">Loading requests...</p>
         </div>
@@ -311,6 +314,17 @@ body{padding-bottom:24px!important}
     </details>
   </section>
 
+  </div>
+
+  <div id="adminDatabaseModal" class="db-modal hidden" role="dialog" aria-modal="true" aria-labelledby="adminDatabaseModalTitle">
+    <div class="db-modal-card">
+      <div class="topline">
+        <h3 id="adminDatabaseModalTitle">🗄️ Permanent Database</h3>
+        <button type="button" class="secondary small" id="adminDatabaseCloseBtn">✕ Close</button>
+      </div>
+      <p class="muted">Admin ke apne account ka permanent text-record manager.</p>
+      <div id="adminDatabaseModalBody"></div>
+    </div>
   </div>
 
   <section class="panel hidden" id="appsPanel">
@@ -782,6 +796,7 @@ $("requestBtn").addEventListener("click", async () => {
         name: user.displayName || "Google User",
         email: user.email || "",
         status: "pending",
+        databaseStatus: "pending",
         createdAt: serverTimestamp()
       });
 
@@ -828,6 +843,9 @@ async function setDatabasePermission(userId, userName, enabled) {
         revokedAt: serverTimestamp()
       }, { merge: true });
     }
+    await setDoc(doc(db, "accessRequests", userId), {
+      databaseStatus: enabled ? "approved" : "revoked"
+    }, { merge: true });
     await loadAdminRequests();
     if (auth.currentUser?.uid === userId) await refreshOwnDatabaseAccess();
   } catch (error) {
@@ -999,39 +1017,48 @@ async function loadAdminRequests() {
     });
 
     list.innerHTML = "";
-    await loadDatabasePermissions(requests);
 
-    requests.forEach(data => {
+    for (const data of requests) {
       const card = document.createElement("div");
       card.className = "request";
-
-      const status = data.status || "pending";
-      const safeStatus = ["pending","approved","rejected"].includes(status)
-        ? status : "pending";
+      let dbEnabled = data.databaseStatus === "approved";
+      try {
+        const permission = await getDoc(doc(db, "databaseAccess", data.id));
+        dbEnabled = permission.exists() && permission.data().enabled === true;
+      } catch (error) {
+        console.warn("Could not read database permission for", data.id, error);
+      }
+      const websiteStatus = data.status || "pending";
+      const safeWebsite = ["pending","approved","rejected"].includes(websiteStatus) ? websiteStatus : "pending";
+      const dbStatus = dbEnabled ? "approved" : (data.databaseStatus || "pending");
+      const safeDb = ["pending","approved","revoked","rejected"].includes(dbStatus) ? dbStatus : "pending";
 
       card.innerHTML = `
         <div class="topline">
           <strong>${escapeHTML(data.name || "No name")}</strong>
-          <span class="status ${safeStatus}">${escapeHTML(safeStatus.toUpperCase())}</span>
+          <span class="status ${safeWebsite}">Website: ${escapeHTML(safeWebsite.toUpperCase())}</span>
         </div>
         <p>📧 ${escapeHTML(data.email || "No email")}</p>
         <p>📅 ${escapeHTML(formatDate(data.createdAt))}</p>
         <p class="muted">User ID: ${escapeHTML(data.id)}</p>
-        <div class="actions">
-          <button class="green small approveBtn">✓ Approve</button>
-          <button class="red small rejectBtn">✕ Reject</button>
+        <div class="topline" style="margin-top:10px">
+          <span class="status ${dbEnabled ? "approved" : "pending"}">Database: ${escapeHTML(safeDb.toUpperCase())}</span>
+        </div>
+        <div class="actions" style="margin-top:10px">
+          <button class="green small approveWebsiteBtn">${websiteStatus === "approved" ? "✓ Website Approved" : "Approve Website"}</button>
+          <button class="secondary small rejectWebsiteBtn">Reject Website</button>
+          <button class="${dbEnabled ? "red" : "green"} small approveDatabaseBtn">${dbEnabled ? "Revoke Database" : "Approve Database"}</button>
         </div>
       `;
 
-      card.querySelector(".approveBtn").addEventListener("click", () =>
-        changeRequestStatus(data.id, "approved")
+      card.querySelector(".approveWebsiteBtn").disabled = websiteStatus === "approved";
+      card.querySelector(".approveWebsiteBtn").addEventListener("click", () => changeRequestStatus(data.id, "approved"));
+      card.querySelector(".rejectWebsiteBtn").addEventListener("click", () => changeRequestStatus(data.id, "rejected"));
+      card.querySelector(".approveDatabaseBtn").addEventListener("click", () =>
+        setDatabasePermission(data.id, data.name || "User", !dbEnabled)
       );
-      card.querySelector(".rejectBtn").addEventListener("click", () =>
-        changeRequestStatus(data.id, "rejected")
-      );
-
       list.appendChild(card);
-    });
+    }
   } catch (error) {
     console.error(error);
     list.textContent = "Could not load requests: " + error.message;
@@ -1054,6 +1081,22 @@ async function changeRequestStatus(userId, status) {
 }
 
 $("refreshBtn").addEventListener("click", loadAdminRequests);
+
+$("adminDatabaseOpenBtn")?.addEventListener("click", async () => {
+  if (auth.currentUser?.uid !== ADMIN_UID) return alert("Administrator access required.");
+  const manager = $("permanentDatabaseManager");
+  const body = $("adminDatabaseModalBody");
+  if (manager && body) {
+    manager.hidden = false;
+    body.appendChild(manager);
+    $("adminDatabaseModal").classList.remove("hidden");
+    await loadPermanentRecords();
+  }
+});
+$("adminDatabaseCloseBtn")?.addEventListener("click", () => $("adminDatabaseModal").classList.add("hidden"));
+$("adminDatabaseModal")?.addEventListener("click", event => {
+  if (event.target.id === "adminDatabaseModal") $("adminDatabaseModal").classList.add("hidden");
+});
 
 onAuthStateChanged(auth, async user => {
   hideAllPanels();
