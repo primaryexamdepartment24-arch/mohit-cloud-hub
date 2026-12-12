@@ -276,7 +276,7 @@ body{padding-bottom:24px!important}
     <div id="databaseAccessArea" class="hidden workspace-card">
       <h3>🗄️ My Private Database</h3>
       <p class="muted" id="databaseAccessStatus">Checking database permission...</p>
-      <p class="muted">Your permanent storage is private to your account. Other users cannot read it; only the administrator can access all users' storage.</p>
+      <p class="muted">Your permanent storage is private to your account. Only you can read or manage your saved records. The administrator can control your access but cannot read your records.</p>
       <div id="permanentDatabaseManager" hidden>
         <form id="permanentRecordForm" class="request" style="margin-top:14px">
           <label for="permanentRecordTitle">Record title</label>
@@ -302,7 +302,6 @@ body{padding-bottom:24px!important}
         <div class="topline">
           <h3>Access Requests</h3>
           <div class="actions">
-            <button class="secondary small" id="adminDatabaseOpenBtn" type="button">🗄️ Database Upload</button>
             <button class="secondary small" id="refreshBtn">↻ Refresh</button>
           </div>
         </div>
@@ -314,17 +313,6 @@ body{padding-bottom:24px!important}
     </details>
   </section>
 
-  </div>
-
-  <div id="adminDatabaseModal" class="db-modal hidden" role="dialog" aria-modal="true" aria-labelledby="adminDatabaseModalTitle">
-    <div class="db-modal-card">
-      <div class="topline">
-        <h3 id="adminDatabaseModalTitle">🗄️ Permanent Database</h3>
-        <button type="button" class="secondary small" id="adminDatabaseCloseBtn">✕ Close</button>
-      </div>
-      <p class="muted">Admin ke apne account ka permanent text-record manager.</p>
-      <div id="adminDatabaseModalBody"></div>
-    </div>
   </div>
 
   <section class="panel hidden" id="appsPanel">
@@ -820,7 +808,6 @@ async function setDatabasePermission(userId, userName, enabled) {
     return;
   }
   const permissionRef = doc(db, "databaseAccess", userId);
-  const storageRef = doc(db, "userStorage", userId);
   try {
     if (enabled) {
       await setDoc(permissionRef, {
@@ -829,12 +816,6 @@ async function setDatabasePermission(userId, userName, enabled) {
         grantedBy: ADMIN_UID,
         grantedAt: serverTimestamp()
       });
-      // Firestore creates this private storage root automatically on approval.
-      await setDoc(storageRef, {
-        ownerUid: userId,
-        createdAt: serverTimestamp(),
-        storageType: "private"
-      }, { merge: true });
     } else {
       await setDoc(permissionRef, {
         ownerUid: userId,
@@ -940,8 +921,8 @@ async function refreshOwnDatabaseAccess() {
   area.classList.remove("hidden");
   try {
     const snap = await getDoc(doc(db, "databaseAccess", auth.currentUser.uid));
-    if (auth.currentUser.uid === ADMIN_UID || (snap.exists() && snap.data().enabled === true)) {
-      status.textContent = auth.currentUser.uid === ADMIN_UID ? "Administrator database access: ENABLED." : "Database permission: ENABLED · Your private storage is provisioned.";
+    if (snap.exists() && snap.data().enabled === true) {
+      status.textContent = "Database permission: ENABLED · Your private storage is available.";
       status.style.color = "#8af0c9";
       $("permanentDatabaseManager").hidden = false;
       await loadPermanentRecords();
@@ -1082,22 +1063,6 @@ async function changeRequestStatus(userId, status) {
 
 $("refreshBtn").addEventListener("click", loadAdminRequests);
 
-$("adminDatabaseOpenBtn")?.addEventListener("click", async () => {
-  if (auth.currentUser?.uid !== ADMIN_UID) return alert("Administrator access required.");
-  const manager = $("permanentDatabaseManager");
-  const body = $("adminDatabaseModalBody");
-  if (manager && body) {
-    manager.hidden = false;
-    body.appendChild(manager);
-    $("adminDatabaseModal").classList.remove("hidden");
-    await loadPermanentRecords();
-  }
-});
-$("adminDatabaseCloseBtn")?.addEventListener("click", () => $("adminDatabaseModal").classList.add("hidden"));
-$("adminDatabaseModal")?.addEventListener("click", event => {
-  if (event.target.id === "adminDatabaseModal") $("adminDatabaseModal").classList.add("hidden");
-});
-
 onAuthStateChanged(auth, async user => {
   hideAllPanels();
 
@@ -1120,13 +1085,6 @@ onAuthStateChanged(auth, async user => {
     $("requestArea").classList.add("hidden");
     $("userPanel").classList.remove("hidden");
     $("userEmail").textContent = (user.email || "") + " · Admin";
-    // Keep the admin's database manager inside the popup, not permanently on the dashboard.
-    const adminDbArea = $("databaseAccessArea");
-    const adminDbBody = $("adminDatabaseModalBody");
-    if (adminDbArea && adminDbBody && adminDbArea.parentElement !== adminDbBody) {
-      adminDbBody.appendChild(adminDbArea);
-    }
-    await refreshOwnDatabaseAccess();
     await loadAdminRequests();
     return;
   }
