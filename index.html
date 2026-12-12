@@ -1083,8 +1083,31 @@ onAuthStateChanged(auth, async user => {
     $("appsPanel").classList.remove("hidden");
     $("approvedArea").classList.remove("hidden");
     $("requestArea").classList.add("hidden");
+    $("databaseAccessArea").classList.remove("hidden");
     $("userPanel").classList.remove("hidden");
-    $("userEmail").textContent = (user.email || "") + " · Admin";
+    $("userEmail").textContent = (user.email || "") + " · Admin + Teacher";
+
+    // Give the administrator a separate private workspace under their own UID.
+    // This does not grant access to any teacher's records.
+    try {
+      const ownPermissionRef = doc(db, "databaseAccess", user.uid);
+      const ownPermission = await getDoc(ownPermissionRef);
+      if (!ownPermission.exists()) {
+        await setDoc(ownPermissionRef, {
+          ownerUid: user.uid,
+          enabled: true,
+          grantedBy: ADMIN_UID,
+          grantedAt: serverTimestamp()
+        });
+      }
+      await refreshOwnDatabaseAccess();
+    } catch (error) {
+      const status = $("databaseAccessStatus");
+      if (status) {
+        status.textContent = "Your private database could not be opened: " + error.message;
+        status.style.color = "#ff8295";
+      }
+    }
     await loadAdminRequests();
     return;
   }
