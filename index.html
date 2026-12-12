@@ -1077,6 +1077,7 @@ onAuthStateChanged(auth, async user => {
     $("requestArea").classList.add("hidden");
     $("userPanel").classList.remove("hidden");
     $("userEmail").textContent = (user.email || "") + " · Admin";
+    await refreshOwnDatabaseAccess();
     await loadAdminRequests();
     return;
   }
