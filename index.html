@@ -274,7 +274,19 @@ body{padding-bottom:24px!important}
     <div id="databaseAccessArea" class="hidden workspace-card">
       <h3>🗄️ My Private Database</h3>
       <p class="muted" id="databaseAccessStatus">Checking database permission...</p>
-      <p class="muted">Your permanent storage is private to your account. Other users cannot read it; only the administrator can access all users' storage. Data upload and management controls are being prepared.</p>
+      <p class="muted">Your permanent storage is private to your account. Other users cannot read it; only the administrator can access all users' storage.</p>
+      <div id="permanentDatabaseManager" hidden>
+        <form id="permanentRecordForm" class="request" style="margin-top:14px">
+          <label for="permanentRecordTitle">Record title</label>
+          <input id="permanentRecordTitle" maxlength="120" required placeholder="e.g. December attendance notes">
+          <label for="permanentRecordContent" style="display:block;margin-top:10px">Details / text data</label>
+          <textarea id="permanentRecordContent" rows="5" maxlength="20000" required placeholder="Write or paste information to keep..."></textarea>
+          <button type="submit" id="savePermanentRecordBtn">Save permanently</button>
+          <p class="muted" id="permanentRecordStatus" aria-live="polite"></p>
+        </form>
+        <div class="topline" style="margin-top:18px"><strong>Saved records</strong><button type="button" class="secondary small" id="refreshPermanentRecordsBtn">↻ Refresh</button></div>
+        <div id="permanentRecordsList"><p class="muted">Loading your records...</p></div>
+      </div>
     </div>
   </section>
 
@@ -638,7 +650,7 @@ import {
 
 import {
   getFirestore, doc, getDoc, setDoc, collection,
-  getDocs, updateDoc, serverTimestamp
+  getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -824,6 +836,85 @@ async function setDatabasePermission(userId, userName, enabled) {
   }
 }
 
+
+async function loadPermanentRecords() {
+  const list = $("permanentRecordsList");
+  if (!list || !auth.currentUser) return;
+  list.innerHTML = '<p class="muted">Loading saved records...</p>';
+  try {
+    const recordsRef = collection(db, "userStorage", auth.currentUser.uid, "records");
+    const snapshot = await getDocs(recordsRef);
+    if (snapshot.empty) {
+      list.innerHTML = '<p class="muted">No records saved yet. Add your first record above.</p>';
+      return;
+    }
+    list.innerHTML = "";
+    snapshot.forEach(recordDoc => {
+      const data = recordDoc.data();
+      const card = document.createElement("article");
+      card.className = "request";
+      const heading = document.createElement("strong");
+      heading.textContent = data.title || "Untitled record";
+      const body = document.createElement("p");
+      body.className = "muted";
+      body.style.whiteSpace = "pre-wrap";
+      body.textContent = data.content || "";
+      const date = document.createElement("small");
+      date.className = "muted";
+      date.textContent = "Saved: " + formatDate(data.updatedAt || data.createdAt);
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      const edit = document.createElement("button");
+      edit.type = "button";
+      edit.className = "secondary small";
+      edit.textContent = "Edit";
+      edit.addEventListener("click", async () => {
+        const title = prompt("Record title:", data.title || "");
+        if (title === null) return;
+        const content = prompt("Record details:", data.content || "");
+        if (content === null) return;
+        if (!title.trim() || !content.trim()) { alert("Title and details cannot be empty."); return; }
+        try {
+          await updateDoc(doc(db, "userStorage", auth.currentUser.uid, "records", recordDoc.id), {title:title.trim(),content:content.trim(),updatedAt:serverTimestamp()});
+          await loadPermanentRecords();
+        } catch (error) { alert("Update failed: " + error.message); }
+      });
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "red small";
+      remove.textContent = "Delete";
+      remove.addEventListener("click", async () => {
+        if (!confirm("Permanently delete this record? This cannot be undone.")) return;
+        try {
+          await deleteDoc(doc(db, "userStorage", auth.currentUser.uid, "records", recordDoc.id));
+          await loadPermanentRecords();
+        } catch (error) { alert("Delete failed: " + error.message); }
+      });
+      actions.append(edit,remove);
+      card.append(heading,body,date,actions);
+      list.appendChild(card);
+    });
+  } catch (error) { list.textContent = "Could not load records: " + error.message; }
+}
+$("permanentRecordForm")?.addEventListener("submit", async event => {
+  event.preventDefault();
+  const title=$("permanentRecordTitle").value.trim();
+  const content=$("permanentRecordContent").value.trim();
+  const status=$("permanentRecordStatus");
+  const button=$("savePermanentRecordBtn");
+  if(!auth.currentUser || !title || !content) return;
+  button.disabled=true;
+  status.textContent="Saving to permanent database...";
+  try {
+    await addDoc(collection(db,"userStorage",auth.currentUser.uid,"records"),{ownerUid:auth.currentUser.uid,title,content,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});
+    $("permanentRecordForm").reset();
+    status.textContent="Saved successfully. This record remains until you delete it.";
+    await loadPermanentRecords();
+  } catch(error) { status.textContent="Save failed: "+error.message; status.style.color="#ff8295"; }
+  finally { button.disabled=false; }
+});
+$("refreshPermanentRecordsBtn")?.addEventListener("click",loadPermanentRecords);
+
 async function refreshOwnDatabaseAccess() {
   const area = $("databaseAccessArea");
   const status = $("databaseAccessStatus");
@@ -831,12 +922,15 @@ async function refreshOwnDatabaseAccess() {
   area.classList.remove("hidden");
   try {
     const snap = await getDoc(doc(db, "databaseAccess", auth.currentUser.uid));
-    if (snap.exists() && snap.data().enabled === true) {
-      status.textContent = "Database permission: ENABLED · Your private storage is provisioned.";
+    if (auth.currentUser.uid === ADMIN_UID || (snap.exists() && snap.data().enabled === true)) {
+      status.textContent = auth.currentUser.uid === ADMIN_UID ? "Administrator database access: ENABLED." : "Database permission: ENABLED · Your private storage is provisioned.";
       status.style.color = "#8af0c9";
+      $("permanentDatabaseManager").hidden = false;
+      await loadPermanentRecords();
     } else {
       status.textContent = "Database permission: Not granted yet. Contact the administrator.";
       status.style.color = "#ffdc86";
+      $("permanentDatabaseManager").hidden = true;
     }
   } catch (error) {
     status.textContent = "Database permission status unavailable: " + error.message;
