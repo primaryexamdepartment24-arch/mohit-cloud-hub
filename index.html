@@ -274,7 +274,7 @@ body{padding-bottom:24px!important}
     <div id="databaseAccessArea" class="hidden workspace-card">
       <h3>🗄️ My Private Database</h3>
       <p class="muted" id="databaseAccessStatus">Checking database permission...</p>
-      <p class="muted">Your storage is private to your account. Other users cannot read it; only the administrator can access all users' storage. Actual data storage will be enabled after the database security rules are published.</p>
+      <p class="muted">Your permanent storage is private to your account. Other users cannot read it; only the administrator can access all users' storage. Data upload and management controls are being prepared.</p>
     </div>
   </section>
 
@@ -288,9 +288,7 @@ body{padding-bottom:24px!important}
         <div class="topline">
           <h3>Access Requests</h3>
           <button class="secondary small" id="refreshBtn">↻ Refresh</button>
-          <button class="secondary small" id="cleanupTemporaryBtn">🧹 Clean expired temporary data</button>
         </div>
-        <p class="muted" id="temporaryCleanupStatus">Expired temporary records are cleaned when the administrator runs this check.</p>
         <h3 style="margin-top:22px">🗄️ Database Permissions</h3>
         <p class="muted">Grant or revoke private database access separately from normal website access. Granting access creates that user's private storage space.</p>
         <div id="databasePermissionList"><p class="muted">Loading database permissions...</p></div>
@@ -339,14 +337,14 @@ body{padding-bottom:24px!important}
         <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
       </a>
     </section>
-    <section class="daily-launch" id="saveYourDataLaunch" aria-label="Save your data">
+    <section class="daily-launch" id="saveYourDataLaunch" aria-label="Permanent database">
       <button class="app" type="button" id="saveYourDataBtn" aria-expanded="false" aria-controls="saveYourDataInfo" style="width:100%;text-align:left;color:inherit;cursor:pointer">
-        <span class="emoji">💾</span><span><strong>Save Your Data</strong><small>Secure temporary data storage · Paid feature</small></span>
+        <span class="emoji">🗄️</span><span><strong>Permanent Database</strong><small>Secure long-term data storage · Paid feature</small></span>
         <span style="margin-left:auto;font-size:18px">›</span>
       </button>
       <div id="saveYourDataInfo" class="request" hidden style="margin:8px 4px 4px">
-        <strong>Save Your Data – Paid Feature</strong>
-        <p class="muted">Temporary data storage is currently available only in the Paid Version of Samadhan. If you are interested, please contact the Samadhan administrator to request access. Access will be enabled only after administrator approval.</p>
+        <strong>Permanent Database – Paid Feature</strong>
+        <p class="muted">Samadhan will provide secure, long-term database storage in the Paid Version. Data will remain saved until an authorised user deletes it. Contact the administrator to request access.</p>
       </div>
     </section>
     <h2 class="section-heading categories-heading">Categories</h2>
@@ -640,7 +638,7 @@ import {
 
 import {
   getFirestore, doc, getDoc, setDoc, collection,
-  getDocs, updateDoc, deleteDoc, serverTimestamp
+  getDocs, updateDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -788,50 +786,6 @@ $("requestBtn").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
-
-async function cleanupExpiredTemporaryData() {
-  const status = $("temporaryCleanupStatus");
-  const button = $("cleanupTemporaryBtn");
-  const user = auth.currentUser;
-
-  if (!user || user.uid !== ADMIN_UID) {
-    alert("Administrator access required.");
-    return;
-  }
-
-  if (!confirm("Delete only temporaryData records whose expiresAt time has passed? Permanent data will not be touched.")) {
-    return;
-  }
-
-  button.disabled = true;
-  status.textContent = "Checking temporary records...";
-  try {
-    const snapshot = await getDocs(collection(db, "temporaryData"));
-    const now = Date.now();
-    let deleted = 0;
-    let skipped = 0;
-
-    for (const item of snapshot.docs) {
-      const data = item.data();
-      const expiry = data.expiresAt?.toMillis?.();
-      if (typeof expiry === "number" && expiry <= now) {
-        await deleteDoc(doc(db, "temporaryData", item.id));
-        deleted++;
-      } else {
-        skipped++;
-      }
-    }
-
-    status.textContent = `Cleanup complete: ${deleted} expired record(s) deleted; ${skipped} unexpired or invalid record(s) left untouched.`;
-  } catch (error) {
-    console.error("Temporary cleanup failed:", error);
-    status.textContent = "Cleanup failed: " + error.message;
-  } finally {
-    button.disabled = false;
-  }
-}
-
-$("cleanupTemporaryBtn").addEventListener("click", cleanupExpiredTemporaryData);
 
 async function setDatabasePermission(userId, userName, enabled) {
   if (auth.currentUser?.uid !== ADMIN_UID) {
