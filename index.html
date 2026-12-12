@@ -271,6 +271,11 @@ body{padding-bottom:24px!important}
       <span class="status approved">Access approved</span>
       <p class="muted">You can now use the available applications.</p>
     </div>
+    <div id="databaseAccessArea" class="hidden workspace-card">
+      <h3>🗄️ My Private Database</h3>
+      <p class="muted" id="databaseAccessStatus">Checking database permission...</p>
+      <p class="muted">Your storage is private to your account. Other users cannot read it; only the administrator can access all users' storage. Actual data storage will be enabled after the database security rules are published.</p>
+    </div>
   </section>
 
   <section class="panel hidden" id="adminPanel">
@@ -286,6 +291,9 @@ body{padding-bottom:24px!important}
           <button class="secondary small" id="cleanupTemporaryBtn">🧹 Clean expired temporary data</button>
         </div>
         <p class="muted" id="temporaryCleanupStatus">Expired temporary records are cleaned when the administrator runs this check.</p>
+        <h3 style="margin-top:22px">🗄️ Database Permissions</h3>
+        <p class="muted">Grant or revoke private database access separately from normal website access. Granting access creates that user's private storage space.</p>
+        <div id="databasePermissionList"><p class="muted">Loading database permissions...</p></div>
         <div id="requestList">
           <p class="muted">Loading requests...</p>
         </div>
@@ -718,6 +726,7 @@ async function checkUserAccess(user) {
     $("approvedArea").classList.add("hidden");
     $("appsPanel").classList.add("hidden");
     $("requestStatus").textContent = "";
+    $("databaseAccessArea")?.classList.add("hidden");
     return;
   }
 
@@ -727,10 +736,12 @@ async function checkUserAccess(user) {
     $("requestArea").classList.add("hidden");
     $("approvedArea").classList.remove("hidden");
     $("appsPanel").classList.remove("hidden");
+    $("databaseAccessArea")?.classList.remove("hidden");
   } else {
     $("requestArea").classList.remove("hidden");
     $("approvedArea").classList.add("hidden");
     $("appsPanel").classList.add("hidden");
+    $("databaseAccessArea")?.classList.add("hidden");
 
     const status = data.status || "pending";
     $("requestStatus").innerHTML =
@@ -822,6 +833,100 @@ async function cleanupExpiredTemporaryData() {
 
 $("cleanupTemporaryBtn").addEventListener("click", cleanupExpiredTemporaryData);
 
+async function setDatabasePermission(userId, userName, enabled) {
+  if (auth.currentUser?.uid !== ADMIN_UID) {
+    alert("Administrator access required.");
+    return;
+  }
+  const permissionRef = doc(db, "databaseAccess", userId);
+  const storageRef = doc(db, "userStorage", userId);
+  try {
+    if (enabled) {
+      await setDoc(permissionRef, {
+        ownerUid: userId,
+        enabled: true,
+        grantedBy: ADMIN_UID,
+        grantedAt: serverTimestamp()
+      });
+      // Firestore creates this private storage root automatically on approval.
+      await setDoc(storageRef, {
+        ownerUid: userId,
+        createdAt: serverTimestamp(),
+        storageType: "private"
+      }, { merge: true });
+    } else {
+      await setDoc(permissionRef, {
+        ownerUid: userId,
+        enabled: false,
+        revokedBy: ADMIN_UID,
+        revokedAt: serverTimestamp()
+      }, { merge: true });
+    }
+    await loadAdminRequests();
+    if (auth.currentUser?.uid === userId) await refreshOwnDatabaseAccess();
+  } catch (error) {
+    console.error("Database permission update failed:", error);
+    alert("Database permission could not be changed. Check Firestore Security Rules: " + error.message);
+  }
+}
+
+async function refreshOwnDatabaseAccess() {
+  const area = $("databaseAccessArea");
+  const status = $("databaseAccessStatus");
+  if (!auth.currentUser || !area || !status) return;
+  area.classList.remove("hidden");
+  try {
+    const snap = await getDoc(doc(db, "databaseAccess", auth.currentUser.uid));
+    if (snap.exists() && snap.data().enabled === true) {
+      status.textContent = "Database permission: ENABLED · Your private storage is provisioned.";
+      status.style.color = "#8af0c9";
+    } else {
+      status.textContent = "Database permission: Not granted yet. Contact the administrator.";
+      status.style.color = "#ffdc86";
+    }
+  } catch (error) {
+    status.textContent = "Database permission status unavailable: " + error.message;
+    status.style.color = "#ff8295";
+  }
+}
+
+async function loadDatabasePermissions(requests) {
+  const list = $("databasePermissionList");
+  if (!list) return;
+  list.innerHTML = "";
+  if (!requests.length) {
+    list.innerHTML = '<p class="muted">No approved users available yet.</p>';
+    return;
+  }
+  for (const user of requests.filter(item => item.status === "approved")) {
+    const card = document.createElement("div");
+    card.className = "request";
+    let enabled = false;
+    try {
+      const permission = await getDoc(doc(db, "databaseAccess", user.id));
+      enabled = permission.exists() && permission.data().enabled === true;
+    } catch (error) {
+      card.textContent = "Permission status unavailable for " + (user.name || user.id) + ": " + error.message;
+      list.appendChild(card);
+      continue;
+    }
+    card.innerHTML = `
+      <div class="topline">
+        <strong>${escapeHTML(user.name || "User")}</strong>
+        <span class="status ${enabled ? "approved" : "pending"}">${enabled ? "DATABASE ENABLED" : "DATABASE NOT GRANTED"}</span>
+      </div>
+      <p>📧 ${escapeHTML(user.email || "")}</p>
+      <p class="muted">Private storage ID: ${escapeHTML(user.id)}</p>
+      <div class="actions">
+        <button class="${enabled ? "red" : "green"} small databasePermissionBtn">${enabled ? "Revoke Database Access" : "Grant Database Access"}</button>
+      </div>`;
+    card.querySelector(".databasePermissionBtn").addEventListener("click", () =>
+      setDatabasePermission(user.id, user.name || "User", !enabled)
+    );
+    list.appendChild(card);
+  }
+}
+
 async function loadAdminRequests() {
   const list = $("requestList");
   list.innerHTML = '<p class="muted">Loading requests...</p>';
@@ -846,6 +951,7 @@ async function loadAdminRequests() {
     });
 
     list.innerHTML = "";
+    await loadDatabasePermissions(requests);
 
     requests.forEach(data => {
       const card = document.createElement("div");
@@ -929,6 +1035,7 @@ onAuthStateChanged(auth, async user => {
 
   try {
     await checkUserAccess(user);
+    if (user) await refreshOwnDatabaseAccess();
   } catch (error) {
     console.error(error);
     $("requestArea").classList.remove("hidden");
