@@ -88,6 +88,9 @@ input{
 .daily-launch .app .emoji{font-size:34px;margin:0}
 .daily-launch .app strong{font-size:17px}
 .daily-launch .app small{font-size:12px}
+#saveYourDataLaunch #saveYourDataInfo{font-size:14px;line-height:1.6}
+#saveYourDataLaunch #saveYourDataInfo p{margin:8px 0 2px}
+
 .category{margin-top:28px;padding-top:4px;scroll-margin-top:18px}
 .utility-panel{margin-top:10px}
 .utility-summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 13px;border:1px solid #2a3e5d;border-radius:12px;background:#111d30;font-weight:700}
@@ -327,6 +330,16 @@ body{padding-bottom:24px!important}
       <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
         <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
       </a>
+    </section>
+    <section class="daily-launch" id="saveYourDataLaunch" aria-label="Save your data">
+      <button class="app" type="button" id="saveYourDataBtn" aria-expanded="false" aria-controls="saveYourDataInfo" style="width:100%;text-align:left;color:inherit;cursor:pointer">
+        <span class="emoji">💾</span><span><strong>Save Your Data</strong><small>Secure temporary data storage · Paid feature</small></span>
+        <span style="margin-left:auto;font-size:18px">›</span>
+      </button>
+      <div id="saveYourDataInfo" class="request" hidden style="margin:8px 4px 4px">
+        <strong>Save Your Data – Paid Feature</strong>
+        <p class="muted">Temporary data storage is currently available only in the Paid Version of Samadhan. If you are interested, please contact the Samadhan administrator to request access. Access will be enabled only after administrator approval.</p>
+      </div>
     </section>
     <h2 class="section-heading categories-heading">Categories</h2>
     <div class="category-launch-grid" id="categoryLaunchGrid">
@@ -1056,6 +1069,14 @@ document.querySelectorAll("[data-open-panel]").forEach(button => {
     panel.open = !panel.open;
     if (panel.open) panel.scrollIntoView({behavior:"smooth",block:"start"});
   });
+});
+
+const saveYourDataBtn = $("saveYourDataBtn");
+const saveYourDataInfo = $("saveYourDataInfo");
+saveYourDataBtn.addEventListener("click", () => {
+  const expanded = saveYourDataBtn.getAttribute("aria-expanded") === "true";
+  saveYourDataBtn.setAttribute("aria-expanded", String(!expanded));
+  saveYourDataInfo.hidden = expanded;
 });
 
 // App dashboard: category filters, search and favourites
