@@ -280,6 +280,12 @@ body{padding-bottom:24px!important}
         <div class="topline">
           <h3>Access Requests</h3>
           <button class="secondary small" id="refreshBtn">↻ Refresh</button>
+          <button class="secondary small" id="cleanupTemporaryBtn">🧹 Clean expired temporary data</button>
+        </div>
+        <p class="muted" id="temporaryCleanupStatus">Expired temporary records are cleaned when the administrator runs this check.</p>
+        <div class="topline" style="margin-top:14px">
+          <h3>Access Requests</h3>
+          <span></span>
         </div>
         <div id="requestList">
           <p class="muted">Loading requests...</p>
@@ -617,7 +623,7 @@ import {
 
 import {
   getFirestore, doc, getDoc, setDoc, collection,
-  getDocs, updateDoc, serverTimestamp
+  getDocs, updateDoc, deleteDoc, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -762,6 +768,50 @@ $("requestBtn").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+
+async function cleanupExpiredTemporaryData() {
+  const status = $("temporaryCleanupStatus");
+  const button = $("cleanupTemporaryBtn");
+  const user = auth.currentUser;
+
+  if (!user || user.uid !== ADMIN_UID) {
+    alert("Administrator access required.");
+    return;
+  }
+
+  if (!confirm("Delete only temporaryData records whose expiresAt time has passed? Permanent data will not be touched.")) {
+    return;
+  }
+
+  button.disabled = true;
+  status.textContent = "Checking temporary records...";
+  try {
+    const snapshot = await getDocs(collection(db, "temporaryData"));
+    const now = Date.now();
+    let deleted = 0;
+    let skipped = 0;
+
+    for (const item of snapshot.docs) {
+      const data = item.data();
+      const expiry = data.expiresAt?.toMillis?.();
+      if (typeof expiry === "number" && expiry <= now) {
+        await deleteDoc(doc(db, "temporaryData", item.id));
+        deleted++;
+      } else {
+        skipped++;
+      }
+    }
+
+    status.textContent = `Cleanup complete: ${deleted} expired record(s) deleted; ${skipped} unexpired or invalid record(s) left untouched.`;
+  } catch (error) {
+    console.error("Temporary cleanup failed:", error);
+    status.textContent = "Cleanup failed: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("cleanupTemporaryBtn").addEventListener("click", cleanupExpiredTemporaryData);
 
 async function loadAdminRequests() {
   const list = $("requestList");
