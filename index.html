@@ -228,6 +228,13 @@ footer{padding:15px 12px 22px}
 @media(min-width:760px){.category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.container{padding-top:24px}}
 
 
+/* Permanent Database launcher: keep the button visually active and its panel truly collapsible. */
+#saveYourDataLaunch > button.app:not(a){opacity:1;border-style:solid;cursor:pointer}
+#saveYourDataLaunch > button.app:hover{border-color:var(--blue,#6ca2ff);background:linear-gradient(120deg,#243d5d,#1a2b43)}
+#saveYourDataLaunch #saveYourDataInfo[hidden]{display:none!important}
+#saveYourDataLaunch #saveYourDataInfo:not([hidden]){display:block}
+#saveYourDataLaunch #databaseAccessArea.hidden{display:none!important}
+
 /* Bottom navigation removed: normal page footer spacing */
 body{padding-bottom:24px!important}
 
