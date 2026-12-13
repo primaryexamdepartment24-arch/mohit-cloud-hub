@@ -135,6 +135,22 @@ describe("Firestore security rules", () => {
     }));
   });
 
+  it("blocks regular users from listing all access requests or changing their own database permission", async () => {
+    await seedUser(USER_A);
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDocs(collection(userDb, "accessRequests")));
+    await assertFails(updateDoc(doc(userDb, "databaseAccess", USER_A), {
+      enabled: false
+    }));
+    await assertFails(deleteDoc(doc(userDb, "databaseAccess", USER_A)));
+  });
+
+  it("blocks deletion of access requests even for Admin", async () => {
+    await seedUser(USER_A);
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertFails(deleteDoc(doc(adminDb, "accessRequests", USER_A)));
+  });
+
   it("allows Admin to grant another user's database permission and blocks users doing so", async () => {
     const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
     await assertSucceeds(setDoc(doc(adminDb, "databaseAccess", USER_A), {
