@@ -702,16 +702,16 @@ const driveDisconnectBtn = document.getElementById("disconnectDriveBtn");
 async function ensureSamadhanSubfolders(folderId, headers) {
   const requiredFolders = ["Student Data", "Examination Records", "Reports", "Backup"];
   const accepted = window.confirm(
-    "KVS Samadhan folder के अंदर ये 4 folders बनाए/जाँचे जाएँगे:\\n\\n" +
-    requiredFolders.join("\\n") +
-    "\\n\\nपहले से मौजूद folders दोबारा नहीं बनेंगे। क्या आप अनुमति देते हैं?"
+    "KVS Samadhan folder के अंदर ये 4 folders बनाए/जाँचे जाएँगे:\n\n" +
+    requiredFolders.join("\n") +
+    "\n\nपहले से मौजूद folders दोबारा नहीं बनेंगे। क्या आप अनुमति देते हैं?"
   );
   if (!accepted) {
     driveStatus.textContent = "Drive connected. Subfolder setup skipped; कोई नया subfolder नहीं बनाया गया।";
     return;
   }
 
-  const query = "'" + folderId.replace(/\\\\/g, "\\\\\\\\").replace(/'/g, "\\\\'") + "' in parents and trashed=false";
+  const query = "'" + folderId + "' in parents and trashed=false";
   const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(query) +
     "&fields=files(id%2Cname%2CmimeType)&pageSize=100";
   const listResponse = await fetch(listUrl, { headers });
