@@ -359,7 +359,6 @@ body{padding-bottom:24px!important}
               <p class="muted" style="margin:6px 0 10px"></p>
               <button type="button" id="connectDriveBtn" style="margin-top:10px">Connect Google Drive</button>
               <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
-              <a id="openSamadhanDriveBtn" class="secondary small" href="https://drive.google.com/drive/u/0/my-drive" target="_blank" rel="noopener" hidden style="display:inline-block;margin-top:10px;padding:9px 12px;text-decoration:none">Open KVS Samadhan Folder ↗</a>
               <button type="button" id="disconnectDriveBtn" class="secondary small" hidden>Disconnect this Drive</button>
             </div>
             <div id="permanentDatabaseManager" hidden>
@@ -829,8 +828,8 @@ async function createOrReuseSamadhanDriveFolder() {
               updatedAt: serverTimestamp()
             }, { merge: true });
             await ensureSamadhanSubfolders(verified.id, headers);
-            const openFolderBtn = document.getElementById("openSamadhanDriveBtn");
-            if (openFolderBtn) { openFolderBtn.href = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(verified.id); openFolderBtn.hidden = false; }
+            driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(verified.id);
+            driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
             driveDisconnectBtn.hidden = false;
             return;
           }
@@ -881,8 +880,8 @@ async function createOrReuseSamadhanDriveFolder() {
           updatedAt: serverTimestamp()
         });
         await ensureSamadhanSubfolders(created.id, headers);
-        const openFolderBtn = document.getElementById("openSamadhanDriveBtn");
-        if (openFolderBtn) { openFolderBtn.href = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(created.id); openFolderBtn.hidden = false; }
+        driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(created.id);
+        driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
         driveDisconnectBtn.hidden = false;
       } catch (e) {
         driveStatus.textContent = "Failed while " + diagnosticStep + ": " + e.message + ". Folder को delete नहीं किया गया है।";
@@ -893,6 +892,10 @@ async function createOrReuseSamadhanDriveFolder() {
   driveTokenClient.requestAccessToken({ prompt: "" });
 }
 if (driveConnectBtn) driveConnectBtn.addEventListener("click", async () => {
+  if (driveConnectBtn.dataset.folderUrl) {
+    window.open(driveConnectBtn.dataset.folderUrl, "_blank", "noopener");
+    return;
+  }
   driveConnectBtn.disabled = true;
   driveStatus.textContent = "Checking your saved KVS Samadhan Drive folder…";
   try {
@@ -919,6 +922,8 @@ if (driveDisconnectBtn) driveDisconnectBtn.addEventListener("click", async () =>
     if (driveAccessToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(driveAccessToken);
     driveAccessToken = null;
     driveStatus.textContent = "Samadhan से Drive connection हटाया गया। आपका KVS Samadhan folder Drive में सुरक्षित रहेगा।";
+    driveConnectBtn.dataset.folderUrl = "";
+    driveConnectBtn.textContent = "Connect Google Drive";
     driveDisconnectBtn.hidden = true;
   } catch (e) {
     driveStatus.textContent = "Could not disconnect: " + e.message;
