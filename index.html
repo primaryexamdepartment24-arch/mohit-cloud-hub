@@ -985,20 +985,45 @@ function hideAllPanels() {
   );
 }
 
+let isSigningIn = false;
+
 $("loginBtn").addEventListener("click", async () => {
+  if (isSigningIn) return;
+
+  const loginBtn = $("loginBtn");
+  isSigningIn = true;
+  loginBtn.disabled = true;
+
   try {
     showMessage("Google sign-in khol rahe hain...");
-    // Mobile Chrome/PWA is more reliable with redirect than popup.
-    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-    if (isMobile) {
-      await signInWithRedirect(auth, provider);
-      return;
-    }
     await signInWithPopup(auth, provider);
     showMessage("");
   } catch (error) {
-    console.error("Firebase sign-in:", error);
-    showMessage("Login error (" + (error.code || "unknown") + "): " + error.message, true);
+    if (error?.code === "auth/popup-blocked") {
+      try {
+        showMessage("Popup blocked — redirect se Google sign-in khol rahe hain...");
+        await signInWithRedirect(auth, provider);
+        return;
+      } catch (redirectError) {
+        console.error("Firebase redirect sign-in:", redirectError);
+        showMessage(
+          "Login error (" + (redirectError.code || "unknown") + "): " + redirectError.message,
+          true
+        );
+      }
+    } else if (error?.code === "auth/cancelled-popup-request") {
+      console.warn("Duplicate sign-in popup request ignored.", error);
+      showMessage("Google sign-in request already in progress. Please wait.");
+    } else if (error?.code === "auth/popup-closed-by-user") {
+      console.info("Google sign-in popup was closed by the user.");
+      showMessage("Google sign-in window was closed. Click Sign in with Google to try again.");
+    } else {
+      console.error("Firebase sign-in:", error);
+      showMessage("Login error (" + (error.code || "unknown") + "): " + error.message, true);
+    }
+  } finally {
+    isSigningIn = false;
+    loginBtn.disabled = false;
   }
 });
 getRedirectResult(auth).catch(error => {
