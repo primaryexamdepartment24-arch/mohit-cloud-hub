@@ -995,6 +995,14 @@ $("loginBtn").addEventListener("click", async () => {
   loginBtn.disabled = true;
 
   try {
+    // Mobile browsers handle Firebase Google sign-in more reliably via redirect.
+    const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    if (isMobileDevice) {
+      showMessage("Mobile par secure Google sign-in redirect khol rahe hain...");
+      await signInWithRedirect(auth, provider);
+      return;
+    }
+
     showMessage("Google sign-in khol rahe hain...");
     await signInWithPopup(auth, provider);
     showMessage("");
