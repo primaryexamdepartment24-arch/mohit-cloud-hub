@@ -1,0 +1,30 @@
+name: Firestore Rules Tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - security/firestore-hardening-2026-12
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix || true
+      - name: Check for critical dependency advisories
+        run: npm audit --audit-level=critical
+      - name: Run Firestore Rules Emulator tests
+        run: npx firebase emulators:exec --only firestore --project demo-mohit-cloud-hub "npm test"

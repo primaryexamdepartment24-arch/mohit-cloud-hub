@@ -1,0 +1,285 @@
+import fs from "node:fs";
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails
+} from "@firebase/rules-unit-testing";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  updateDoc
+} from "firebase/firestore";
+import { after, before, beforeEach, describe, it } from "mocha";
+
+const PROJECT_ID = "demo-mohit-cloud-hub";
+const ADMIN_UID = "mOg50zvwuFSDOldEtBM8AtwNhdB3";
+const USER_A = "teacher-a";
+const USER_B = "teacher-b";
+
+let testEnv;
+
+const auth = (uid, email = `${uid}@example.com`, email_verified = true) => ({
+  sub: uid, email, email_verified
+});
+
+async function seedUser(uid, { approved = true, enabled = true } = {}) {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await setDoc(doc(db, "accessRequests", uid), {
+      name: uid,
+      email: `${uid}@example.com`,
+      status: approved ? "approved" : "pending",
+      databaseStatus: enabled ? "approved" : "pending",
+      createdAt: new Date()
+    });
+    await setDoc(doc(db, "databaseAccess", uid), {
+      ownerUid: uid,
+      enabled
+    });
+    await setDoc(doc(db, "userStorage", uid, "records", "sample"), {
+      ownerUid: uid,
+      title: "Private",
+      content: "Private record",
+      createdAt: new Date(),
+      updatedAt: new Date()
+    });
+  });
+}
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: { rules: fs.readFileSync("firestore.rules", "utf8") }
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+after(async () => {
+  await testEnv.cleanup();
+});
+
+describe("Firestore security rules", () => {
+  it("requires both website approval and enabled database permission", async () => {
+    await seedUser(USER_A, { approved: true, enabled: true });
+    const approvedDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertSucceeds(getDoc(doc(approvedDb, "userStorage", USER_A, "records", "sample")));
+
+    await seedUser(USER_B, { approved: false, enabled: true });
+    const pendingDb = testEnv.authenticatedContext(USER_B, auth(USER_B)).firestore();
+    await assertFails(getDoc(doc(pendingDb, "userStorage", USER_B, "records", "sample")));
+  });
+
+  it("denies access when website is approved but database permission is disabled", async () => {
+    await seedUser(USER_A, { approved: true, enabled: false });
+    const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDoc(doc(db, "userStorage", USER_A, "records", "sample")));
+  });
+
+  it("allows Admin to bypass website approval but still requires Admin DB permission", async () => {
+    await seedUser(ADMIN_UID, { approved: false, enabled: true });
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertSucceeds(getDoc(doc(adminDb, "userStorage", ADMIN_UID, "records", "sample")));
+
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "databaseAccess", ADMIN_UID), {
+        ownerUid: ADMIN_UID,
+        enabled: false
+      });
+    });
+    await assertFails(getDoc(doc(adminDb, "userStorage", ADMIN_UID, "records", "sample")));
+  });
+
+  it("denies private database access to unauthenticated clients", async () => {
+    await seedUser(USER_A);
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(db, "userStorage", USER_A, "records", "sample")));
+  });
+
+  it("prevents one user from reading another user's private records", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDoc(doc(db, "userStorage", USER_B, "records", "sample")));
+    await assertFails(getDocs(collection(db, "userStorage", USER_B, "records")));
+  });
+
+  it("allows only verified users to create their own pending access request", async () => {
+    const verifiedDb = testEnv.authenticatedContext(
+      USER_A, auth(USER_A, "teacher-a@example.com", true)
+    ).firestore();
+    await assertSucceeds(setDoc(doc(verifiedDb, "accessRequests", USER_A), {
+      name: "Teacher A",
+      email: "teacher-a@example.com",
+      status: "pending",
+      databaseStatus: "pending",
+      createdAt: serverTimestamp()
+    }));
+
+    const unverifiedDb = testEnv.authenticatedContext(
+      USER_B, auth(USER_B, "teacher-b@example.com", false)
+    ).firestore();
+    await assertFails(setDoc(doc(unverifiedDb, "accessRequests", USER_B), {
+      name: "Teacher B",
+      email: "teacher-b@example.com",
+      status: "pending",
+      databaseStatus: "pending",
+      createdAt: serverTimestamp()
+    }));
+  });
+
+  it("blocks regular users from listing all access requests or changing their own database permission", async () => {
+    await seedUser(USER_A);
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDocs(collection(userDb, "accessRequests")));
+    await assertFails(updateDoc(doc(userDb, "databaseAccess", USER_A), {
+      enabled: false
+    }));
+    await assertFails(deleteDoc(doc(userDb, "databaseAccess", USER_A)));
+  });
+
+  it("blocks deletion of access requests even for Admin", async () => {
+    await seedUser(USER_A);
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertFails(deleteDoc(doc(adminDb, "accessRequests", USER_A)));
+  });
+
+  it("allows Admin to grant another user's database permission and blocks users doing so", async () => {
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertSucceeds(setDoc(doc(adminDb, "databaseAccess", USER_A), {
+      ownerUid: USER_A,
+      enabled: true,
+      grantedBy: ADMIN_UID,
+      grantedAt: serverTimestamp()
+    }));
+
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(setDoc(doc(userDb, "databaseAccess", USER_B), {
+      ownerUid: USER_B,
+      enabled: true,
+      grantedBy: USER_A,
+      grantedAt: serverTimestamp()
+    }));
+  });
+
+  it("allows Admin to revoke a previously granted database permission", async () => {
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    const permission = doc(adminDb, "databaseAccess", USER_A);
+    await assertSucceeds(setDoc(permission, {
+      ownerUid: USER_A,
+      enabled: true,
+      grantedBy: ADMIN_UID,
+      grantedAt: serverTimestamp()
+    }));
+    await assertSucceeds(setDoc(permission, {
+      ownerUid: USER_A,
+      enabled: false,
+      revokedBy: ADMIN_UID,
+      revokedAt: serverTimestamp()
+    }, { merge: true }));
+  });
+
+  it("does not allow a record owner to change the immutable ownerUid", async () => {
+    await seedUser(USER_A);
+    const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(updateDoc(doc(db, "userStorage", USER_A, "records", "sample"), {
+      ownerUid: USER_B,
+      title: "Changed owner",
+      updatedAt: serverTimestamp()
+    }));
+  });
+
+  it("allows Admin to approve access requests but blocks user-side approval changes", async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "accessRequests", USER_A), {
+        name: "Teacher A",
+        email: "teacher-a@example.com",
+        status: "pending",
+        databaseStatus: "pending",
+        createdAt: new Date()
+      });
+    });
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertSucceeds(updateDoc(doc(adminDb, "accessRequests", USER_A), {
+      status: "approved"
+    }));
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(updateDoc(doc(userDb, "accessRequests", USER_A), {
+      status: "approved"
+    }));
+  });
+
+  it("validates private record creation and update fields", async () => {
+    await seedUser(USER_A);
+    const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertSucceeds(setDoc(doc(db, "userStorage", USER_A, "records", "new"), {
+      ownerUid: USER_A,
+      title: "New record",
+      content: "Details",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(db, "userStorage", USER_A, "records", "bad"), {
+      ownerUid: USER_B,
+      title: "Wrong owner",
+      content: "Details",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }));
+  });
+
+  it("gates Drive connection reads on both website approval and database permission", async () => {
+    await seedUser(USER_A, { approved: true, enabled: true });
+    await seedUser(USER_B, { approved: false, enabled: true });
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      const driveRecord = {
+        ownerUid: USER_A,
+        folderId: "drive-folder-id",
+        folderName: "KVS Samadhan",
+        parentId: "drive-parent-id",
+        connected: true,
+        verifiedAt: new Date(),
+        updatedAt: new Date()
+      };
+      await setDoc(doc(db, "driveConnections", USER_A), driveRecord);
+      await setDoc(doc(db, "driveConnections", USER_B), {
+        ...driveRecord, ownerUid: USER_B
+      });
+    });
+    const approvedDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const pendingDb = testEnv.authenticatedContext(USER_B, auth(USER_B)).firestore();
+    await assertSucceeds(getDoc(doc(approvedDb, "driveConnections", USER_A)));
+    await assertFails(getDoc(doc(pendingDb, "driveConnections", USER_B)));
+  });
+
+  it("allows the owner to disconnect Drive without deleting the saved folder record", async () => {
+    await seedUser(USER_A);
+    const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const connection = doc(db, "driveConnections", USER_A);
+    await assertSucceeds(setDoc(connection, {
+      ownerUid: USER_A,
+      folderId: "drive-folder-id",
+      folderName: "KVS Samadhan",
+      parentId: "drive-parent-id",
+      connected: true,
+      verifiedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }));
+    await assertSucceeds(setDoc(connection, {
+      ownerUid: USER_A,
+      connected: false,
+      folderId: null,
+      folderName: "KVS Samadhan",
+      updatedAt: serverTimestamp()
+    }, { merge: true }));
+    await assertFails(deleteDoc(connection));
+  });
+});

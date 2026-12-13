@@ -1,0 +1,17 @@
+{
+  "name": "mohit-cloud-hub-security-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "mocha --timeout 15000 tests/firestore.rules.test.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.5.0",
+    "firebase-tools": "15.39.0",
+    "mocha": "12.0.3"
+  },
+  "overrides": {
+    "tar": "8.1.8"
+  }
+}
