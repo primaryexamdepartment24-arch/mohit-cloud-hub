@@ -10,5 +10,8 @@
     "firebase": "13.5.0",
     "firebase-tools": "15.39.0",
     "mocha": "12.0.3"
+  },
+  "overrides": {
+    "tar": "8.1.8"
   }
 }
