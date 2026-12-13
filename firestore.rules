@@ -2,35 +2,33 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
     function isAdmin() {
-      return request.auth != null
+      return isSignedIn()
         && request.auth.uid == "mOg50zvwuFSDOldEtBM8AtwNhdB3";
     }
 
-    // Website approval and database permission are separate controls.
-    // Admin's own private workspace is the only intentional bypass.
     function hasWebsiteApproval(userId) {
-      return request.auth != null
+      return isSignedIn()
         && request.auth.uid == userId
         && exists(/databases/$(database)/documents/accessRequests/$(userId))
         && get(/databases/$(database)/documents/accessRequests/$(userId)).data.status == "approved";
     }
 
+    // Admin bypasses website approval only; every account must have its own enabled DB permission.
     function hasDatabaseAccess(userId) {
-      return request.auth != null
+      return isSignedIn()
         && request.auth.uid == userId
-        && (
-          isAdmin()
-          || (
-            hasWebsiteApproval(userId)
-            && exists(/databases/$(database)/documents/databaseAccess/$(userId))
-            && get(/databases/$(database)/documents/databaseAccess/$(userId)).data.enabled == true
-          )
-        );
+        && exists(/databases/$(database)/documents/databaseAccess/$(userId))
+        && get(/databases/$(database)/documents/databaseAccess/$(userId)).data.enabled == true
+        && (isAdmin() || hasWebsiteApproval(userId));
     }
 
     function validAccessRequestCreate(userId) {
-      return request.auth != null
+      return isSignedIn()
         && request.auth.uid == userId
         && request.auth.token.email_verified == true
         && request.resource.data.keys().hasAll([
@@ -149,36 +147,28 @@ service cloud.firestore {
     // ACCESS REQUESTS
     match /accessRequests/{userId} {
       allow get: if isAdmin()
-        || (request.auth != null && request.auth.uid == userId);
-
+        || (isSignedIn() && request.auth.uid == userId);
       allow list: if isAdmin();
-
       allow create: if validAccessRequestCreate(userId);
-
       allow update: if isAdmin() && validAdminAccessRequestUpdate();
-
-      // Requests are retained for audit history; the UI has no delete workflow.
       allow delete: if false;
     }
 
     // DATABASE ACCESS CONTROL
     match /databaseAccess/{userId} {
       allow get: if isAdmin()
-        || (request.auth != null && request.auth.uid == userId);
-
+        || (isSignedIn() && request.auth.uid == userId);
       allow list: if isAdmin();
 
-      // Admin's own permission may be initialized once, but never modified or deleted.
+      // Admin's own permission can be initialized once, but not edited or deleted.
       allow create: if isAdmin()
         && (
           (userId == request.auth.uid && validAdminOwnPermissionCreate(userId))
           || (userId != request.auth.uid && validOtherUserPermission(userId))
         );
-
       allow update: if isAdmin()
         && userId != request.auth.uid
         && validOtherUserPermission(userId);
-
       allow delete: if false;
     }
 
@@ -208,13 +198,15 @@ service cloud.firestore {
     // GOOGLE DRIVE CONNECTION
     match /driveConnections/{userId} {
       allow get: if hasDatabaseAccess(userId);
-
       allow list: if false;
-
       allow create, update: if hasDatabaseAccess(userId)
         && validDriveConnection(request.resource.data, userId);
-
       allow delete: if false;
+    }
+
+    // Explicit fallback deny. Existing specific allow rules remain authoritative.
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }
