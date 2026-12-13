@@ -359,6 +359,7 @@ body{padding-bottom:24px!important}
               <p class="muted" style="margin:6px 0 10px"></p>
               <button type="button" id="connectDriveBtn" style="margin-top:10px">Connect Google Drive</button>
               <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
+              <a id="openSamadhanDriveBtn" class="secondary small" href="https://drive.google.com/drive/u/0/my-drive" target="_blank" rel="noopener" hidden style="display:inline-block;margin-top:10px;padding:9px 12px;text-decoration:none">Open KVS Samadhan Folder ↗</a>
               <button type="button" id="disconnectDriveBtn" class="secondary small" hidden>Disconnect this Drive</button>
             </div>
             <div id="permanentDatabaseManager" hidden>
@@ -828,6 +829,8 @@ async function createOrReuseSamadhanDriveFolder() {
               updatedAt: serverTimestamp()
             }, { merge: true });
             await ensureSamadhanSubfolders(verified.id, headers);
+            const openFolderBtn = document.getElementById("openSamadhanDriveBtn");
+            if (openFolderBtn) { openFolderBtn.href = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(verified.id); openFolderBtn.hidden = false; }
             driveDisconnectBtn.hidden = false;
             return;
           }
@@ -878,6 +881,8 @@ async function createOrReuseSamadhanDriveFolder() {
           updatedAt: serverTimestamp()
         });
         await ensureSamadhanSubfolders(created.id, headers);
+        const openFolderBtn = document.getElementById("openSamadhanDriveBtn");
+        if (openFolderBtn) { openFolderBtn.href = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(created.id); openFolderBtn.hidden = false; }
         driveDisconnectBtn.hidden = false;
       } catch (e) {
         driveStatus.textContent = "Failed while " + diagnosticStep + ": " + e.message + ". Folder को delete नहीं किया गया है।";
