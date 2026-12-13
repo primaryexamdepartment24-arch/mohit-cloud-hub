@@ -83,6 +83,26 @@ describe("Firestore security rules", () => {
     await assertFails(getDoc(doc(db, "userStorage", USER_A, "records", "sample")));
   });
 
+  it("allows Admin to bypass website approval but still requires Admin DB permission", async () => {
+    await seedUser(ADMIN_UID, { approved: false, enabled: true });
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertSucceeds(getDoc(doc(adminDb, "userStorage", ADMIN_UID, "records", "sample")));
+
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "databaseAccess", ADMIN_UID), {
+        ownerUid: ADMIN_UID,
+        enabled: false
+      });
+    });
+    await assertFails(getDoc(doc(adminDb, "userStorage", ADMIN_UID, "records", "sample")));
+  });
+
+  it("denies private database access to unauthenticated clients", async () => {
+    await seedUser(USER_A);
+    const db = testEnv.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(db, "userStorage", USER_A, "records", "sample")));
+  });
+
   it("prevents one user from reading another user's private records", async () => {
     await seedUser(USER_A);
     await seedUser(USER_B);
