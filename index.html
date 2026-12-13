@@ -935,10 +935,14 @@ async function loadDriveConnection() {
   try {
     const snap = await getDoc(doc(db, "driveConnections", auth.currentUser.uid));
     if (snap.exists() && snap.data().folderId && snap.data().folderName === "KVS Samadhan") {
-      driveStatus.textContent = "Saved KVS Samadhan folder found. Click Connect Google Drive to verify live access.";
+      driveStatus.textContent = "Saved KVS Samadhan folder is ready. Click Open KVS Samadhan Folder to open it in Google Drive.";
+      driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(snap.data().folderId);
+      driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
       driveDisconnectBtn.hidden = !snap.data().connected;
     } else {
       driveStatus.textContent = "Not connected yet.";
+      driveConnectBtn.dataset.folderUrl = "";
+      driveConnectBtn.textContent = "Connect Google Drive";
       driveDisconnectBtn.hidden = true;
     }
   } catch (e) {
