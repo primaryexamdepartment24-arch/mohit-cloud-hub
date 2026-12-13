@@ -703,7 +703,7 @@ async function createOrReuseSamadhanDriveFolder() {
   if (!auth.currentUser) throw new Error("Please sign in to Samadhan first.");
   const connectionRef = doc(db, "driveConnections", auth.currentUser.uid);
   const saved = await getDoc(connectionRef);
-  if (saved.exists() && saved.data().folderId) {
+  if (saved.exists() && saved.data().folderId && saved.data().folderName === "KVS Samadhan") {
     const existing = saved.data();
     await setDoc(connectionRef, {
       ownerUid: auth.currentUser.uid,
