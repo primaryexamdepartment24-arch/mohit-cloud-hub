@@ -24,7 +24,7 @@ const USER_B = "teacher-b";
 let testEnv;
 
 const auth = (uid, email = `${uid}@example.com`, email_verified = true) => ({
-  uid, email, email_verified
+  sub: uid, email, email_verified
 });
 
 async function seedUser(uid, { approved = true, enabled = true } = {}) {
