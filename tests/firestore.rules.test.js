@@ -133,6 +133,33 @@ describe("Firestore security rules", () => {
     }));
   });
 
+  it("allows Admin to revoke a previously granted database permission", async () => {
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    const permission = doc(adminDb, "databaseAccess", USER_A);
+    await assertSucceeds(setDoc(permission, {
+      ownerUid: USER_A,
+      enabled: true,
+      grantedBy: ADMIN_UID,
+      grantedAt: serverTimestamp()
+    }));
+    await assertSucceeds(setDoc(permission, {
+      ownerUid: USER_A,
+      enabled: false,
+      revokedBy: ADMIN_UID,
+      revokedAt: serverTimestamp()
+    }, { merge: true }));
+  });
+
+  it("does not allow a record owner to change the immutable ownerUid", async () => {
+    await seedUser(USER_A);
+    const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(updateDoc(doc(db, "userStorage", USER_A, "records", "sample"), {
+      ownerUid: USER_B,
+      title: "Changed owner",
+      updatedAt: serverTimestamp()
+    }));
+  });
+
   it("allows Admin to approve access requests but blocks user-side approval changes", async () => {
     await testEnv.withSecurityRulesDisabled(async context => {
       await setDoc(doc(context.firestore(), "accessRequests", USER_A), {
