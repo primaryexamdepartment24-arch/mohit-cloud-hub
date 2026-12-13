@@ -235,6 +235,31 @@ describe("Firestore security rules", () => {
     }));
   });
 
+  it("gates Drive connection reads on both website approval and database permission", async () => {
+    await seedUser(USER_A, { approved: true, enabled: true });
+    await seedUser(USER_B, { approved: false, enabled: true });
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      const driveRecord = {
+        ownerUid: USER_A,
+        folderId: "drive-folder-id",
+        folderName: "KVS Samadhan",
+        parentId: "drive-parent-id",
+        connected: true,
+        verifiedAt: new Date(),
+        updatedAt: new Date()
+      };
+      await setDoc(doc(db, "driveConnections", USER_A), driveRecord);
+      await setDoc(doc(db, "driveConnections", USER_B), {
+        ...driveRecord, ownerUid: USER_B
+      });
+    });
+    const approvedDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const pendingDb = testEnv.authenticatedContext(USER_B, auth(USER_B)).firestore();
+    await assertSucceeds(getDoc(doc(approvedDb, "driveConnections", USER_A)));
+    await assertFails(getDoc(doc(pendingDb, "driveConnections", USER_B)));
+  });
+
   it("allows the owner to disconnect Drive without deleting the saved folder record", async () => {
     await seedUser(USER_A);
     const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
