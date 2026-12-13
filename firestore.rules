@@ -1,0 +1,220 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid == "mOg50zvwuFSDOldEtBM8AtwNhdB3";
+    }
+
+    // Website approval and database permission are separate controls.
+    // Admin's own private workspace is the only intentional bypass.
+    function hasWebsiteApproval(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && exists(/databases/$(database)/documents/accessRequests/$(userId))
+        && get(/databases/$(database)/documents/accessRequests/$(userId)).data.status == "approved";
+    }
+
+    function hasDatabaseAccess(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && (
+          isAdmin()
+          || (
+            hasWebsiteApproval(userId)
+            && exists(/databases/$(database)/documents/databaseAccess/$(userId))
+            && get(/databases/$(database)/documents/databaseAccess/$(userId)).data.enabled == true
+          )
+        );
+    }
+
+    function validAccessRequestCreate(userId) {
+      return request.auth != null
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasAll([
+          "name", "email", "status", "databaseStatus", "createdAt"
+        ])
+        && request.resource.data.keys().hasOnly([
+          "name", "email", "status", "databaseStatus", "createdAt"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 0
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.status == "pending"
+        && request.resource.data.databaseStatus == "pending"
+        && request.resource.data.createdAt == request.time;
+    }
+
+    function validAdminAccessRequestUpdate() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      return changed.hasOnly(["status", "databaseStatus"])
+        && (
+          !changed.hasAny(["status"])
+          || request.resource.data.status in ["approved", "rejected"]
+        )
+        && (
+          !changed.hasAny(["databaseStatus"])
+          || request.resource.data.databaseStatus in ["approved", "revoked"]
+        );
+    }
+
+    function validOtherUserPermission(userId) {
+      return request.resource.data.keys().hasOnly([
+          "ownerUid", "enabled", "grantedBy", "grantedAt",
+          "revokedBy", "revokedAt"
+        ])
+        && request.resource.data.ownerUid == userId
+        && request.resource.data.enabled is bool
+        && (
+          (
+            request.resource.data.enabled == true
+            && request.resource.data.grantedBy == request.auth.uid
+            && request.resource.data.grantedAt == request.time
+          )
+          || (
+            request.resource.data.enabled == false
+            && request.resource.data.revokedBy == request.auth.uid
+            && request.resource.data.revokedAt == request.time
+          )
+        );
+    }
+
+    function validAdminOwnPermissionCreate(userId) {
+      return userId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "ownerUid", "enabled", "grantedBy", "grantedAt"
+        ])
+        && request.resource.data.ownerUid == userId
+        && request.resource.data.enabled == true
+        && request.resource.data.grantedBy == request.auth.uid
+        && request.resource.data.grantedAt == request.time;
+    }
+
+    function validRecord(data, userId) {
+      return data.keys().hasOnly([
+          "ownerUid", "title", "content", "createdAt", "updatedAt"
+        ])
+        && data.ownerUid == userId
+        && data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 200
+        && data.content is string
+        && data.content.size() > 0
+        && data.content.size() <= 20000;
+    }
+
+    function validDriveConnection(data, userId) {
+      return data.keys().hasOnly([
+          "ownerUid", "folderId", "folderName", "parentId",
+          "connected", "verifiedAt", "updatedAt"
+        ])
+        && data.ownerUid == userId
+        && data.connected is bool
+        && data.folderName is string
+        && data.folderName == "KVS Samadhan"
+        && data.folderName.size() <= 50
+        && data.updatedAt == request.time
+        && (
+          !("folderId" in data)
+          || data.folderId == null
+          || (data.folderId is string && data.folderId.size() <= 256)
+        )
+        && (
+          !("parentId" in data)
+          || data.parentId == null
+          || (data.parentId is string && data.parentId.size() <= 256)
+        )
+        && (
+          !("verifiedAt" in data)
+          || data.verifiedAt == null
+          || data.verifiedAt is timestamp
+        )
+        && (
+          data.connected == false
+          || (
+            data.folderId is string
+            && data.folderId.size() > 0
+            && data.parentId is string
+            && data.verifiedAt is timestamp
+          )
+        );
+    }
+
+    // ACCESS REQUESTS
+    match /accessRequests/{userId} {
+      allow get: if isAdmin()
+        || (request.auth != null && request.auth.uid == userId);
+
+      allow list: if isAdmin();
+
+      allow create: if validAccessRequestCreate(userId);
+
+      allow update: if isAdmin() && validAdminAccessRequestUpdate();
+
+      // Requests are retained for audit history; the UI has no delete workflow.
+      allow delete: if false;
+    }
+
+    // DATABASE ACCESS CONTROL
+    match /databaseAccess/{userId} {
+      allow get: if isAdmin()
+        || (request.auth != null && request.auth.uid == userId);
+
+      allow list: if isAdmin();
+
+      // Admin's own permission may be initialized once, but never modified or deleted.
+      allow create: if isAdmin()
+        && (
+          (userId == request.auth.uid && validAdminOwnPermissionCreate(userId))
+          || (userId != request.auth.uid && validOtherUserPermission(userId))
+        );
+
+      allow update: if isAdmin()
+        && userId != request.auth.uid
+        && validOtherUserPermission(userId);
+
+      allow delete: if false;
+    }
+
+    // PRIVATE USER DATABASE
+    match /userStorage/{userId} {
+      allow read, write: if false;
+
+      match /records/{recordId} {
+        allow get, list: if hasDatabaseAccess(userId);
+
+        allow create: if hasDatabaseAccess(userId)
+          && validRecord(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+
+        allow update: if hasDatabaseAccess(userId)
+          && validRecord(request.resource.data, userId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(["title", "content", "updatedAt"])
+          && request.resource.data.updatedAt == request.time;
+
+        allow delete: if hasDatabaseAccess(userId)
+          && resource.data.ownerUid == userId;
+      }
+    }
+
+    // GOOGLE DRIVE CONNECTION
+    match /driveConnections/{userId} {
+      allow get: if hasDatabaseAccess(userId);
+
+      allow list: if false;
+
+      allow create, update: if hasDatabaseAccess(userId)
+        && validDriveConnection(request.resource.data, userId);
+
+      allow delete: if false;
+    }
+  }
+}
