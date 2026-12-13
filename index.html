@@ -1195,23 +1195,36 @@ $("refreshPermanentRecordsBtn")?.addEventListener("click",loadPermanentRecords);
 async function refreshOwnDatabaseAccess() {
   const area = $("databaseAccessArea");
   const status = $("databaseAccessStatus");
-  if (!auth.currentUser || !area || !status) return;
+  if (!auth.currentUser || !area || !status) return false;
   area.classList.remove("hidden");
   try {
-    const snap = await getDoc(doc(db, "databaseAccess", auth.currentUser.uid));
-    if (snap.exists() && snap.data().enabled === true) {
+    const uid = auth.currentUser.uid;
+    const isAdmin = uid === ADMIN_UID;
+    const [requestSnap, permissionSnap] = await Promise.all([
+      isAdmin ? Promise.resolve(null) : getDoc(doc(db, "accessRequests", uid)),
+      getDoc(doc(db, "databaseAccess", uid))
+    ]);
+    const websiteApproved = isAdmin || (requestSnap?.exists() && requestSnap.data().status === "approved");
+    const databaseEnabled = permissionSnap.exists() && permissionSnap.data().enabled === true;
+    if (websiteApproved && databaseEnabled) {
       status.textContent = "Database permission: ENABLED · Your private storage is available.";
       status.style.color = "#8af0c9";
       $("permanentDatabaseManager").hidden = false;
       await loadPermanentRecords();
+      return true;
     } else {
-      status.textContent = "Database permission: Not granted yet. Contact the administrator.";
+      status.textContent = !websiteApproved
+        ? "Website access is not approved yet. Database remains unavailable."
+        : "Database permission: Not granted yet. Contact the administrator.";
       status.style.color = "#ffdc86";
       $("permanentDatabaseManager").hidden = true;
+      return false;
     }
   } catch (error) {
     status.textContent = "Database permission status unavailable: " + error.message;
     status.style.color = "#ff8295";
+    $("permanentDatabaseManager").hidden = true;
+    return false;
   }
 }
 
@@ -1351,7 +1364,6 @@ onAuthStateChanged(auth, async user => {
 
   $("userPanel").classList.remove("hidden");
   $("databaseSignInHint").hidden = true;
-  loadDriveConnection();
   $("welcomeText").textContent =
     "Welcome, " + (user.displayName || "User");
   $("userEmail").textContent = user.email || "";
@@ -1381,6 +1393,7 @@ onAuthStateChanged(auth, async user => {
         });
       }
       await refreshOwnDatabaseAccess();
+      await loadDriveConnection();
     } catch (error) {
       const status = $("databaseAccessStatus");
       if (status) {
@@ -1394,7 +1407,10 @@ onAuthStateChanged(auth, async user => {
 
   try {
     await checkUserAccess(user);
-    if (user) await refreshOwnDatabaseAccess();
+    if (user) {
+      const databaseReady = await refreshOwnDatabaseAccess();
+      if (databaseReady) await loadDriveConnection();
+    }
   } catch (error) {
     console.error(error);
     $("requestArea").classList.remove("hidden");
