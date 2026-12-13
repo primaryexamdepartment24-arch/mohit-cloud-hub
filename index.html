@@ -355,7 +355,7 @@ body{padding-bottom:24px!important}
           <p class="muted" id="databaseAccessStatus" style="margin:8px 0 12px">Checking database permission...</p>
           <div id="driveConnectionPanel" class="request" style="margin-top:18px">
               <strong>☁️ Google Drive connection</strong>
-              <p class="muted" style="margin:6px 0 10px">Connect your own Drive and select the Samadhan Attendance folder. Only the selected folder is accessed.</p>
+              <p class="muted" style="margin:6px 0 10px">Connect your Google Drive. Samadhan will ask before creating a dedicated KVS Samadhan folder in the My Drive root.</p>
               <p class="muted" style="margin:6px 0 10px">Connect your Google Drive. Samadhan will ask before creating its dedicated KVS Samadhan folder in My Drive.</p>
               <button type="button" id="connectDriveBtn" style="margin-top:10px">Connect Google Drive</button>
               <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
@@ -701,29 +701,20 @@ const driveDisconnectBtn = document.getElementById("disconnectDriveBtn");
 
 async function createOrReuseSamadhanDriveFolder() {
   if (!auth.currentUser) throw new Error("Please sign in to Samadhan first.");
-  const connectionRef = doc(db, "driveConnections", auth.currentUser.uid);
-  const saved = await getDoc(connectionRef);
-  if (saved.exists() && saved.data().folderId && saved.data().folderName === "KVS Samadhan") {
-    const existing = saved.data();
-    await setDoc(connectionRef, {
-      ownerUid: auth.currentUser.uid,
-      folderId: existing.folderId,
-      folderName: existing.folderName || "KVS Samadhan",
-      connected: true,
-      updatedAt: serverTimestamp()
-    }, { merge: true });
-    driveStatus.textContent = "Connected: KVS Samadhan · Your saved Drive folder will be reused.";
-    driveDisconnectBtn.hidden = false;
-    return;
-  }
 
-  const permission = await getDoc(doc(db, "databaseAccess", auth.currentUser.uid));
+  const uid = auth.currentUser.uid;
+  const connectionRef = doc(db, "driveConnections", uid);
+  const permission = await getDoc(doc(db, "databaseAccess", uid));
   if (!permission.exists() || permission.data().enabled !== true) {
     throw new Error("Your Permanent Database access is not enabled.");
   }
   if (!window.google?.accounts?.oauth2) {
     throw new Error("Google sign-in library is still loading. Wait a few seconds and try again.");
   }
+
+  const saved = await getDoc(connectionRef);
+  const savedData = saved.exists() ? saved.data() : {};
+  driveStatus.textContent = "Google Drive permission is being checked…";
 
   driveTokenClient = window.google.accounts.oauth2.initTokenClient({
     client_id: DRIVE_OAUTH_CLIENT_ID,
@@ -733,45 +724,92 @@ async function createOrReuseSamadhanDriveFolder() {
         driveStatus.textContent = "Drive authorization failed: " + (tokenResponse.error || "No access token returned.");
         return;
       }
+
       driveAccessToken = tokenResponse.access_token;
-      const accepted = window.confirm("Samadhan आपके Google Drive के My Drive में 'KVS Samadhan' नाम का dedicated folder बनाना चाहता है। क्या आप अनुमति देते हैं?");
-      if (!accepted) {
-        driveStatus.textContent = "Folder नहीं बनाया गया। आप बाद में फिर से Connect Google Drive चुन सकते हैं।";
-        return;
-      }
+      const headers = { "Authorization": "Bearer " + driveAccessToken };
+
       try {
-        const response = await fetch("https://www.googleapis.com/drive/v3/files?fields=id%2Cname%2CmimeType", {
-          method: "POST",
-          headers: {
-            "Authorization": "Bearer " + driveAccessToken,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            name: "KVS Samadhan",
-            mimeType: "application/vnd.google-apps.folder"
-          })
-        });
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result.error?.message || ("Google Drive API returned HTTP " + response.status));
+        if (savedData.folderId && savedData.folderName === "KVS Samadhan") {
+          const verifyResponse = await fetch(
+            "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(savedData.folderId) +
+            "?fields=id%2Cname%2CmimeType%2Cparents%2Ctrashed",
+            { headers }
+          );
+          const verified = await verifyResponse.json();
+
+          if (verifyResponse.ok &&
+              verified.id === savedData.folderId &&
+              verified.name === "KVS Samadhan" &&
+              verified.mimeType === "application/vnd.google-apps.folder" &&
+              verified.trashed !== true &&
+              Array.isArray(verified.parents) &&
+              verified.parents.length > 0) {
+            await setDoc(connectionRef, {
+              ownerUid: uid,
+              folderId: verified.id,
+              folderName: verified.name,
+              parentId: verified.parents[0],
+              connected: true,
+              verifiedAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            }, { merge: true });
+            driveStatus.textContent = "Verified and connected: KVS Samadhan · Existing Drive folder reused.";
+            driveDisconnectBtn.hidden = false;
+            return;
+          }
         }
+
+        const accepted = window.confirm("Samadhan आपके Google Drive के My Drive के मुख्य पेज में 'KVS Samadhan' नाम का dedicated folder बनाना चाहता है। क्या आप अनुमति देते हैं?");
+        if (!accepted) {
+          driveStatus.textContent = "Folder नहीं बनाया गया। आपकी Drive में कोई बदलाव नहीं किया गया।";
+          return;
+        }
+
+        const createResponse = await fetch(
+          "https://www.googleapis.com/drive/v3/files?fields=id%2Cname%2CmimeType%2Cparents%2Ctrashed",
+          {
+            method: "POST",
+            headers: {
+              ...headers,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              name: "KVS Samadhan",
+              mimeType: "application/vnd.google-apps.folder",
+              parents: ["root"]
+            })
+          }
+        );
+        const created = await createResponse.json();
+        if (!createResponse.ok) {
+          throw new Error(created.error?.message || ("Google Drive API returned HTTP " + createResponse.status));
+        }
+        if (!created.id || created.name !== "KVS Samadhan" ||
+            created.mimeType !== "application/vnd.google-apps.folder" ||
+            created.trashed === true ||
+            !Array.isArray(created.parents) || created.parents.length === 0) {
+          throw new Error("Drive ने folder बनाया, लेकिन लौटाई गई जानकारी verification के लिए पर्याप्त नहीं है।");
+        }
+
         await setDoc(connectionRef, {
-          ownerUid: auth.currentUser.uid,
-          folderId: result.id,
-          folderName: result.name || "KVS Samadhan",
+          ownerUid: uid,
+          folderId: created.id,
+          folderName: created.name,
+          parentId: created.parents[0],
           connected: true,
+          verifiedAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
-        driveStatus.textContent = "Connected: KVS Samadhan · Folder created and its ID saved privately.";
+        driveStatus.textContent = "Verified and connected: KVS Samadhan · Folder created in My Drive and saved.";
         driveDisconnectBtn.hidden = false;
       } catch (e) {
-        driveStatus.textContent = "Folder create/save failed: " + e.message + ". Check that Google Drive API is enabled and Firestore rules allow this user's driveConnections record.";
+        driveStatus.textContent = "Drive verification/connection failed: " + e.message + ". Folder को delete नहीं किया गया है; Google Drive permission और Firestore access जाँचें।";
       }
     }
   });
-  driveTokenClient.requestAccessToken({ prompt: "consent" });
-}
 
+  driveTokenClient.requestAccessToken({ prompt: "" });
+}
 if (driveConnectBtn) driveConnectBtn.addEventListener("click", async () => {
   driveConnectBtn.disabled = true;
   driveStatus.textContent = "Checking your saved KVS Samadhan Drive folder…";
@@ -809,9 +847,12 @@ async function loadDriveConnection() {
   if (!auth.currentUser || !driveStatus) return;
   try {
     const snap = await getDoc(doc(db, "driveConnections", auth.currentUser.uid));
-    if (snap.exists() && snap.data().connected) {
-      driveStatus.textContent = "Connected: " + (snap.data().folderName || "KVS Samadhan");
-      driveDisconnectBtn.hidden = false;
+    if (snap.exists() && snap.data().folderId && snap.data().folderName === "KVS Samadhan") {
+      driveStatus.textContent = "Saved KVS Samadhan folder found. Click Connect Google Drive to verify live access.";
+      driveDisconnectBtn.hidden = !snap.data().connected;
+    } else {
+      driveStatus.textContent = "Not connected yet.";
+      driveDisconnectBtn.hidden = true;
     }
   } catch (e) {
     driveStatus.textContent = "Drive connection status needs Firestore rules setup.";
