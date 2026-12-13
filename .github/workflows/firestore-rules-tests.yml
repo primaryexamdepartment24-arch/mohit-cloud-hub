@@ -21,6 +21,10 @@ jobs:
         with:
           node-version: 24
       - name: Install test dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
+      - name: Apply non-breaking dependency security fixes
+        run: npm audit fix
+      - name: Verify no high or critical dependency advisories
+        run: npm audit --audit-level=high
       - name: Run Firestore Rules Emulator tests
         run: npx firebase emulators:exec --only firestore --project demo-mohit-cloud-hub "npm test"
