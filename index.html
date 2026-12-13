@@ -702,7 +702,8 @@ const driveKeyInput = document.getElementById("driveApiKeyInput");
 const driveStatus = document.getElementById("driveConnectionStatus");
 const driveConnectBtn = document.getElementById("connectDriveBtn");
 const driveDisconnectBtn = document.getElementById("disconnectDriveBtn");
-if (driveKeyInput) driveKeyInput.value = localStorage.getItem("samadhanPickerApiKey") || "";
+// API keys are never persisted in browser storage; enter the restricted key when needed.
+localStorage.removeItem("samadhanPickerApiKey");
 
 function loadGooglePicker() {
   return new Promise((resolve, reject) => {
@@ -714,7 +715,6 @@ function loadGooglePicker() {
 async function showDriveFolderPicker() {
   const apiKey = driveKeyInput.value.trim();
   if (!apiKey) throw new Error("Paste your restricted Google Picker API key first.");
-  localStorage.setItem("samadhanPickerApiKey", apiKey);
   if (!auth.currentUser) throw new Error("Please sign in to Samadhan first.");
   const permission = await getDoc(doc(db, "databaseAccess", auth.currentUser.uid));
   if (!permission.exists() || permission.data().enabled !== true) throw new Error("Your Permanent Database access is not enabled.");
