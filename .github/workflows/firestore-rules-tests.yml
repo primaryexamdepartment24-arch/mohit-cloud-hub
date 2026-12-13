@@ -1,6 +1,7 @@
 name: Firestore Rules Tests
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - security/firestore-hardening-2026-12
