@@ -699,6 +699,66 @@ const driveStatus = document.getElementById("driveConnectionStatus");
 const driveConnectBtn = document.getElementById("connectDriveBtn");
 const driveDisconnectBtn = document.getElementById("disconnectDriveBtn");
 
+async function ensureSamadhanSubfolders(folderId, headers) {
+  const requiredFolders = ["Student Data", "Examination Records", "Reports", "Backup"];
+  const accepted = window.confirm(
+    "KVS Samadhan folder के अंदर ये 4 folders बनाए/जाँचे जाएँगे:\\n\\n" +
+    requiredFolders.join("\\n") +
+    "\\n\\nपहले से मौजूद folders दोबारा नहीं बनेंगे। क्या आप अनुमति देते हैं?"
+  );
+  if (!accepted) {
+    driveStatus.textContent = "Drive connected. Subfolder setup skipped; कोई नया subfolder नहीं बनाया गया।";
+    return;
+  }
+
+  const query = "'" + folderId.replace(/\\\\/g, "\\\\\\\\").replace(/'/g, "\\\\'") + "' in parents and trashed=false";
+  const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(query) +
+    "&fields=files(id%2Cname%2CmimeType)&pageSize=100";
+  const listResponse = await fetch(listUrl, { headers });
+  const listing = await listResponse.json();
+  if (!listResponse.ok) {
+    throw new Error("Subfolders की जाँच नहीं हो सकी: " + (listing.error?.message || listResponse.status));
+  }
+
+  const existing = new Set((listing.files || [])
+    .filter(file => file.mimeType === "application/vnd.google-apps.folder")
+    .map(file => file.name));
+  const createdNames = [];
+  const existingNames = [];
+
+  for (const name of requiredFolders) {
+    if (existing.has(name)) {
+      existingNames.push(name);
+      continue;
+    }
+    const response = await fetch(
+      "https://www.googleapis.com/drive/v3/files?fields=id%2Cname%2CmimeType%2Cparents",
+      {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          mimeType: "application/vnd.google-apps.folder",
+          parents: [folderId]
+        })
+      }
+    );
+    const result = await response.json();
+    if (!response.ok || !result.id || result.name !== name ||
+        result.mimeType !== "application/vnd.google-apps.folder") {
+      throw new Error(name + " folder नहीं बन पाया: " +
+        (result.error?.message || "Drive verification failed"));
+    }
+    createdNames.push(name);
+  }
+
+  const summary = [];
+  if (createdNames.length) summary.push("बनाए: " + createdNames.join(", "));
+  if (existingNames.length) summary.push("पहले से मौजूद: " + existingNames.join(", "));
+  driveStatus.textContent = "Verified and connected: KVS Samadhan · " +
+    (summary.join(" · ") || "चारों subfolders तैयार हैं।");
+}
+
 async function createOrReuseSamadhanDriveFolder() {
   if (!auth.currentUser) throw new Error("Please sign in to Samadhan first.");
 
@@ -767,7 +827,7 @@ async function createOrReuseSamadhanDriveFolder() {
               verifiedAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             }, { merge: true });
-            driveStatus.textContent = "Verified and connected: KVS Samadhan · Existing Drive folder reused.";
+            await ensureSamadhanSubfolders(verified.id, headers);
             driveDisconnectBtn.hidden = false;
             return;
           }
@@ -817,7 +877,7 @@ async function createOrReuseSamadhanDriveFolder() {
           verifiedAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
-        driveStatus.textContent = "Verified and connected: KVS Samadhan · Folder created in My Drive and saved.";
+        await ensureSamadhanSubfolders(created.id, headers);
         driveDisconnectBtn.hidden = false;
       } catch (e) {
         driveStatus.textContent = "Failed while " + diagnosticStep + ": " + e.message + ". Folder को delete नहीं किया गया है।";
