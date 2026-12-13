@@ -764,7 +764,14 @@ async function createOrReuseSamadhanDriveFolder() {
 
   const uid = auth.currentUser.uid;
   const connectionRef = doc(db, "driveConnections", uid);
-  let diagnosticStep = "reading database permission";
+  let diagnosticStep = "checking website approval";
+  if (uid !== ADMIN_UID) {
+    const accessRequest = await getDoc(doc(db, "accessRequests", uid));
+    if (!accessRequest.exists() || accessRequest.data().status !== "approved") {
+      throw new Error("Website access is not approved. Google Drive connection is unavailable.");
+    }
+  }
+  diagnosticStep = "reading database permission";
   let permission;
   try {
     permission = await getDoc(doc(db, "databaseAccess", uid));
@@ -1392,8 +1399,8 @@ onAuthStateChanged(auth, async user => {
           grantedAt: serverTimestamp()
         });
       }
-      await refreshOwnDatabaseAccess();
-      await loadDriveConnection();
+      const databaseReady = await refreshOwnDatabaseAccess();
+      if (databaseReady) await loadDriveConnection();
     } catch (error) {
       const status = $("databaseAccessStatus");
       if (status) {
