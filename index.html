@@ -2159,24 +2159,51 @@ async function importAttendanceStudentFile(file, token) {
   const sheet = workbook.Sheets[workbook.SheetNames[0]];
   const rows = XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false});
   if (!rows.length) throw new Error("Selected Excel file is empty.");
-  const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+  const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[\\s._:/()\\-]+/g,"").replace(/[^\\p{L}\\p{N}]/gu,"");
+  const rollHeaders = new Set(["rollno","rollnumber","roll","srno","sno","serialno","admissionno","admissionnumber","studentrollno","क्रमांक","अनुक्रमांक","रोलनंबर","रोलसंख्या","प्रवेशसंख्या","प्रवेशक्रमांक","विद्यार्थीक्रमांक","छात्रक्रमांक","छात्रसंख्या"]);
+  const nameHeaders = new Set(["studentname","nameofstudent","name","pupilname","विद्यार्थीकानाम","छात्रकानाम","छात्रछात्राकानाम","नाम","विद्यार्थी","छात्र","छात्राछात्रकानाम"]);
   let headerIndex = -1, rollCol = -1, nameCol = -1;
-  for (let i=0;i<Math.min(rows.length,12);i++) {
+  for (let i=0;i<Math.min(rows.length,30);i++) {
     const headers = rows[i].map(normalize);
-    const r = headers.findIndex(v => ["rollno","rollnumber","srno","serialno","admissionno","studentrollno"].includes(v));
-    const n = headers.findIndex(v => ["studentname","name","nameofstudent","pupilname"].includes(v));
-    if (r >= 0 && n >= 0) { headerIndex=i; rollCol=r; nameCol=n; break; }
+    const r = headers.findIndex(v => rollHeaders.has(v) || [...rollHeaders].some(h => h.length>4 && v.includes(h)));
+    const n = headers.findIndex(v => nameHeaders.has(v) || [...nameHeaders].some(h => h.length>3 && v.includes(h)));
+    if (r >= 0 && n >= 0 && r !== n) { headerIndex=i; rollCol=r; nameCol=n; break; }
   }
+  const cleanCell = value => String(value ?? "").replace(/\\s+/g," ").trim();
+  const validRoll = value => /^[A-Za-z0-9/-]{1,18}$/.test(cleanCell(value)) && /\\d/.test(cleanCell(value));
   if (headerIndex < 0) {
-    const firstData = rows.findIndex(row => row.some(cell => String(cell ?? "").trim()));
-    if (firstData < 0 || rows[firstData].length < 2) throw new Error("Roll Number और Student Name वाले कम-से-कम दो columns चाहिए।");
-    headerIndex = firstData - 1;
-    rollCol = 0; nameCol = 1;
+    // Headerless sheets: infer the roll and name columns from the first 30 populated rows.
+    const sample = rows.map((row,index)=>({row,index})).filter(x=>x.row.some(v=>cleanCell(v))).slice(0,30);
+    const width = Math.max(0,...sample.map(x=>x.row.length));
+    let best = null;
+    for (let c=0;c<width;c++) {
+      const values=sample.map(x=>cleanCell(x.row[c])).filter(Boolean);
+      const numeric=values.filter(validRoll).length;
+      const score=values.length ? numeric/values.length : 0;
+      if (!best || score>best.score) best={col:c,score,count:values.length};
+    }
+    const rollCandidate=best && best.score>=0.55 ? best.col : -1;
+    if (rollCandidate>=0) {
+      let nameCandidate=-1, nameScore=0;
+      for(let c=0;c<width;c++) if(c!==rollCandidate) {
+        const vals=sample.map(x=>cleanCell(x.row[c])).filter(Boolean);
+        const textLike=vals.filter(v=>/[A-Za-z\\p{L}]{2}/u.test(v) && !validRoll(v)).length;
+        const score=vals.length ? textLike/vals.length : 0;
+        if(score>nameScore){nameScore=score;nameCandidate=c;}
+      }
+      if(nameCandidate>=0 && nameScore>=0.5) {
+        rollCol=rollCandidate; nameCol=nameCandidate;
+        headerIndex=sample[0]?.index-1 ?? -1;
+      }
+    }
+    if (headerIndex < -1 || rollCol < 0 || nameCol < 0) {
+      throw new Error("Excel की headings पहचान नहीं हुईं। कृपया Roll No./क्रमांक और Student Name/विद्यार्थी का नाम वाले columns रखें।");
+    }
   }
   const parsed = rows.slice(headerIndex+1).map(row => ({
-    roll:String(row[rollCol] ?? "").trim(),
-    name:String(row[nameCol] ?? "").trim()
-  })).filter(student => student.roll && student.name);
+    roll:cleanCell(row[rollCol]),
+    name:cleanCell(row[nameCol])
+  })).filter(student => student.roll && student.name && validRoll(student.roll) && !rollHeaders.has(normalize(student.roll)));
   const unique = new Map();
   parsed.forEach(student => { if (!unique.has(student.roll)) unique.set(student.roll,student); });
   importedStudents = [...unique.values()].sort((a,b) => Number(a.roll)-Number(b.roll));
@@ -2184,7 +2211,8 @@ async function importAttendanceStudentFile(file, token) {
   const classMatch = file.name.match(/(?:^|[^a-z0-9])([1-9]|1[0-2])\s*([a-z])(?:[^a-z0-9]|$)/i);
   if (classMatch) $("attClass").value = classMatch[1] + classMatch[2].toUpperCase();
   status.textContent = "Loaded " + importedStudents.length + " students from " + file.name + ".";
-  $("attendanceSummary").textContent = "Student list loaded. अब absent roll numbers भरकर Create attendance preview दबाएँ।";
+  $("attendanceSummary").textContent = "Student list loaded successfully. Attendance preview तैयार है।";
+  buildAttendancePreview();
 }
 $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("selectAttendanceDriveFile");
