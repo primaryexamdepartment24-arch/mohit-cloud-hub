@@ -280,7 +280,13 @@ body{padding-bottom:24px!important}
 @media(max-width:620px){
   .account-panels>#samadhanAnnouncementPanel{grid-column:1;margin:0}
 }
-#adminPanel>.announcement-admin{margin-top:14px;padding:14px 2px 2px;border-top:1px solid #3a4e68}
+#adminPanel>.announcement-admin-dropdown{margin-top:12px}
+#adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:7px 10px;border:1px solid #3b5271;border-radius:9px;background:#1a2a42;color:#e8f0ff;font-size:12px;font-weight:700}
+#adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle::-webkit-details-marker{display:none}
+#adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle:after{content:"＋";font-size:14px;opacity:.8}
+#adminPanel>.announcement-admin-dropdown[open]>.announcement-admin-toggle:after{content:"−"}
+#adminPanel>.announcement-admin-dropdown>.announcement-admin{margin-top:10px;padding:12px;border:1px solid #304661;border-radius:12px;background:#101d30}
+
 #adminPanel>.announcement-admin textarea{width:100%;min-height:90px;margin:8px 0;padding:12px;border:1px solid #405a7b;border-radius:12px;background:#101f34;color:#f5f8ff;font:14px/1.5 Arial;resize:vertical}
 </style>
 </head>
@@ -357,13 +363,15 @@ body{padding-bottom:24px!important}
         </div>
       </div>
     </details>
-    <div class="announcement-admin">
-      <h3>📢 समाधान संदेश प्रबंधित करें</h3>
-      <p class="muted">यहाँ जोड़े गए नवीनतम 5 संदेश सभी स्वीकृत users को क्रम से दिखाई देंगे। छठा संदेश जोड़ने पर सबसे पुराना संदेश अपने-आप हट जाएगा।</p>
-      <textarea id="announcementInput" class="workspace-area" rows="3" maxlength="500" placeholder="अपना नया संदेश लिखें (अधिकतम 500 अक्षर)"></textarea>
-      <div class="topline" style="margin-top:8px"><small class="muted" id="announcementAdminStatus">अभी तक कोई नया संदेश प्रकाशित नहीं हुआ।</small><button type="button" id="publishAnnouncementBtn">संदेश प्रकाशित करें</button></div>
-      <div id="announcementAdminList" class="announcement-admin-list"></div>
-    </div>
+    <details class="announcement-admin-dropdown">
+      <summary class="announcement-admin-toggle">📢 समाधान संदेश प्रबंधित करें</summary>
+      <div class="announcement-admin">
+        <p class="muted">यहाँ जोड़े गए नवीनतम 5 संदेश सभी स्वीकृत users को क्रम से दिखाई देंगे। छठा संदेश जोड़ने पर सबसे पुराना संदेश अपने-आप हट जाएगा।</p>
+        <textarea id="announcementInput" class="workspace-area" rows="3" maxlength="500" placeholder="अपना नया संदेश लिखें (अधिकतम 500 अक्षर)"></textarea>
+        <div class="topline" style="margin-top:8px"><small class="muted" id="announcementAdminStatus">अभी तक कोई नया संदेश प्रकाशित नहीं हुआ।</small><button type="button" id="publishAnnouncementBtn">संदेश प्रकाशित करें</button></div>
+        <div id="announcementAdminList" class="announcement-admin-list"></div>
+      </div>
+    </details>
   </section>
 
   <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
