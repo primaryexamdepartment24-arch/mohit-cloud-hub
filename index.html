@@ -2155,9 +2155,9 @@ async function importAttendanceStudentFile(file, token) {
     throw new Error(error.error?.message || "Drive file download failed (HTTP " + response.status + ").");
   }
   const workbook = XLSX.read(await response.arrayBuffer(),{type:"array"});
-  const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[\\s._:/()\\-]+/g,"").replace(/[^\\p{L}\\p{N}]/gu,"");
-  const cleanCell = value => String(value ?? "").replace(/\\s+/g," ").trim();
-  const validRoll = value => /^[A-Za-z0-9/-]{1,18}$/.test(cleanCell(value)) && /\\d/.test(cleanCell(value));
+  const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[\s._:/()\-]+/g,"").replace(/[^\p{L}\p{N}]/gu,"");
+  const cleanCell = value => String(value ?? "").replace(/\s+/g," ").trim();
+  const validRoll = value => /^[A-Za-z0-9/-]{1,18}$/.test(cleanCell(value)) && /\d/.test(cleanCell(value));
   const rollHeaders = new Set(["rollno","rollnumber","roll","srno","sno","serialno","admissionno","admissionnumber","studentrollno","क्रमांक","अनुक्रमांक","रोलनंबर","रोलसंख्या","प्रवेशसंख्या","प्रवेशक्रमांक","विद्यार्थीक्रमांक","छात्रक्रमांक","छात्रसंख्या"]);
   const fullNameHeaders = new Set(["fullname","studentfullname","nameofstudent","studentname","pupilname","विद्यार्थीकानाम","छात्रकानाम","नाम"]);
   const firstNameHeaders = new Set(["firstname","studentfirstname","प्रथमनाम"]);
@@ -2165,9 +2165,9 @@ async function importAttendanceStudentFile(file, token) {
   const lastNameHeaders = new Set(["lastname","studentlastname","उपनाम"]);
   const classHeaders = new Set(["class","classname","कक्षा"]);
   const sectionHeaders = new Set(["section","सेक्शन","अनुभाग"]);
-  const classMatch = file.name.match(/(?:^|[^a-z0-9])([1-9]|1[0-2])\\s*([a-z])(?:[^a-z0-9]|$)/i);
+  const classMatch = file.name.match(/(?:^|[^a-z0-9])([1-9]|1[0-2])\s*([a-z])(?:[^a-z0-9]|$)/i);
   let targetClass = classMatch ? classMatch[1] + classMatch[2].toUpperCase() : String($("attClass").value || "").trim().toUpperCase();
-  const target = targetClass.match(/^(1[0-2]|[1-9])\\s*([A-Z])$/);
+  const target = targetClass.match(/^(1[0-2]|[1-9])\s*([A-Z])$/);
   const sheets = [];
   for (const sheetName of workbook.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:"",raw:false});
