@@ -6,10 +6,13 @@ import {
 } from "@firebase/rules-unit-testing";
 import {
   collection,
+  addDoc,
   deleteDoc,
   doc,
   getDoc,
   getDocs,
+  query,
+  where,
   serverTimestamp,
   setDoc,
   updateDoc
@@ -282,4 +285,91 @@ describe("Firestore security rules", () => {
     }, { merge: true }));
     await assertFails(deleteDoc(connection));
   });
+  it("allows approved users to submit a Drive link and Admin to approve it", async () => {
+    await seedUser(USER_A);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "communitySettings", "main"), {
+        enabled: true, updatedAt: new Date(), updatedBy: ADMIN_UID
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const submitted = await assertSucceeds(addDoc(collection(userDb, "communitySharedFiles"), {
+      ownerUid: USER_A,
+      ownerName: "Teacher A",
+      title: "Class 5 Maths Worksheet",
+      fileType: "PDF",
+      className: "5B",
+      subject: "Mathematics",
+      description: "Practice worksheet",
+      driveUrl: "https://drive.google.com/file/d/example/view",
+      status: "pending",
+      createdAt: serverTimestamp()
+    }));
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertSucceeds(updateDoc(doc(adminDb, "communitySharedFiles", submitted.id), {
+      status: "approved",
+      moderatedAt: serverTimestamp(),
+      moderatedBy: ADMIN_UID
+    }));
+    const visible = await assertSucceeds(getDocs(query(
+      collection(userDb, "communitySharedFiles"), where("status", "==", "approved")
+    )));
+    if (visible.size !== 1) throw new Error("Approved community resource was not visible.");
+  });
+
+  it("prevents owners from approving their own shared resource and Admin can disable it", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, "communitySettings", "main"), { enabled: true, updatedAt: new Date(), updatedBy: ADMIN_UID });
+      await setDoc(doc(db, "communitySharedFiles", "resource1"), {
+        ownerUid: USER_A, ownerName: "Teacher A", title: "Worksheet", fileType: "Excel",
+        className: "5B", subject: "Maths", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
+        status: "approved", createdAt: new Date()
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(updateDoc(doc(userDb, "communitySharedFiles", "resource1"), { status: "approved" }));
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    await assertSucceeds(updateDoc(doc(adminDb, "communitySharedFiles", "resource1"), {
+      status: "disabled", moderatedAt: serverTimestamp(), moderatedBy: ADMIN_UID
+    }));
+    const otherUserDb = testEnv.authenticatedContext(USER_B, auth(USER_B)).firestore();
+    await assertFails(getDoc(doc(otherUserDb, "communitySharedFiles", "resource1")));
+    await assertSucceeds(getDoc(doc(userDb, "communitySharedFiles", "resource1"))); // Owner can still see own moderation status.
+  });
+
+  it("blocks community submissions and directory reads when Admin turns sharing OFF", async () => {
+    await seedUser(USER_A);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, "communitySettings", "main"), {
+        enabled: false, updatedAt: new Date(), updatedBy: ADMIN_UID
+      });
+      await setDoc(doc(db, "communitySharedFiles", "approved1"), {
+        ownerUid: USER_B, ownerName: "Teacher B", title: "Resource", fileType: "PDF",
+        className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
+        status: "approved", createdAt: new Date()
+      });
+      await setDoc(doc(db, "communitySharedFiles", "ownPending"), {
+        ownerUid: USER_A, ownerName: "Teacher A", title: "My pending resource", fileType: "PDF",
+        className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/own/view",
+        status: "pending", createdAt: new Date()
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDocs(query(collection(userDb, "communitySharedFiles"), where("status", "==", "approved"))));
+    const ownVisible = await assertSucceeds(getDocs(query(
+      collection(userDb, "communitySharedFiles"), where("ownerUid", "==", USER_A)
+    )));
+    if (ownVisible.size !== 1) throw new Error("Owner should retain access to their own submission while sharing is OFF.");
+    await assertFails(getDoc(doc(userDb, "communitySharedFiles", "approved1")));
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ownerUid: USER_A, ownerName: "Teacher A", title: "My file", fileType: "PDF",
+      className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
+      status: "pending", createdAt: serverTimestamp()
+    }));
+  });
+
 });

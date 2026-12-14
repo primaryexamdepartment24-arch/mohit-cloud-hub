@@ -191,6 +191,59 @@ service cloud.firestore {
         || (isSignedIn() && hasWebsiteApproval(request.auth.uid));
     }
 
+    // COMMUNITY SHARING: metadata catalogue only; Drive file bytes remain in the owner's Drive.
+    function communitySharingEnabled() {
+      return exists(/databases/$(database)/documents/communitySettings/main)
+        && get(/databases/$(database)/documents/communitySettings/main).data.enabled == true;
+    }
+    function canViewCommunityDirectory() {
+      return canUseSharedChat() && communitySharingEnabled();
+    }
+    function validCommunitySubmission(data, userId) {
+      return data.keys().hasOnly([
+          "ownerUid", "ownerName", "title", "fileType", "className", "subject",
+          "description", "driveUrl", "status", "createdAt"
+        ])
+        && data.ownerUid == userId
+        && data.ownerName is string && data.ownerName.size() > 0 && data.ownerName.size() <= 254
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 120
+        && data.fileType in ["Excel", "Word", "PDF", "Google Docs", "Other"]
+        && data.className is string && data.className.size() <= 30
+        && data.subject is string && data.subject.size() <= 60
+        && data.description is string && data.description.size() <= 500
+        && data.driveUrl is string && data.driveUrl.size() <= 2000
+        && data.driveUrl.matches('https://(drive|docs)\\.google\\.com/.*')
+        && data.status == "pending"
+        && data.createdAt == request.time;
+    }
+    match /communitySettings/{settingId} {
+      allow get: if settingId == "main" && (isAdmin() || canUseSharedChat());
+      allow list: if false;
+      allow create, update: if settingId == "main" && isAdmin()
+        && request.resource.data.keys().hasOnly(["enabled", "updatedAt", "updatedBy"])
+        && request.resource.data.enabled is bool
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid;
+      allow delete: if false;
+    }
+    match /communitySharedFiles/{fileId} {
+      allow get, list: if isAdmin()
+        || (canUseSharedChat() && (
+          resource.data.ownerUid == request.auth.uid
+          || (communitySharingEnabled() && resource.data.status == "approved")
+        ));
+      allow create: if canViewCommunityDirectory()
+        && validCommunitySubmission(request.resource.data, request.auth.uid);
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(["status", "moderatedAt", "moderatedBy"])
+        && request.resource.data.status in ["approved", "disabled"]
+        && request.resource.data.moderatedAt == request.time
+        && request.resource.data.moderatedBy == request.auth.uid;
+      allow delete: if isAdmin()
+        || (isSignedIn() && hasWebsiteApproval(request.auth.uid) && resource.data.ownerUid == request.auth.uid);
+    }
+
     function validChatStateCreate() {
       return canUseSharedChat()
         && request.resource.data.keys().hasOnly(["lastSequence", "nextSlot", "updatedAt"])

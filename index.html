@@ -432,6 +432,15 @@ body:has(.utility-panel[open]){overflow:hidden}
         <div id="announcementAdminList" class="announcement-admin-list"></div>
       </div>
     </details>
+    <details class="announcement-admin-dropdown">
+      <summary class="announcement-admin-toggle">🌐 Community Sharing Control</summary>
+      <div class="announcement-admin">
+        <p class="muted">Global sharing ko yahin se ON/OFF karein. Admin kisi bhi submitted resource ko approve, disable ya remove kar sakta hai.</p>
+        <p class="muted" style="font-size:12px;color:#ffd58a">Spark MVP ki limitation: Admin OFF/Disable se Samadhan directory mein link chhup jaata hai, lekin agar owner ne Google Drive par “Anyone with the link” access diya hai to pehle se copied direct link chal sakta hai. Aise link ko poori tarah band karne ke liye file owner ko Drive sharing Restricted karni hogi. Centrally managed, fully revocable file storage ko Blaze phase tak postpone kiya gaya hai.</p>
+        <div class="topline"><strong id="communityGlobalStatus">Sharing status checking...</strong><button type="button" class="secondary small" id="communityGlobalToggleBtn">Check</button></div>
+        <div id="communityAdminList" style="margin-top:12px"><p class="muted">Loading shared resources...</p></div>
+      </div>
+    </details>
   </section>
 
   <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
@@ -451,6 +460,27 @@ body:has(.utility-panel[open]){overflow:hidden}
 
 
     
+
+    <section class="panel" id="communitySharingPanel" style="margin:16px 0;background:#14243a;border:1px solid #405a78;border-radius:16px;padding:16px">
+      <div class="topline"><div><h2>🌐 Community Shared Data</h2><p class="muted">Approved Samadhan users ke liye shared learning resources.</p></div><button type="button" class="secondary small" id="refreshCommunityBtn">↻ Refresh</button></div>
+      <p class="muted" id="communitySharingStatus" role="status">Sharing status checking...</p>
+      <form id="communityShareForm" style="display:grid;gap:9px;margin:14px 0;padding:13px;border:1px solid #40536b;border-radius:12px;background:#101d30">
+        <strong>Apna resource contribute karein</strong>
+        <input id="communityTitle" required maxlength="120" placeholder="File ka naam / title">
+        <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+          <select id="communityType" required><option value="">File type chunein</option><option value="Excel">Excel</option><option value="Word">Word</option><option value="PDF">PDF</option><option value="Google Docs">Google Docs</option><option value="Other">Other</option></select>
+          <input id="communityClass" maxlength="30" placeholder="Class (optional, e.g. 5B)">
+          <input id="communitySubject" maxlength="60" placeholder="Subject (optional)">
+        </div>
+        <textarea id="communityDescription" maxlength="500" rows="2" placeholder="Short description (optional)"></textarea>
+        <input id="communityDriveUrl" type="url" required maxlength="2000" placeholder="Google Drive / Docs share link">
+        <label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="communityShareConsent" type="checkbox" required style="margin-top:3px"> Main confirm karta/karti hoon ki mujhe is resource ko share karne ka adhikar hai aur ismein students ki personal/sensitive information nahi hai.</label>
+        <p class="muted" style="font-size:12px;margin:0">Spark plan par file Samadhan mein upload nahi hogi. Aapko Google Drive ka view link dena hoga. Link ko Google Drive mein “Anyone with the link – Viewer” karne par link Samadhan ke bahar bhi khul sakta hai. Sensitive student data share na karein.</p>
+        <button type="submit" id="communityShareSubmitBtn">📤 Submit for Admin Approval</button>
+      </form>
+      <div id="communityShareMyStatus" class="muted" role="status"></div>
+      <div id="communitySharedList"><p class="muted">Shared resources yahan dikhengi.</p></div>
+    </section>
 
     <div class="app-toolbar">
       <input id="searchInput" type="search" placeholder="🔎 Search apps, services or categories...">
@@ -799,7 +829,7 @@ import {
 import {
   getFirestore, doc, getDoc, setDoc, collection,
   getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp,
-  query, orderBy, limit, onSnapshot, runTransaction, writeBatch
+  query, where, orderBy, limit, onSnapshot, runTransaction, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1106,6 +1136,145 @@ function formatDate(timestamp) {
   return timestamp.toDate().toLocaleString("en-IN", {
     dateStyle:"medium", timeStyle:"short"
   });
+}
+
+// COMMUNITY SHARING — Spark-compatible catalogue of explicitly submitted Drive links.
+const COMMUNITY_SETTINGS_REF = doc(db, "communitySettings", "main");
+function communityDriveUrlIsValid(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["drive.google.com", "docs.google.com"].includes(url.hostname);
+  } catch (_) { return false; }
+}
+async function getCommunityEnabled() {
+  const snap = await getDoc(COMMUNITY_SETTINGS_REF);
+  return snap.exists() && snap.data().enabled === true;
+}
+function communityFileCard(item, own = false) {
+  const card = document.createElement("article");
+  card.className = "request";
+  const status = item.status || "pending";
+  card.innerHTML = '<div class="topline"><strong>' + escapeHTML(item.title || "Untitled resource") + '</strong><span class="status ' + (status === "approved" ? "approved" : "pending") + '">' + escapeHTML(status.toUpperCase()) + '</span></div><p class="muted">' + escapeHTML([item.fileType,item.className,item.subject].filter(Boolean).join(" · ") || "Shared resource") + '</p><p>' + escapeHTML(item.description || "") + '</p><p class="muted">Shared by: ' + escapeHTML(item.ownerName || "Samadhan user") + '</p>';
+  if (status === "approved") {
+    const link = document.createElement("a");
+    link.href = item.driveUrl; link.target = "_blank"; link.rel = "noopener noreferrer";
+    link.textContent = "Open shared file ↗"; link.style.cssText = "display:inline-block;margin:5px 0;color:#9fc7ff;font-weight:700";
+    card.appendChild(link);
+  }
+  if (own) {
+    const remove = document.createElement("button"); remove.type = "button"; remove.className = "red small"; remove.textContent = "Remove my submission";
+    remove.addEventListener("click", async () => {
+      if (!confirm("Is shared resource ki Samadhan listing remove kar dein?")) return;
+      try { await deleteDoc(doc(db,"communitySharedFiles",item.id)); await loadCommunitySharing(); }
+      catch (error) { alert("Remove failed: " + error.message); }
+    });
+    card.appendChild(remove);
+  }
+  return card;
+}
+async function loadCommunitySharing() {
+  const status = $("communitySharingStatus"), list = $("communitySharedList"), form = $("communityShareForm");
+  if (!status || !list || !auth.currentUser) return;
+  try {
+    const enabled = await getCommunityEnabled();
+    form.hidden = !enabled;
+    if (!enabled) {
+      status.textContent = "Community Sharing abhi Admin ne OFF rakhi hai. Public directory aur naye submissions band hain.";
+      const ownSnap = await getDocs(query(
+        collection(db,"communitySharedFiles"),
+        where("ownerUid","==",auth.currentUser.uid)
+      ));
+      const ownItems = ownSnap.docs.map(d=>({id:d.id,...d.data()}));
+      list.replaceChildren();
+      if (!ownItems.length) {
+        list.innerHTML = '<p class="muted">Sharing OFF hai. Aapki koi purani submission nahi hai.</p>';
+      } else {
+        ownItems.forEach(item=>list.appendChild(communityFileCard(item,true)));
+      }
+      $("communityShareMyStatus").textContent = ownItems.length
+        ? "Public sharing OFF hai. Aap apni submissions ka status dekh sakte hain aur listing remove kar sakte hain."
+        : "";
+      return;
+    }
+    status.textContent = "Community Sharing ON · Sirf Admin-approved resources yahan directory mein dikhte hain.";
+    const [publicSnap, ownSnap] = await Promise.all([
+      getDocs(query(collection(db,"communitySharedFiles"),where("status","==","approved"))),
+      getDocs(query(collection(db,"communitySharedFiles"),where("ownerUid","==",auth.currentUser.uid)))
+    ]);
+    const ownIds = new Set(ownSnap.docs.map(d=>d.id));
+    const publicItems = publicSnap.docs.map(d=>({id:d.id,...d.data()}));
+    const ownItems = ownSnap.docs.map(d=>({id:d.id,...d.data()}));
+    list.replaceChildren();
+    if (!publicItems.length && !ownItems.length) list.innerHTML = '<p class="muted">Abhi koi resource share nahi hua. Aap pehla contribution kar sakte hain.</p>';
+    publicItems.filter(x=>!ownIds.has(x.id)).forEach(x=>list.appendChild(communityFileCard(x,false)));
+    ownItems.forEach(x=>list.appendChild(communityFileCard(x,true)));
+    $("communityShareMyStatus").textContent = ownItems.length ? "Aapki submissions neeche status ke saath dikh rahi hain. Admin approval ke baad sabhi approved users ko dikhegi." : "";
+  } catch (error) {
+    status.textContent = "Community resources load nahi ho paaye: " + error.message;
+    list.innerHTML = '<p class="muted">Please refresh karein. Agar error continue ho to Admin ko batayein.</p>';
+  }
+}
+async function submitCommunityResource(event) {
+  event.preventDefault();
+  const user = auth.currentUser;
+  if (!user) return;
+  const title=$("communityTitle").value.trim(), driveUrl=$("communityDriveUrl").value.trim();
+  if (!communityDriveUrlIsValid(driveUrl)) { alert("Sirf valid https://drive.google.com ya https://docs.google.com link dein."); return; }
+  if (!$("communityShareConsent").checked) { alert("Sharing declaration confirm karna zaroori hai."); return; }
+  const button=$("communityShareSubmitBtn"); button.disabled=true;
+  try {
+    if (!(await getCommunityEnabled())) throw new Error("Admin ne Community Sharing OFF ki hui hai.");
+    await addDoc(collection(db,"communitySharedFiles"),{
+      ownerUid:user.uid, ownerName:user.displayName || user.email || "Samadhan user",
+      title, fileType:$("communityType").value, className:$("communityClass").value.trim(),
+      subject:$("communitySubject").value.trim(), description:$("communityDescription").value.trim(),
+      driveUrl, status:"pending", createdAt:serverTimestamp()
+    });
+    $("communityShareForm").reset();
+    $("communityShareMyStatus").textContent="Submission Admin approval ke liye bhej di gayi hai.";
+    await loadCommunitySharing();
+  } catch (error) { alert("Submission failed: " + error.message); }
+  finally { button.disabled=false; }
+}
+async function loadCommunityAdmin() {
+  const status=$("communityGlobalStatus"), button=$("communityGlobalToggleBtn"), list=$("communityAdminList");
+  if (!status || auth.currentUser?.uid !== ADMIN_UID) return;
+  try {
+    const enabled=await getCommunityEnabled();
+    status.textContent="Community Sharing: " + (enabled ? "ON" : "OFF");
+    button.textContent=enabled ? "Turn OFF" : "Turn ON";
+    button.className=enabled ? "red small" : "green small";
+    const snap=await getDocs(collection(db,"communitySharedFiles"));
+    const items=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
+    list.replaceChildren();
+    if (!items.length) list.innerHTML='<p class="muted">Abhi koi contribution submit nahi hua.</p>';
+    items.forEach(item=>{
+      const card=communityFileCard(item,false);
+      const actions=document.createElement("div"); actions.className="actions";
+      if (item.status !== "approved") { const approve=document.createElement("button"); approve.type="button"; approve.className="green small"; approve.textContent="Approve"; approve.addEventListener("click",()=>moderateCommunityFile(item.id,"approved")); actions.appendChild(approve); }
+      if (item.status === "approved") { const disable=document.createElement("button"); disable.type="button"; disable.className="red small"; disable.textContent="Disable listing"; disable.addEventListener("click",()=>moderateCommunityFile(item.id,"disabled")); actions.appendChild(disable); }
+      const remove=document.createElement("button"); remove.type="button"; remove.className="red small"; remove.textContent="Remove permanently"; remove.addEventListener("click",()=>removeCommunityFile(item.id)); actions.appendChild(remove);
+      card.appendChild(actions); list.appendChild(card);
+    });
+  } catch(error) { status.textContent="Admin sharing controls unavailable: "+error.message; }
+}
+async function toggleCommunitySharing() {
+  if (auth.currentUser?.uid !== ADMIN_UID) return alert("Administrator access required.");
+  try {
+    const enabled=await getCommunityEnabled();
+    await setDoc(COMMUNITY_SETTINGS_REF,{enabled:!enabled,updatedAt:serverTimestamp(),updatedBy:auth.currentUser.uid},{merge:true});
+    await Promise.all([loadCommunityAdmin(),loadCommunitySharing()]);
+  } catch(error) { alert("Sharing setting update failed: "+error.message); }
+}
+async function moderateCommunityFile(fileId,status) {
+  if (auth.currentUser?.uid !== ADMIN_UID || !["approved","disabled"].includes(status)) return;
+  try { await updateDoc(doc(db,"communitySharedFiles",fileId),{status,moderatedAt:serverTimestamp(),moderatedBy:auth.currentUser.uid}); await loadCommunityAdmin(); await loadCommunitySharing(); }
+  catch(error) { alert("Moderation failed: "+error.message); }
+}
+async function removeCommunityFile(fileId) {
+  if (auth.currentUser?.uid !== ADMIN_UID || !confirm("Is resource ko Community Sharing se permanently remove karein?")) return;
+  try { await deleteDoc(doc(db,"communitySharedFiles",fileId)); await loadCommunityAdmin(); await loadCommunitySharing(); }
+  catch(error) { alert("Remove failed: "+error.message); }
 }
 
 function hideAllPanels() {
@@ -1749,6 +1918,9 @@ async function changeRequestStatus(userId, status) {
 }
 
 $("refreshBtn").addEventListener("click", loadAdminRequests);
+$("communityShareForm")?.addEventListener("submit",submitCommunityResource);
+$("refreshCommunityBtn")?.addEventListener("click",loadCommunitySharing);
+$("communityGlobalToggleBtn")?.addEventListener("click",toggleCommunitySharing);
 
 onAuthStateChanged(auth, async user => {
   hideAllPanels();
@@ -1803,6 +1975,8 @@ onAuthStateChanged(auth, async user => {
     await loadSamadhanAnnouncements();
     await loadAdminAnnouncements();
     await loadAdminRequests();
+    await loadCommunityAdmin();
+    await loadCommunitySharing();
     return;
   }
 
@@ -1828,6 +2002,7 @@ onAuthStateChanged(auth, async user => {
       $("chatAdminTools").classList.add("hidden");
       $("samadhanAnnouncementPanel").classList.remove("hidden");
       await loadSamadhanAnnouncements();
+      await loadCommunitySharing();
     }
     if (user) {
       const databaseReady = await refreshOwnDatabaseAccess();
