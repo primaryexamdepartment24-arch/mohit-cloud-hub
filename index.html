@@ -2102,18 +2102,35 @@ async function openAttendanceDrivePicker() {
   if (!folderId) throw new Error("पहले Save Your Data में अपना Google Drive connect करें।");
   const token = await getAttendanceDriveToken();
   driveAccessToken = token;
-  // Do not enumerate folder contents with drive.file: that scope may not list files
-  // uploaded manually before the user selected them in Google Picker. Let the user
-  // navigate their own Drive and explicitly pick the spreadsheet instead.
+  // Resolve the app-created Student Data folder so Picker opens there directly.
+  // The app-created folder is accessible with drive.file; file contents remain
+  // selected through Picker so manually uploaded spreadsheets are still supported.
+  let studentDataFolderId = null;
+  try {
+    const folderQuery = "'" + folderId + "' in parents and name='Student Data' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+    const folderUrl = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(folderQuery) +
+      "&fields=files(id%2Cname%2CmimeType)&pageSize=10";
+    const folderResponse = await fetch(folderUrl, {headers:{Authorization:"Bearer " + token}});
+    const folderResult = await folderResponse.json();
+    if (folderResponse.ok) {
+      const match = (folderResult.files || []).find(item =>
+        item.name === "Student Data" && item.mimeType === "application/vnd.google-apps.folder");
+      if (match) studentDataFolderId = match.id;
+    }
+  } catch (error) {
+    console.warn("Student Data folder shortcut unavailable; opening KVS Samadhan folder.", error);
+  }
   await new Promise((resolve,reject) => {
     if (window.google?.picker) return resolve();
     if (!window.gapi?.load) return reject(new Error("Google Picker library उपलब्ध नहीं है।"));
     window.gapi.load("picker", {callback:resolve, onerror:()=>reject(new Error("Google Picker load नहीं हुआ।"))});
   });
   const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
-    .setIncludeFolders(true)
+    .setIncludeFolders(!studentDataFolderId)
     .setSelectFolderEnabled(false)
     .setMimeTypes("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/vnd.google-apps.spreadsheet");
+  if (studentDataFolderId) view.setParent(studentDataFolderId);
+  else view.setParent(folderId);
   let picker = null;
   const closePickerOverlay = () => {
     if (picker) picker.setVisible(false);
@@ -2149,7 +2166,7 @@ async function openAttendanceDrivePicker() {
 
   // Use the official Google Picker visibility API; Picker instances do not expose toUri().
   picker.setVisible(true);
-  status.textContent = "Google Drive file picker खुल रहा है… My Drive → KVS Samadhan → Student Data में जाकर class Excel चुनें।";
+  status.textContent = studentDataFolderId ? "Student Data folder खुल रहा है… अपनी class Excel file चुनें।" : "KVS Samadhan folder खुल रहा है… Student Data folder खोलकर class Excel चुनें।";
 }
 async function importAttendanceStudentFile(file, token) {
   const status = $("attendanceDriveFileStatus");
