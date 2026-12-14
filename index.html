@@ -844,6 +844,9 @@ body:has(.utility-panel[open]){overflow:hidden}
 <footer>Samadhan · Your Digital Solution Hub</footer>
 
 <style id="samadhan-compact-dashboard-styles">
+  /* The original side stack is empty after the functional panels are moved into the flow. */
+  #accountPanels{grid-template-columns:minmax(0,1fr)!important}
+  #accountPanels>.account-side-stack{display:none!important}
   /* Compact mobile-first dashboard: existing functional panels are re-ordered, not rebuilt. */
   #dashboardFlow{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}
   #dashboardFlow>#adminPanel{margin:0;padding:10px;border-radius:12px}
