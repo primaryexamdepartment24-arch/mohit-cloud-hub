@@ -235,7 +235,7 @@ service cloud.firestore {
         && request.resource.data.slotIndex is int
         && request.resource.data.slotIndex >= 0
         && request.resource.data.slotIndex < 100
-        && slotId == "slot_" + (request.resource.data.slotIndex < 10 ? "0" : "") + request.resource.data.slotIndex
+        && slotId == "slot_" + (request.resource.data.slotIndex < 10 ? "0" : "") + string(request.resource.data.slotIndex)
         && request.resource.data.sequence == stateAfter.lastSequence
         && request.resource.data.slotIndex == (stateAfter.nextSlot + 99) % 100
         && request.resource.data.text is string
