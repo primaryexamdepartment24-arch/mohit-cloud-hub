@@ -830,7 +830,7 @@ body:has(.utility-panel[open]){overflow:hidden}
     </section>
     <details class="utility-panel" id="attendanceModule">
       <summary class="utility-summary">📝 SAMAGAM Attendance Helper</summary>
-      <p class="muted">Connect your own Google Drive, select the class Excel file from KVS Samadhan / Student Data, and load student names and roll numbers. Default status is Present; absent roll numbers are marked Leave. This helper does not log in to SAMAGAM or submit attendance.</p>
+      <p class="muted">Connect your own Google Drive, select the class Excel file from KVS Samadhan / Student Data, and load student names and roll numbers. Default status is Present; students entered in Student on Leave are marked Leave. This helper does not log in to SAMAGAM or submit attendance.</p>
       <div class="request">
         <div class="actions" style="margin:10px 0;align-items:center">
           <button type="button" id="selectAttendanceDriveFile" class="green">☁️ Load Master Student Excel</button>
@@ -841,32 +841,36 @@ body:has(.utility-panel[open]){overflow:hidden}
         <input id="attClass" value="5B" aria-label="Class">
         <label for="attDate"><strong>Attendance date</strong></label>
         <input id="attDate" type="date">
-        <label for="absentRolls"><strong>Absent roll numbers (Leave)</strong></label>
-        <input id="absentRolls" placeholder="Example: 2, 5, 11">
+        <label for="absentRolls"><strong>Student on Leave</strong></label>
+        <input id="absentRolls" placeholder="Roll numbers of students on leave, e.g. 2, 5, 11">
         <strong>Special cases</strong>
-        <div class="actions" style="margin:6px 0;align-items:end">
-          <div style="flex:1;min-width:150px">
-            <label for="specialStatus"><strong>Select status</strong></label>
-            <select id="specialStatus" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
-              <option value="Absent">Absent (Dark Red)</option>
-              <option value="Leave">Leave (Light Red)</option>
-              <option value="Medical Leave">Medical Leave</option>
-              <option value="O/D">O/D</option>
-              <option value="P.L.">P.L.</option>
-              <option value="Reported Late">Reported Late</option>
-              <option value="Present">Present</option>
-            </select>
+        <div id="specialCaseRows" style="display:grid;gap:10px;margin:8px 0">
+          <div class="special-case-row actions" style="margin:0;align-items:end">
+            <div style="flex:1;min-width:145px">
+              <label><strong>Select status</strong></label>
+              <select class="special-case-status" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+                <option value="Absent">Absent (Dark Red)</option>
+                <option value="Medical Leave">Medical Leave</option>
+                <option value="O/D">O/D</option>
+                <option value="P.L.">P.L.</option>
+                <option value="Reported Late">Reported Late</option>
+                <option value="Present">Present</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:145px">
+              <label><strong>Roll numbers</strong></label>
+              <input class="special-case-rolls" placeholder="Example: 4, 6, 8" inputmode="numeric">
+            </div>
+            <button type="button" class="secondary small remove-special-case" aria-label="Remove this special case">Remove</button>
           </div>
-          <div style="flex:1;min-width:150px">
-            <label for="specialRollNumbers"><strong>Roll numbers</strong></label>
-            <input id="specialRollNumbers" placeholder="Example: 4, 6, 8" inputmode="numeric">
-          </div>
-          <button type="button" id="addSpecialCase" class="secondary">Add</button>
-          <button type="button" id="clearSpecialCases" class="secondary">Clear</button>
+        </div>
+        <div class="actions" style="margin:6px 0">
+          <button type="button" id="addSpecialCase" class="secondary">＋ Add Another Special Case</button>
+          <button type="button" id="clearSpecialCases" class="secondary">Clear All</button>
         </div>
         <input id="specialRolls" type="hidden" value="">
         <p id="specialCaseEntries" class="muted" aria-live="polite">No special cases added.</p>
-        <p class="muted">Choose a status, enter roll numbers, and click Add. Absent cards appear dark red; Leave cards appear light red.</p>
+        <p class="muted">Har row mein alag status chunein aur roll numbers likhein. Absent cards dark red; Leave cards light red honge.</p>
         <div class="actions">
           <button id="buildAttendance" class="green">Create attendance preview</button>
           <button id="copyAttendance" class="secondary" disabled>Copy preview</button>
@@ -915,6 +919,19 @@ body:has(.utility-panel[open]){overflow:hidden}
   #attendancePreview .attendance-student-absent .status.rejected{
     background:#fff;color:#8f2037;border:1px solid #fff;
   }
+  /* Special-case statuses use distinct, readable pastel colours. */
+  #attendancePreview .attendance-student-medical{background:#fff5d9!important;color:#70520b!important;border:2px solid #e8c96e!important}
+  #attendancePreview .attendance-student-medical strong{color:#70520b!important!important}
+  #attendancePreview .attendance-student-od{background:#e8f4ff!important;color:#174d78!important;border:2px solid #91c5ec!important}
+  #attendancePreview .attendance-student-od strong{color:#174d78!important!important}
+  #attendancePreview .attendance-student-pl{background:#f2ecff!important;color:#56358a!important;border:2px solid #c2a9f0!important}
+  #attendancePreview .attendance-student-pl strong{color:#56358a!important!important}
+  #attendancePreview .attendance-student-late{background:#fff0df!important;color:#85430b!important;border:2px solid #edb779!important}
+  #attendancePreview .attendance-student-late strong{color:#85430b!important!important}
+  #attendancePreview .attendance-student-medical .status,
+  #attendancePreview .attendance-student-od .status,
+  #attendancePreview .attendance-student-pl .status,
+  #attendancePreview .attendance-student-late .status{background:#fff9;border:1px solid currentColor;color:inherit}
   #changeAttendanceDriveFile{padding:7px 10px;font-size:11px}
 </style>
 <style id="samadhan-compact-dashboard-styles">
@@ -2305,33 +2322,64 @@ function renderSpecialCaseEntries() {
   const entries = $("specialRolls").value.split(",").map(value => value.trim()).filter(Boolean);
   $("specialCaseEntries").textContent = entries.length ? "Added: " + entries.join(" · ") : "No special cases added.";
 }
-$("addSpecialCase")?.addEventListener("click", () => {
-  const status = $("specialStatus").value;
-  const rawRolls = $("specialRollNumbers").value;
-  const rolls = parseAttendanceRolls(rawRolls);
-  if (!rolls.length) {
-    $("specialCaseEntries").textContent = "Please enter valid roll number(s) from 1 to 500.";
-    $("specialRollNumbers").focus();
-    return;
-  }
-  const existing = $("specialRolls").value.split(",").map(value => value.trim()).filter(Boolean);
-  const additions = rolls.map(roll => roll + ":" + status);
+function addSpecialCaseRow() {
+  const row = document.createElement("div");
+  row.className = "special-case-row actions";
+  row.style.cssText = "margin:0;align-items:end";
+  row.innerHTML = `
+    <div style="flex:1;min-width:145px">
+      <label><strong>Select status</strong></label>
+      <select class="special-case-status" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+        <option value="Absent">Absent (Dark Red)</option>
+        <option value="Medical Leave">Medical Leave</option>
+        <option value="O/D">O/D</option>
+        <option value="P.L.">P.L.</option>
+        <option value="Reported Late">Reported Late</option>
+        <option value="Present">Present</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:145px">
+      <label><strong>Roll numbers</strong></label>
+      <input class="special-case-rolls" placeholder="Example: 4, 6, 8" inputmode="numeric">
+    </div>
+    <button type="button" class="secondary small remove-special-case" aria-label="Remove this special case">Remove</button>`;
+  $("specialCaseRows").appendChild(row);
+}
+function collectSpecialCases() {
   const byRoll = new Map();
-  [...existing, ...additions].forEach(entry => {
-    const match = entry.match(/^(\d+)\s*:\s*(.+)$/);
-    if (match) byRoll.set(String(Number(match[1])), match[2].trim());
+  document.querySelectorAll("#specialCaseRows .special-case-row").forEach(row => {
+    const status = row.querySelector(".special-case-status").value;
+    const rawRolls = row.querySelector(".special-case-rolls").value;
+    const rolls = parseAttendanceRolls(rawRolls);
+    rolls.forEach(roll => byRoll.set(String(roll), status));
   });
-  $("specialRolls").value = [...byRoll].map(([roll, value]) => roll + ":" + value).join(", ");
-  $("specialRollNumbers").value = "";
+  $("specialRolls").value = [...byRoll].map(([roll,status]) => roll + ":" + status).join(", ");
   renderSpecialCaseEntries();
+  return byRoll;
+}
+$("addSpecialCase")?.addEventListener("click", addSpecialCaseRow);
+$("specialCaseRows")?.addEventListener("click", event => {
+  const remove = event.target.closest(".remove-special-case");
+  if (!remove) return;
+  const rows = $("specialCaseRows").querySelectorAll(".special-case-row");
+  if (rows.length === 1) {
+    rows[0].querySelector(".special-case-rolls").value = "";
+    rows[0].querySelector(".special-case-status").value = "Absent";
+  } else {
+    remove.closest(".special-case-row").remove();
+  }
+  collectSpecialCases();
   buildAttendancePreview();
 });
 $("clearSpecialCases")?.addEventListener("click", () => {
+  $("specialCaseRows").innerHTML = "";
+  addSpecialCaseRow();
   $("specialRolls").value = "";
-  $("specialRollNumbers").value = "";
   renderSpecialCaseEntries();
   buildAttendancePreview();
 });
+$("specialCaseRows")?.addEventListener("change", collectSpecialCases);
+$("specialCaseRows")?.addEventListener("input", collectSpecialCases);
 
 function csvCell(value) {
   return '"' + String(value ?? "").replace(/"/g, '""') + '"';
@@ -2700,7 +2748,7 @@ function buildAttendancePreview() {
     "</strong><br>Total: " + attendanceRows.length + " · " + counts.map(([status,count]) => escapeHTML(status) + ": " + count).join(" · ");
   $("attendancePreview").innerHTML =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px">' +
-    attendanceRows.map(row => '<div class="request attendance-student-card' + (row.status === "Leave" ? ' attendance-student-leave' : row.status === "Absent" ? ' attendance-student-absent' : '') + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
+    attendanceRows.map(row => '<div class="request attendance-student-card attendance-student-' + ({"Leave":"leave","Absent":"absent","Medical Leave":"medical","O/D":"od","P.L.":"pl","Reported Late":"late","Present":"present"}[row.status] || "present") + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
     (row.name ? ' · ' + escapeHTML(row.name) : '') + '</strong><br><span class="status ' + (row.status === "Present" ? "approved" : row.status === "Leave" || row.status === "Absent" ? "rejected" : "") +
     '">' + escapeHTML(row.status) + '</span></div>').join("") + '</div>' +
     '<p class="muted">Verify this preview against the SAMAGAM register before entering it in the portal. Nothing has been submitted or saved.</p>';
