@@ -852,9 +852,7 @@ body:has(.utility-panel[open]){overflow:hidden}
                 <option value="Absent">Absent (Dark Red)</option>
                 <option value="Medical Leave">Medical Leave</option>
                 <option value="O/D">O/D</option>
-                <option value="P.L.">P.L.</option>
-                <option value="Reported Late">Reported Late</option>
-                <option value="Present">Present</option>
+                <option value="Late">Late</option>
               </select>
             </div>
             <div style="flex:1;min-width:145px">
@@ -934,15 +932,7 @@ body:has(.utility-panel[open]){overflow:hidden}
   }
   #attendancePreview .request.attendance-student-od strong { color:#174d78 !important; }
 
-  /* P.L.: light purple. */
-  #attendancePreview .request.attendance-student-pl {
-    background:#f2ecff !important;
-    color:#56358a !important;
-    border:2px solid #c2a9f0 !important;
-  }
-  #attendancePreview .request.attendance-student-pl strong { color:#56358a !important; }
-
-  /* Reported Late: light orange. */
+  /* Late: light orange. */
   #attendancePreview .request.attendance-student-late {
     background:#fff0df !important;
     color:#85430b !important;
@@ -952,7 +942,6 @@ body:has(.utility-panel[open]){overflow:hidden}
 
   #attendancePreview .attendance-student-medical .status,
   #attendancePreview .attendance-student-od .status,
-  #attendancePreview .attendance-student-pl .status,
   #attendancePreview .attendance-student-late .status {
     background:#ffffff99 !important;
     border:1px solid currentColor !important;
@@ -2340,7 +2329,7 @@ let importedStudents = [];
 let attendanceSourceStudents = [];
 let attendanceSourceFile = "";
 let attendanceSourceSheet = "";
-const attendanceStatuses = ["Present","Absent","Leave","Medical Leave","O/D","P.L.","Reported Late"];
+const attendanceStatuses = ["Present","Absent","Leave","Medical Leave","O/D","Late"];
 function parseAttendanceRolls(value) {
   return [...new Set((value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 500))];
 }
@@ -2359,9 +2348,7 @@ function addSpecialCaseRow() {
         <option value="Absent">Absent (Dark Red)</option>
         <option value="Medical Leave">Medical Leave</option>
         <option value="O/D">O/D</option>
-        <option value="P.L.">P.L.</option>
-        <option value="Reported Late">Reported Late</option>
-        <option value="Present">Present</option>
+        <option value="Late">Late</option>
       </select>
     </div>
     <div style="flex:1;min-width:145px">
@@ -2774,7 +2761,7 @@ function buildAttendancePreview() {
     "</strong><br>Total: " + attendanceRows.length + " · " + counts.map(([status,count]) => escapeHTML(status) + ": " + count).join(" · ");
   $("attendancePreview").innerHTML =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px">' +
-    attendanceRows.map(row => '<div class="request attendance-student-card attendance-student-' + ({"Leave":"leave","Absent":"absent","Medical Leave":"medical","O/D":"od","P.L.":"pl","Reported Late":"late","Present":"present"}[row.status] || "present") + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
+    attendanceRows.map(row => '<div class="request attendance-student-card attendance-student-' + ({"Leave":"leave","Absent":"absent","Medical Leave":"medical","O/D":"od","Late":"late","Present":"present"}[row.status] || "present") + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
     (row.name ? ' · ' + escapeHTML(row.name) : '') + '</strong><br><span class="status ' + (row.status === "Present" ? "approved" : row.status === "Leave" || row.status === "Absent" ? "rejected" : "") +
     '">' + escapeHTML(row.status) + '</span></div>').join("") + '</div>' +
     '<p class="muted">Verify this preview against the SAMAGAM register before entering it in the portal. Nothing has been submitted or saved.</p>';
@@ -2826,17 +2813,25 @@ $("downloadAttendance")?.addEventListener("click", () => {
     const row = index % rowsPerPage;
     const x = padding + col * cellW;
     const y = 260 + row * rowH;
-    const isPresent = item.status === "Present";
-    ctx.fillStyle = "#ffffff";
+    const statusStyles = {
+      "Present":      { bg:"#ffffff", border:"#cbd5e1", text:"#17243a" },
+      "Leave":        { bg:"#fff0f2", border:"#f0a0ad", text:"#702536" },
+      "Absent":       { bg:"#8f2037", border:"#651326", text:"#ffffff" },
+      "Medical Leave":{ bg:"#fff5d9", border:"#e8c96e", text:"#70520b" },
+      "O/D":          { bg:"#e8f4ff", border:"#91c5ec", text:"#174d78" },
+      "Late":         { bg:"#fff0df", border:"#edb779", text:"#85430b" }
+    };
+    const style = statusStyles[item.status] || statusStyles["Present"];
+    ctx.fillStyle = style.bg;
     ctx.fillRect(x, y, cellW - 14, 82);
-    ctx.strokeStyle = "#cbd5e1";
+    ctx.strokeStyle = style.border;
+    ctx.lineWidth = 2;
     ctx.strokeRect(x, y, cellW - 14, 82);
-    ctx.fillStyle = "#17243a";
+    ctx.fillStyle = style.text;
     ctx.font = "bold 25px Arial";
     ctx.fillText("Roll " + item.roll, x + 18, y + 29);
     ctx.font = "20px Arial";
     ctx.fillText(String(item.name || "").slice(0,24), x + 18, y + 53);
-    ctx.fillStyle = isPresent ? "#087a58" : "#a04425";
     ctx.font = "bold 18px Arial";
     ctx.fillText(item.status, x + 18, y + 75);
   });
