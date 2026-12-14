@@ -204,6 +204,64 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // SHARED PUBLIC CHAT: approved website users only; Admin controls deletion.
+    function canUseSharedChat() {
+      return isAdmin() || (isSignedIn() && hasWebsiteApproval(request.auth.uid));
+    }
+
+    function validChatStateCreate() {
+      return canUseSharedChat()
+        && request.resource.data.keys().hasOnly(["lastSequence", "nextSlot", "updatedAt"])
+        && request.resource.data.lastSequence == 1
+        && request.resource.data.nextSlot == 1
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function validChatStateUpdate() {
+      return canUseSharedChat()
+        && request.resource.data.keys().hasOnly(["lastSequence", "nextSlot", "updatedAt"])
+        && request.resource.data.lastSequence == resource.data.lastSequence + 1
+        && request.resource.data.nextSlot == (resource.data.nextSlot + 1) % 100
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function validChatMessage(slotId) {
+      let stateAfter = getAfter(/databases/$(database)/documents/publicChat/state).data;
+      return canUseSharedChat()
+        && request.resource.data.keys().hasOnly([
+          "slotId", "slotIndex", "sequence", "text", "senderUid", "senderName", "createdAt"
+        ])
+        && request.resource.data.slotId == slotId
+        && request.resource.data.slotIndex is int
+        && request.resource.data.slotIndex >= 0
+        && request.resource.data.slotIndex < 100
+        && slotId == "slot_" + (request.resource.data.slotIndex < 10 ? "0" : "") + request.resource.data.slotIndex
+        && request.resource.data.sequence == stateAfter.lastSequence
+        && request.resource.data.slotIndex == (stateAfter.nextSlot + 99) % 100
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.senderUid == request.auth.uid
+        && request.resource.data.senderName is string
+        && request.resource.data.senderName.size() > 0
+        && request.resource.data.senderName.size() <= 254
+        && request.resource.data.createdAt == request.time;
+    }
+
+    match /publicChat/{stateId} {
+      allow get: if stateId == "state" && canUseSharedChat();
+      allow list: if false;
+      allow create: if stateId == "state" && validChatStateCreate();
+      allow update: if stateId == "state" && validChatStateUpdate();
+      allow delete: if false;
+    }
+
+    match /publicChatMessages/{slotId} {
+      allow get, list: if canUseSharedChat();
+      allow create, update: if validChatMessage(slotId);
+      allow delete: if isAdmin();
+    }
+
     // Explicit fallback deny. Existing specific allow rules remain authoritative.
     match /{document=**} {
       allow read, write: if false;
