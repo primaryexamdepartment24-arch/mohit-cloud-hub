@@ -464,6 +464,7 @@ body:has(.utility-panel[open]){overflow:hidden}
     </details>
     </div>
     <button type="button" class="announcement-admin-toggle db-approvals-shortcut" id="dbApprovalsQuickBtn">🗄️ Database Approvals <span aria-hidden="true">›</span></button>
+    <button type="button" class="announcement-admin-toggle" id="screenProtectionToggleBtn" aria-pressed="false" style="display:block;width:100%;margin-top:8px;text-align:left">🛡️ Screen Protection: OFF</button>
   
           <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
         <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
@@ -944,8 +945,13 @@ body:has(.utility-panel[open]){overflow:hidden}
     new MutationObserver(wrapTicker).observe(display,{childList:true,characterData:true,subtree:true});
     wrapTicker();
   }
-  const notice=byId("samadhanBlurNotice"); let blurTimer=null;
-  const protect=(duration=0)=>{
+  const notice=byId("samadhanBlurNotice");
+  const protectionButton=byId("screenProtectionToggleBtn");
+  const protectionStorageKey="samadhanScreenProtectionEnabled";
+  let protectionEnabled=localStorage.getItem(protectionStorageKey)==="true";
+  let blurTimer=null;
+  const protect=(duration=1500)=>{
+    if(!protectionEnabled) return;
     document.body.classList.add("samadhan-focus-protected");
     if(notice) notice.style.display="flex";
     clearTimeout(blurTimer);
@@ -955,11 +961,25 @@ body:has(.utility-panel[open]){overflow:hidden}
     document.body.classList.remove("samadhan-focus-protected");
     if(notice) notice.style.display="none";
   };
-  window.addEventListener("blur",()=>protect());
-  window.addEventListener("focus",clearProtection);
-  document.addEventListener("visibilitychange",()=>document.hidden?protect():clearProtection());
+  const renderProtectionToggle=()=>{
+    if(!protectionButton) return;
+    protectionButton.textContent=protectionEnabled
+      ?"🛡️ Screen Protection: ON"
+      :"🛡️ Screen Protection: OFF";
+    protectionButton.setAttribute("aria-pressed",String(protectionEnabled));
+  };
+  if(protectionButton){
+    renderProtectionToggle();
+    protectionButton.addEventListener("click",()=>{
+      protectionEnabled=!protectionEnabled;
+      localStorage.setItem(protectionStorageKey,String(protectionEnabled));
+      if(!protectionEnabled) clearProtection();
+      renderProtectionToggle();
+    });
+  }
+  // Only the explicit PrintScreen key is considered; changing tabs/windows never triggers the warning.
   document.addEventListener("keyup",event=>{
-    if(event.key==="PrintScreen"||event.keyCode===44) protect(1500);
+    if(protectionEnabled&&(event.key==="PrintScreen"||event.keyCode===44)) protect(1500);
   });
 })();
 </script>
