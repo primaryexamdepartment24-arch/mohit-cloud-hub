@@ -844,29 +844,34 @@ body:has(.utility-panel[open]){overflow:hidden}
         <label for="absentRolls"><strong>Absent roll numbers (Leave)</strong></label>
         <input id="absentRolls" placeholder="Example: 2, 5, 11">
         <strong>Special cases</strong>
-        <div class="actions" style="margin:6px 0;align-items:end">
-          <div style="flex:1;min-width:150px">
-            <label for="specialStatus"><strong>Select status</strong></label>
-            <select id="specialStatus" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
-              <option value="Absent">Absent (Dark Red)</option>
-              <option value="Leave">Leave (Light Red)</option>
-              <option value="Medical Leave">Medical Leave</option>
-              <option value="O/D">O/D</option>
-              <option value="P.L.">P.L.</option>
-              <option value="Reported Late">Reported Late</option>
-              <option value="Present">Present</option>
-            </select>
+        <div id="specialCaseRows" style="display:grid;gap:10px;margin:8px 0">
+          <div class="special-case-row actions" style="margin:0;align-items:end">
+            <div style="flex:1;min-width:145px">
+              <label><strong>Select status</strong></label>
+              <select class="special-case-status" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+                <option value="Absent">Absent (Dark Red)</option>
+                <option value="Leave">Leave (Light Red)</option>
+                <option value="Medical Leave">Medical Leave</option>
+                <option value="O/D">O/D</option>
+                <option value="P.L.">P.L.</option>
+                <option value="Reported Late">Reported Late</option>
+                <option value="Present">Present</option>
+              </select>
+            </div>
+            <div style="flex:1;min-width:145px">
+              <label><strong>Roll numbers</strong></label>
+              <input class="special-case-rolls" placeholder="Example: 4, 6, 8" inputmode="numeric">
+            </div>
+            <button type="button" class="secondary small remove-special-case" aria-label="Remove this special case">Remove</button>
           </div>
-          <div style="flex:1;min-width:150px">
-            <label for="specialRollNumbers"><strong>Roll numbers</strong></label>
-            <input id="specialRollNumbers" placeholder="Example: 4, 6, 8" inputmode="numeric">
-          </div>
-          <button type="button" id="addSpecialCase" class="secondary">Add</button>
-          <button type="button" id="clearSpecialCases" class="secondary">Clear</button>
+        </div>
+        <div class="actions" style="margin:6px 0">
+          <button type="button" id="addSpecialCase" class="secondary">＋ Add Another Special Case</button>
+          <button type="button" id="clearSpecialCases" class="secondary">Clear All</button>
         </div>
         <input id="specialRolls" type="hidden" value="">
         <p id="specialCaseEntries" class="muted" aria-live="polite">No special cases added.</p>
-        <p class="muted">Choose a status, enter roll numbers, and click Add. Absent cards appear dark red; Leave cards appear light red.</p>
+        <p class="muted">Har row mein alag status chunein aur roll numbers likhein. Absent cards dark red; Leave cards light red honge.</p>
         <div class="actions">
           <button id="buildAttendance" class="green">Create attendance preview</button>
           <button id="copyAttendance" class="secondary" disabled>Copy preview</button>
@@ -2305,33 +2310,65 @@ function renderSpecialCaseEntries() {
   const entries = $("specialRolls").value.split(",").map(value => value.trim()).filter(Boolean);
   $("specialCaseEntries").textContent = entries.length ? "Added: " + entries.join(" · ") : "No special cases added.";
 }
-$("addSpecialCase")?.addEventListener("click", () => {
-  const status = $("specialStatus").value;
-  const rawRolls = $("specialRollNumbers").value;
-  const rolls = parseAttendanceRolls(rawRolls);
-  if (!rolls.length) {
-    $("specialCaseEntries").textContent = "Please enter valid roll number(s) from 1 to 500.";
-    $("specialRollNumbers").focus();
-    return;
-  }
-  const existing = $("specialRolls").value.split(",").map(value => value.trim()).filter(Boolean);
-  const additions = rolls.map(roll => roll + ":" + status);
+function addSpecialCaseRow() {
+  const row = document.createElement("div");
+  row.className = "special-case-row actions";
+  row.style.cssText = "margin:0;align-items:end";
+  row.innerHTML = `
+    <div style="flex:1;min-width:145px">
+      <label><strong>Select status</strong></label>
+      <select class="special-case-status" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+        <option value="Absent">Absent (Dark Red)</option>
+        <option value="Leave">Leave (Light Red)</option>
+        <option value="Medical Leave">Medical Leave</option>
+        <option value="O/D">O/D</option>
+        <option value="P.L.">P.L.</option>
+        <option value="Reported Late">Reported Late</option>
+        <option value="Present">Present</option>
+      </select>
+    </div>
+    <div style="flex:1;min-width:145px">
+      <label><strong>Roll numbers</strong></label>
+      <input class="special-case-rolls" placeholder="Example: 4, 6, 8" inputmode="numeric">
+    </div>
+    <button type="button" class="secondary small remove-special-case" aria-label="Remove this special case">Remove</button>`;
+  $("specialCaseRows").appendChild(row);
+}
+function collectSpecialCases() {
   const byRoll = new Map();
-  [...existing, ...additions].forEach(entry => {
-    const match = entry.match(/^(\d+)\s*:\s*(.+)$/);
-    if (match) byRoll.set(String(Number(match[1])), match[2].trim());
+  document.querySelectorAll("#specialCaseRows .special-case-row").forEach(row => {
+    const status = row.querySelector(".special-case-status").value;
+    const rawRolls = row.querySelector(".special-case-rolls").value;
+    const rolls = parseAttendanceRolls(rawRolls);
+    rolls.forEach(roll => byRoll.set(String(roll), status));
   });
-  $("specialRolls").value = [...byRoll].map(([roll, value]) => roll + ":" + value).join(", ");
-  $("specialRollNumbers").value = "";
+  $("specialRolls").value = [...byRoll].map(([roll,status]) => roll + ":" + status).join(", ");
   renderSpecialCaseEntries();
+  return byRoll;
+}
+$("addSpecialCase")?.addEventListener("click", addSpecialCaseRow);
+$("specialCaseRows")?.addEventListener("click", event => {
+  const remove = event.target.closest(".remove-special-case");
+  if (!remove) return;
+  const rows = $("specialCaseRows").querySelectorAll(".special-case-row");
+  if (rows.length === 1) {
+    rows[0].querySelector(".special-case-rolls").value = "";
+    rows[0].querySelector(".special-case-status").value = "Absent";
+  } else {
+    remove.closest(".special-case-row").remove();
+  }
+  collectSpecialCases();
   buildAttendancePreview();
 });
 $("clearSpecialCases")?.addEventListener("click", () => {
+  $("specialCaseRows").innerHTML = "";
+  addSpecialCaseRow();
   $("specialRolls").value = "";
-  $("specialRollNumbers").value = "";
   renderSpecialCaseEntries();
   buildAttendancePreview();
 });
+$("specialCaseRows")?.addEventListener("change", collectSpecialCases);
+$("specialCaseRows")?.addEventListener("input", collectSpecialCases);
 
 function csvCell(value) {
   return '"' + String(value ?? "").replace(/"/g, '""') + '"';
