@@ -951,7 +951,8 @@ body:has(.utility-panel[open]){overflow:hidden}
   if(account && admin && apps){
     const flow=document.createElement("div"); flow.id="dashboardFlow";
     account.insertAdjacentElement("afterend",flow);
-    [admin,apps].forEach(node=>flow.appendChild(node));
+    const announcement=byId("samadhanAnnouncementPanel");
+    [admin,announcement,apps].filter(Boolean).forEach(node=>flow.appendChild(node));
     admin.classList.add("dashboard-compact");
   }
   if(chat && chat.parentElement!==document.body) document.body.appendChild(chat);
