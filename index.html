@@ -1806,6 +1806,21 @@ onAuthStateChanged(auth, async user => {
   }
 
   try {
+    // Automatically create a pending website-access request for a newly signed-in non-admin.
+    // This uses the same accessRequests document and fields as the existing Request Access button.
+    if (!isAdmin) {
+      const requestRef = doc(db, "accessRequests", user.uid);
+      const existingRequest = await getDoc(requestRef);
+      if (!existingRequest.exists()) {
+        await setDoc(requestRef, {
+          name: user.displayName || "Google User",
+          email: user.email || "",
+          status: "pending",
+          databaseStatus: "pending",
+          createdAt: serverTimestamp()
+        });
+      }
+    }
     await checkUserAccess(user);
     if (user && $("approvedArea").classList.contains("hidden") === false) {
       $("sharedChatPanel").classList.remove("hidden");
