@@ -2135,9 +2135,10 @@ async function openAttendanceDrivePicker() {
 async function importAttendanceStudentFile(file, token) {
   const status = $("attendanceDriveFileStatus");
   await loadScriptOnce("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","sheetjs-attendance");
-  const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media", {
-    headers:{Authorization:"Bearer " + token}
-  });
+  const downloadUrl = file.mimeType === "application/vnd.google-apps.spreadsheet"
+    ? "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "/export?mimeType=application%2Fvnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    : "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media";
+  const response = await fetch(downloadUrl, {headers:{Authorization:"Bearer " + token}});
   if (!response.ok) {
     const error = await response.json().catch(()=>({}));
     throw new Error(error.error?.message || "Drive file download failed (HTTP " + response.status + ").");
