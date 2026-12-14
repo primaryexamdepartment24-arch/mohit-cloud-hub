@@ -257,13 +257,24 @@ body{padding-bottom:24px!important}
 .announcement-admin-item{padding:9px 11px;border-radius:10px;background:#0c1728;border:1px solid #2e4562;font-size:13px;line-height:1.5}
 @media(max-width:520px){#samadhanAnnouncementPanel{padding:14px}.announcement-display{font-size:14px;min-height:78px}.announcement-admin .topline{align-items:stretch}.announcement-admin .topline button{width:100%}}
 
-/* Samadhan Charcha: roomy expandable chat */
+/* Samadhan Charcha: compact card that opens as a true fixed overlay */
 #sharedChatPanel{margin:14px 0;background:#111d30;border:1px solid #344d70;border-radius:16px;padding:15px}
 #sharedChatContent{margin-top:12px}
-#sharedChatMessages{height:min(76vh,720px);min-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
+#sharedChatMessages{height:min(58dvh,560px);min-height:220px;max-height:560px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
 .admin-account-actions{display:flex;justify-content:flex-end;border-top:1px solid #344761;margin-top:16px;padding-top:13px}
 #chatToggleBtn{min-width:116px}
-@media(max-width:520px){#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
+#sharedChatPanel.chat-overlay-open{
+  position:fixed!important;z-index:10060!important;top:50%!important;left:50%!important;
+  transform:translate(-50%,-50%)!important;width:min(94vw,680px)!important;
+  max-height:90dvh!important;overflow-y:auto!important;margin:0!important;
+  padding:15px!important;border:1px solid #6684ad!important;border-radius:18px!important;
+  background:#142239!important;box-shadow:0 0 0 100vmax rgba(2,7,16,.78),0 22px 70px #000c!important;
+}
+body.chat-overlay-active{overflow:hidden!important;overscroll-behavior:none}
+@media(max-width:520px){
+  #sharedChatPanel.chat-overlay-open{width:calc(100vw - 24px)!important;max-height:88dvh!important;padding:12px!important}
+  #sharedChatPanel.chat-overlay-open #sharedChatMessages{height:48dvh;min-height:180px;max-height:48dvh}
+}
 .chat-message{padding:9px 11px;background:#1b2d47;border:1px solid #344d70;border-radius:11px;overflow-wrap:anywhere}
 .chat-message .chat-meta{display:flex;justify-content:space-between;gap:8px;color:#a9bad2;font-size:11px;margin-bottom:5px}
 .chat-message .chat-body{white-space:pre-wrap;font-size:14px;line-height:1.45}
@@ -1085,6 +1096,11 @@ function formatDate(timestamp) {
 
 function hideAllPanels() {
   stopChatListener();
+  $("sharedChatPanel").classList.remove("chat-overlay-open");
+  document.body.classList.remove("chat-overlay-active");
+  $("sharedChatContent").classList.add("hidden");
+  $("chatToggleBtn").textContent = "Charcha kholen";
+  $("chatToggleBtn").setAttribute("aria-expanded","false");
   ["loginPanel","userPanel","adminPanel","appsPanel","sharedChatPanel"].forEach(id =>
     $(id).classList.add("hidden")
   );
@@ -1201,8 +1217,10 @@ async function openSharedChat() {
   if (chatIsOpen || !auth.currentUser) return;
   chatIsOpen = true;
   $("sharedChatPanel").classList.remove("hidden");
+  $("sharedChatPanel").classList.add("chat-overlay-open");
+  document.body.classList.add("chat-overlay-active");
   $("sharedChatContent").classList.remove("hidden");
-  $("chatToggleBtn").textContent = "Charcha band karein";
+  $("chatToggleBtn").textContent = "Chat band karein ✕";
   $("chatToggleBtn").setAttribute("aria-expanded","true");
   $("sharedChatMessages").innerHTML = '<p class="muted">Messages load ho rahe hain...</p>';
   try {
@@ -1262,8 +1280,11 @@ async function clearSharedChat() {
 $("chatToggleBtn").addEventListener("click", async () => {
   if (chatIsOpen) {
     stopChatListener();
+    $("sharedChatPanel").classList.remove("chat-overlay-open");
+    document.body.classList.remove("chat-overlay-active");
     $("sharedChatContent").classList.add("hidden");
-    $("chatToggleBtn").textContent = "Open chat";
+    $("chatToggleBtn").textContent = "Charcha kholen";
+    $("chatToggleBtn").setAttribute("aria-expanded","false");
     $("sharedChatStatus").textContent = "Chat band hai; live updates ruk gaye hain.";
   } else {
     await openSharedChat();
