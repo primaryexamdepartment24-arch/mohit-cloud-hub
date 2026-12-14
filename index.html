@@ -864,7 +864,7 @@ body:has(.utility-panel[open]){overflow:hidden}
 <footer>Samadhan · Your Digital Solution Hub</footer>
 
 <style id="samadhan-attendance-preview-polish">
-  /* Keep every student tile white for clear, consistent name readability. */
+  /* Present/other student tiles remain clean white. */
   #attendancePreview .attendance-student-card{
     background:#fff!important;
     color:#172338!important;
@@ -872,15 +872,27 @@ body:has(.utility-panel[open]){overflow:hidden}
     box-shadow:0 2px 8px #0002;
   }
   #attendancePreview .attendance-student-card strong{color:#172338!important}
-  /* Leave/Absent stays identifiable through its red outline and red status pill. */
+  /* Leave: light red, so names remain easy to read. */
   #attendancePreview .attendance-student-leave{
-    background:#fff!important;
-    border:2px solid #e45b70!important;
-    box-shadow:inset 3px 0 0 #e45b70,0 2px 8px #0002;
+    background:#fff0f2!important;
+    color:#702536!important;
+    border:2px solid #f0a0ad!important;
+    box-shadow:inset 3px 0 0 #e8798c,0 2px 8px #0002;
   }
-  #attendancePreview .attendance-student-leave strong{color:#172338!important}
+  #attendancePreview .attendance-student-leave strong{color:#702536!important}
   #attendancePreview .attendance-student-leave .status.rejected{
-    background:#a92f47;color:#fff;border:1px solid #c6536b;
+    background:#f7c4cc;color:#76283a;border:1px solid #e99aa8;
+  }
+  /* Absent: a clearly separate dark-red tile with white text. */
+  #attendancePreview .attendance-student-absent{
+    background:#8f2037!important;
+    color:#fff!important;
+    border:2px solid #651326!important;
+    box-shadow:inset 3px 0 0 #4f0d1d,0 2px 8px #0003;
+  }
+  #attendancePreview .attendance-student-absent strong{color:#fff!important}
+  #attendancePreview .attendance-student-absent .status.rejected{
+    background:#fff;color:#8f2037;border:1px solid #fff;
   }
   #changeAttendanceDriveFile{padding:7px 10px;font-size:11px}
 </style>
@@ -2614,7 +2626,7 @@ function buildAttendancePreview() {
     "</strong><br>Total: " + attendanceRows.length + " · " + counts.map(([status,count]) => escapeHTML(status) + ": " + count).join(" · ");
   $("attendancePreview").innerHTML =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px">' +
-    attendanceRows.map(row => '<div class="request attendance-student-card' + (row.status === "Leave" || row.status === "Absent" ? ' attendance-student-leave' : '') + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
+    attendanceRows.map(row => '<div class="request attendance-student-card' + (row.status === "Leave" ? ' attendance-student-leave' : row.status === "Absent" ? ' attendance-student-absent' : '') + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
     (row.name ? ' · ' + escapeHTML(row.name) : '') + '</strong><br><span class="status ' + (row.status === "Present" ? "approved" : row.status === "Leave" || row.status === "Absent" ? "rejected" : "") +
     '">' + escapeHTML(row.status) + '</span></div>').join("") + '</div>' +
     '<p class="muted">Verify this preview against the SAMAGAM register before entering it in the portal. Nothing has been submitted or saved.</p>';
