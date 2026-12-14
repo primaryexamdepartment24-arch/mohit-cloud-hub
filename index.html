@@ -366,6 +366,25 @@ body{padding-bottom:24px!important}
     <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
   </section>
 
+
+  <!-- Hidden compatibility nodes keep existing private-database code isolated without showing its old tile. -->
+  <div id="legacyDatabaseCompatibility" hidden aria-hidden="true">
+    <button type="button" id="saveYourDataBtn"></button><div id="saveYourDataInfo" hidden></div>
+    <p id="databaseSignInHint"></p>
+    <div id="databaseAccessArea" class="hidden">
+      <p id="databaseAccessStatus"></p>
+      <div id="driveConnectionPanel">
+        <button type="button" id="connectDriveBtn"></button><p id="driveConnectionStatus"></p>
+        <button type="button" id="disconnectDriveBtn" hidden></button>
+      </div>
+      <div id="permanentDatabaseManager" hidden>
+        <form id="permanentRecordForm"><input id="permanentRecordTitle"><textarea id="permanentRecordContent"></textarea><button type="submit" id="savePermanentRecordBtn"></button><p id="permanentRecordStatus"></p></form>
+        <button type="button" id="refreshPermanentRecordsBtn"></button><div id="permanentRecordsList"></div>
+      </div>
+      <div id="databasePermissionList"></div>
+    </div>
+  </div>
+
   <section class="panel hidden" id="appsPanel">
     <div class="topline">
       <h2>🚀 My Applications</h2>
