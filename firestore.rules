@@ -228,7 +228,10 @@ service cloud.firestore {
     }
     match /communitySharedFiles/{fileId} {
       allow get, list: if isAdmin()
-        || (canViewCommunityDirectory() && (resource.data.status == "approved" || resource.data.ownerUid == request.auth.uid));
+        || (canUseSharedChat() && (
+          resource.data.ownerUid == request.auth.uid
+          || (communitySharingEnabled() && resource.data.status == "approved")
+        ));
       allow create: if canViewCommunityDirectory()
         && validCommunitySubmission(request.resource.data, request.auth.uid);
       allow update: if isAdmin()
