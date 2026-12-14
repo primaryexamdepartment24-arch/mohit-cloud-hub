@@ -843,9 +843,30 @@ body:has(.utility-panel[open]){overflow:hidden}
         <input id="attDate" type="date">
         <label for="absentRolls"><strong>Absent roll numbers (Leave)</strong></label>
         <input id="absentRolls" placeholder="Example: 2, 5, 11">
-        <label for="specialRolls"><strong>Special cases (roll:status)</strong></label>
-        <input id="specialRolls" placeholder="Example: Absent:4,6 or 4:Medical Leave, 8:O/D">
-        <p class="muted">Special statuses: Present, Absent, Leave, Medical Leave, O/D, P.L., Reported Late. Format: roll:status, separated by commas.</p>
+        <strong>Special cases</strong>
+        <div class="actions" style="margin:6px 0;align-items:end">
+          <div style="flex:1;min-width:150px">
+            <label for="specialStatus"><strong>Select status</strong></label>
+            <select id="specialStatus" style="width:100%;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--text)">
+              <option value="Absent">Absent (Dark Red)</option>
+              <option value="Leave">Leave (Light Red)</option>
+              <option value="Medical Leave">Medical Leave</option>
+              <option value="O/D">O/D</option>
+              <option value="P.L.">P.L.</option>
+              <option value="Reported Late">Reported Late</option>
+              <option value="Present">Present</option>
+            </select>
+          </div>
+          <div style="flex:1;min-width:150px">
+            <label for="specialRollNumbers"><strong>Roll numbers</strong></label>
+            <input id="specialRollNumbers" placeholder="Example: 4, 6, 8" inputmode="numeric">
+          </div>
+          <button type="button" id="addSpecialCase" class="secondary">Add</button>
+          <button type="button" id="clearSpecialCases" class="secondary">Clear</button>
+        </div>
+        <input id="specialRolls" type="hidden" value="">
+        <p id="specialCaseEntries" class="muted" aria-live="polite">No special cases added.</p>
+        <p class="muted">Choose a status, enter roll numbers, and click Add. Absent cards appear dark red; Leave cards appear light red.</p>
         <div class="actions">
           <button id="buildAttendance" class="green">Create attendance preview</button>
           <button id="copyAttendance" class="secondary" disabled>Copy preview</button>
@@ -2280,6 +2301,38 @@ const attendanceStatuses = ["Present","Absent","Leave","Medical Leave","O/D","P.
 function parseAttendanceRolls(value) {
   return [...new Set((value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 500))];
 }
+function renderSpecialCaseEntries() {
+  const entries = $("specialRolls").value.split(",").map(value => value.trim()).filter(Boolean);
+  $("specialCaseEntries").textContent = entries.length ? "Added: " + entries.join(" · ") : "No special cases added.";
+}
+$("addSpecialCase")?.addEventListener("click", () => {
+  const status = $("specialStatus").value;
+  const rawRolls = $("specialRollNumbers").value;
+  const rolls = parseAttendanceRolls(rawRolls);
+  if (!rolls.length) {
+    $("specialCaseEntries").textContent = "Please enter valid roll number(s) from 1 to 500.";
+    $("specialRollNumbers").focus();
+    return;
+  }
+  const existing = $("specialRolls").value.split(",").map(value => value.trim()).filter(Boolean);
+  const additions = rolls.map(roll => roll + ":" + status);
+  const byRoll = new Map();
+  [...existing, ...additions].forEach(entry => {
+    const match = entry.match(/^(\d+)\s*:\s*(.+)$/);
+    if (match) byRoll.set(String(Number(match[1])), match[2].trim());
+  });
+  $("specialRolls").value = [...byRoll].map(([roll, value]) => roll + ":" + value).join(", ");
+  $("specialRollNumbers").value = "";
+  renderSpecialCaseEntries();
+  buildAttendancePreview();
+});
+$("clearSpecialCases")?.addEventListener("click", () => {
+  $("specialRolls").value = "";
+  $("specialRollNumbers").value = "";
+  renderSpecialCaseEntries();
+  buildAttendancePreview();
+});
+
 function csvCell(value) {
   return '"' + String(value ?? "").replace(/"/g, '""') + '"';
 }
