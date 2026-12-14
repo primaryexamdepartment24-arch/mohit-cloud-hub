@@ -238,9 +238,10 @@ footer{padding:15px 12px 22px}
 /* Bottom navigation removed: normal page footer spacing */
 body{padding-bottom:24px!important}
 
-/* Keep the official Google Picker modal above all Samadhan app panels and overlays. */
-.picker-dialog-bg{z-index:20000!important}
-.picker-dialog{z-index:20001!important}
+/* Temporarily lower only competing Samadhan overlays while the Attendance Helper's
+   Google Picker is open. The original overlay state is restored on close/cancel. */
+body.attendance-picker-open .db-modal{z-index:1!important}
+body.attendance-picker-open #sharedChatPanel.chat-overlay-open{z-index:1!important}
 
 .db-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,8,18,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.db-modal.hidden{display:none}.db-modal-card{width:min(100%,680px);max-height:90vh;overflow:auto;background:#111b2d;border:1px solid #344761;border-radius:18px;padding:17px;box-shadow:0 20px 70px #0009}.db-modal-card #permanentDatabaseManager{display:block!important}
 
@@ -2136,8 +2137,50 @@ async function openAttendanceDrivePicker() {
   if (studentDataFolderId) view.setParent(studentDataFolderId);
   else view.setParent(folderId);
   let picker = null;
+  let pickerLayerObserver = null;
+  const pickerLayerOriginals = new Map();
+  const liftAttendancePickerLayer = () => {
+    // Google Picker creates its dialog/iframe dynamically. Raise the actual
+    // generated layer and its wrappers, rather than relying on stylesheet
+    // selectors that may not match the generated iframe structure.
+    document.querySelectorAll(".picker-dialog-bg,.picker-dialog,iframe[src*='docs.google.com']")
+      .forEach(element => {
+        let node = element;
+        while (node && node !== document.body) {
+          if (!pickerLayerOriginals.has(node)) {
+            pickerLayerOriginals.set(node, {
+              value: node.style.getPropertyValue("z-index"),
+              priority: node.style.getPropertyPriority("z-index")
+            });
+          }
+          node.style.setProperty("z-index", "2147483647", "important");
+          node = node.parentElement;
+        }
+      });
+  };
+  const restoreAttendancePickerLayer = () => {
+    if (pickerLayerObserver) {
+      pickerLayerObserver.disconnect();
+      pickerLayerObserver = null;
+    }
+    pickerLayerOriginals.forEach((original, element) => {
+      if (original.value) element.style.setProperty("z-index", original.value, original.priority);
+      else element.style.removeProperty("z-index");
+    });
+    pickerLayerOriginals.clear();
+    document.body.classList.remove("attendance-picker-open");
+  };
+  const activateAttendancePickerLayer = () => {
+    document.body.classList.add("attendance-picker-open");
+    liftAttendancePickerLayer();
+    pickerLayerObserver = new MutationObserver(liftAttendancePickerLayer);
+    pickerLayerObserver.observe(document.body, {
+      childList: true, subtree: true, attributes: true, attributeFilter: ["class", "src"]
+    });
+  };
   const closePickerOverlay = () => {
     if (picker) picker.setVisible(false);
+    restoreAttendancePickerLayer();
   };
   picker = new google.picker.PickerBuilder()
     .setAppId(firebaseConfig.messagingSenderId)
@@ -2168,8 +2211,14 @@ async function openAttendanceDrivePicker() {
     })
     .build();
 
-  // Use the official Google Picker visibility API; Picker instances do not expose toUri().
-  picker.setVisible(true);
+  // Use Google's supported visible Picker API; manage only this helper's modal layer.
+  activateAttendancePickerLayer();
+  try {
+    picker.setVisible(true);
+  } catch (error) {
+    restoreAttendancePickerLayer();
+    throw error;
+  }
   status.textContent = studentDataFolderId ? "Student Data folder खुल रहा है… अपनी class Excel file चुनें।" : "KVS Samadhan folder खुल रहा है… Student Data folder खोलकर class Excel चुनें।";
 }
 async function importAttendanceStudentFile(file, token) {
