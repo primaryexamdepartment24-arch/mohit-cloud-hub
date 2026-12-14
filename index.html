@@ -369,22 +369,7 @@ body{padding-bottom:24px!important}
 
 
 
-  <!-- Hidden compatibility nodes keep existing private-database code isolated without showing its old tile. -->
-  <div id="legacyDatabaseCompatibility" hidden aria-hidden="true">
-    <button type="button" id="saveYourDataBtn"></button><div id="saveYourDataInfo" hidden></div>
-    <p id="databaseSignInHint"></p>
-    <div id="databaseAccessArea" class="hidden">
-      <p id="databaseAccessStatus"></p>
-      <div id="driveConnectionPanel">
-        <button type="button" id="connectDriveBtn"></button><p id="driveConnectionStatus"></p>
-        <button type="button" id="disconnectDriveBtn" hidden></button>
-      </div>
-      <div id="permanentDatabaseManager" hidden>
-        <form id="permanentRecordForm"><input id="permanentRecordTitle"><textarea id="permanentRecordContent"></textarea><button type="submit" id="savePermanentRecordBtn"></button><p id="permanentRecordStatus"></p></form>
-        <button type="button" id="refreshPermanentRecordsBtn"></button><div id="permanentRecordsList"></div>
-      </div>
-      <div id="databasePermissionList"></div>
-    </div>
+v>
   </div>
 
   <section class="panel hidden" id="appsPanel">
@@ -423,6 +408,43 @@ body{padding-bottom:24px!important}
         <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
       </a>
     </section>
+    <section class="daily-launch" id="saveYourDataLaunch" aria-label="Permanent database">
+      <button class="app" type="button" id="saveYourDataBtn" aria-expanded="false" aria-controls="saveYourDataInfo" style="width:100%;text-align:left;color:inherit;cursor:pointer">
+        <span class="emoji">🗄️</span><span><strong>Permanent Database</strong><small>Your secure personal storage · Open and manage saved records</small></span>
+        <span style="margin-left:auto;font-size:18px">›</span>
+      </button>
+      <div id="saveYourDataInfo" hidden style="margin:10px 4px 4px;padding:14px;border:1px solid var(--border,#344761);border-radius:14px;background:var(--panel,#111b2d)">
+        <div id="databaseAccessArea" class="hidden">
+          <div class="topline" style="gap:10px;align-items:center">
+            <strong>🗄️ Your private storage</strong>
+            <span class="muted" style="font-size:12px">Only your account</span>
+          </div>
+          <p class="muted" id="databaseAccessStatus" style="margin:8px 0 12px">Checking database permission...</p>
+          <div id="driveConnectionPanel" class="request" style="margin-top:18px">
+              <strong>☁️ Google Drive connection</strong>
+              <p class="muted" style="margin:6px 0 10px">Connect your Google Drive. Samadhan will ask before creating a dedicated KVS Samadhan folder in the My Drive root.</p>
+              <p class="muted" style="margin:6px 0 10px"></p>
+              <button type="button" id="connectDriveBtn" style="margin-top:10px">Connect Google Drive</button>
+              <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
+              <button type="button" id="disconnectDriveBtn" class="secondary small" hidden>Disconnect this Drive</button>
+            </div>
+            <div id="permanentDatabaseManager" hidden>
+            <form id="permanentRecordForm" class="request" style="margin-top:10px">
+              <label for="permanentRecordTitle">Record title</label>
+              <input id="permanentRecordTitle" maxlength="120" required placeholder="e.g. December attendance notes">
+              <label for="permanentRecordContent" style="display:block;margin-top:10px">Details / text data</label>
+              <textarea id="permanentRecordContent" rows="5" maxlength="20000" required placeholder="Write or paste information to keep..."></textarea>
+              <button type="submit" id="savePermanentRecordBtn">Save permanently</button>
+              <p class="muted" id="permanentRecordStatus" aria-live="polite"></p>
+            </form>
+            <div class="topline" style="margin-top:18px"><strong>Saved records</strong><button type="button" class="secondary small" id="refreshPermanentRecordsBtn">↻ Refresh</button></div>
+            <div id="permanentRecordsList"><p class="muted">Loading your records...</p></div>
+          </div>
+        </div>
+        <p id="databaseSignInHint" class="muted" style="margin:0">Sign in to open your private permanent database.</p>
+      </div>
+    </section>
+
     <h2 class="section-heading categories-heading">Categories</h2>
     <div class="category-launch-grid" id="categoryLaunchGrid">
 <details class="category" data-category="Finance">
