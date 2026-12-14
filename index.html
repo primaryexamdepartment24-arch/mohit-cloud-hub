@@ -2114,12 +2114,11 @@ async function openAttendanceDrivePicker() {
     .setIncludeFolders(true)
     .setSelectFolderEnabled(false)
     .setMimeTypes("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv,application/vnd.google-apps.spreadsheet");
-  let pickerOverlay = null;
+  let picker = null;
   const closePickerOverlay = () => {
-    if (pickerOverlay) pickerOverlay.remove();
-    pickerOverlay = null;
+    if (picker) picker.setVisible(false);
   };
-  const picker = new google.picker.PickerBuilder()
+  picker = new google.picker.PickerBuilder()
     .setAppId(firebaseConfig.messagingSenderId)
     .setDeveloperKey("AIzaSyCqWNDhZm69MlOHj3c-e6F_fOj0wZU7KVc")
     .setOAuthToken(token)
@@ -2148,37 +2147,8 @@ async function openAttendanceDrivePicker() {
     })
     .build();
 
-  // Render the official Picker URI inside our own fixed dialog. This avoids
-  // relying on the Picker's internally-created overlay, which can be hidden
-  // behind page-level overlays or browser layout layers.
-  pickerOverlay = document.createElement("div");
-  pickerOverlay.setAttribute("role", "dialog");
-  pickerOverlay.setAttribute("aria-modal", "true");
-  pickerOverlay.setAttribute("aria-label", "Select student Excel from Google Drive");
-  pickerOverlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:rgba(3,8,18,.82);display:flex;align-items:center;justify-content:center;padding:12px;";
-  const pickerPanel = document.createElement("div");
-  pickerPanel.style.cssText = "width:min(100%,1050px);height:min(88vh,720px);background:#fff;border-radius:12px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 70px #000b;";
-  const pickerHeader = document.createElement("div");
-  pickerHeader.style.cssText = "height:44px;flex:0 0 44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#142239;color:#fff;font:600 14px Arial,sans-serif;";
-  const pickerHeading = document.createElement("span");
-  pickerHeading.textContent = "KVS Samadhan · Select Student Excel";
-  const pickerClose = document.createElement("button");
-  pickerClose.type = "button";
-  pickerClose.textContent = "Close ✕";
-  pickerClose.style.cssText = "border:0;border-radius:7px;padding:7px 11px;background:#314765;color:#fff;cursor:pointer;font-weight:600;";
-  pickerClose.addEventListener("click", () => {
-    closePickerOverlay();
-    status.textContent = "File selection closed. कोई data import नहीं हुआ।";
-  });
-  pickerHeader.append(pickerHeading, pickerClose);
-  const pickerFrame = document.createElement("iframe");
-  pickerFrame.title = "Google Drive file picker";
-  pickerFrame.allow = "clipboard-read; clipboard-write";
-  pickerFrame.style.cssText = "display:block;flex:1;width:100%;height:calc(100% - 44px);border:0;background:#fff;";
-  pickerFrame.src = picker.toUri().toString();
-  pickerPanel.append(pickerHeader, pickerFrame);
-  pickerOverlay.appendChild(pickerPanel);
-  document.body.appendChild(pickerOverlay);
+  // Use the official Google Picker visibility API; Picker instances do not expose toUri().
+  picker.setVisible(true);
   status.textContent = "Google Drive file picker खुल रहा है… My Drive → KVS Samadhan → Student Data में जाकर class Excel चुनें।";
 }
 async function importAttendanceStudentFile(file, token) {
