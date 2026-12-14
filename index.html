@@ -295,11 +295,13 @@ body{padding-bottom:24px!important}
     </div>
 
     <section id="sharedChatPanel" class="hidden">
-      <div class="topline"><div><h3>💬 Common Chat</h3><p class="muted">All approved Samadhan users · Latest 100 messages</p></div><button type="button" class="secondary small" id="chatRefreshBtn">↻ Refresh</button></div>
-      <div id="sharedChatMessages" aria-live="polite"><p class="muted">Chat kholne par messages load honge.</p></div>
-      <div id="sharedChatComposer"><textarea id="sharedChatInput" class="workspace-area" maxlength="500" rows="2" placeholder="Apna message likhein (500 characters tak)"></textarea><button type="button" id="sharedChatSendBtn">Send</button></div>
-      <div id="sharedChatStatus" class="muted" role="status"></div>
-      <div id="chatAdminTools" class="chat-admin-tools hidden"><button type="button" class="red small" id="chatClearAllBtn">🗑 Clear entire chat</button></div>
+      <div class="topline"><div><h3>💬 Common Chat</h3><p class="muted">All approved Samadhan users · Latest 100 messages</p></div><button type="button" class="secondary small" id="chatToggleBtn">Open chat</button></div>
+      <div id="sharedChatContent" class="hidden">
+        <div id="sharedChatMessages" aria-live="polite"><p class="muted">Chat kholne par messages load honge.</p></div>
+        <div id="sharedChatComposer"><textarea id="sharedChatInput" class="workspace-area" maxlength="500" rows="2" placeholder="Apna message likhein (500 characters tak)"></textarea><button type="button" id="sharedChatSendBtn">Send</button></div>
+        <div id="sharedChatStatus" class="muted" role="status"></div>
+        <div id="chatAdminTools" class="chat-admin-tools hidden"><button type="button" class="red small" id="chatClearAllBtn">🗑 Clear entire chat</button></div>
+      </div>
     </section>
   </section>
 
@@ -1002,7 +1004,8 @@ function formatDate(timestamp) {
 }
 
 function hideAllPanels() {
-  ["loginPanel","userPanel","adminPanel","appsPanel"].forEach(id =>
+  stopChatListener();
+  ["loginPanel","userPanel","adminPanel","appsPanel","sharedChatPanel"].forEach(id =>
     $(id).classList.add("hidden")
   );
 }
@@ -1118,6 +1121,8 @@ async function openSharedChat() {
   if (chatIsOpen || !auth.currentUser) return;
   chatIsOpen = true;
   $("sharedChatPanel").classList.remove("hidden");
+  $("sharedChatContent").classList.remove("hidden");
+  $("chatToggleBtn").textContent = "Close chat";
   $("sharedChatMessages").innerHTML = '<p class="muted">Messages load ho rahe hain...</p>';
   try {
     const messagesQuery = query(CHAT_MESSAGES_REF, orderBy("sequence","desc"), limit(CHAT_SLOT_COUNT));
@@ -1173,9 +1178,15 @@ async function clearSharedChat() {
     $("sharedChatStatus").textContent = "Chat clear nahi hui: " + error.message;
   } finally { button.disabled = false; }
 }
-$("chatRefreshBtn").addEventListener("click", async () => {
-  if (!chatIsOpen) await openSharedChat();
-  else { $("sharedChatStatus").textContent = "Live updates active hain."; }
+$("chatToggleBtn").addEventListener("click", async () => {
+  if (chatIsOpen) {
+    stopChatListener();
+    $("sharedChatContent").classList.add("hidden");
+    $("chatToggleBtn").textContent = "Open chat";
+    $("sharedChatStatus").textContent = "Chat band hai; live updates ruk gaye hain.";
+  } else {
+    await openSharedChat();
+  }
 });
 $("sharedChatSendBtn").addEventListener("click",sendSharedChatMessage);
 $("sharedChatInput").addEventListener("keydown",event => {
@@ -1579,17 +1590,15 @@ onAuthStateChanged(auth, async user => {
     }
     $("sharedChatPanel").classList.remove("hidden");
     $("chatAdminTools").classList.remove("hidden");
-    await openSharedChat();
     await loadAdminRequests();
     return;
   }
 
   try {
     await checkUserAccess(user);
-    if (user && !$("requestArea").classList.contains("hidden") === false) {
+    if (user && $("approvedArea").classList.contains("hidden") === false) {
       $("sharedChatPanel").classList.remove("hidden");
       $("chatAdminTools").classList.add("hidden");
-      await openSharedChat();
     }
     if (user) {
       const databaseReady = await refreshOwnDatabaseAccess();
