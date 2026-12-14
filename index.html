@@ -938,11 +938,11 @@ body:has(.utility-panel[open]){overflow:hidden}
 <script>
 (function(){
   const byId=id=>document.getElementById(id);
-  const account=byId("accountPanels"), admin=byId("adminPanel"), sandesh=byId("samadhanAnnouncementPanel"), apps=byId("appsPanel"), chat=byId("sharedChatPanel");
-  if(account && admin && sandesh && apps){
+  const account=byId("accountPanels"), admin=byId("adminPanel"), apps=byId("appsPanel"), chat=byId("sharedChatPanel");
+  if(account && admin && apps){
     const flow=document.createElement("div"); flow.id="dashboardFlow";
     account.insertAdjacentElement("afterend",flow);
-    [admin,sandesh,apps].forEach(node=>flow.appendChild(node));
+    [admin,apps].forEach(node=>flow.appendChild(node));
     admin.classList.add("dashboard-compact");
   }
   if(chat && chat.parentElement!==document.body) document.body.appendChild(chat);
@@ -2177,7 +2177,6 @@ onAuthStateChanged(auth, async user => {
     }
     $("sharedChatPanel").classList.remove("hidden");
     $("chatAdminTools").classList.remove("hidden");
-    $("samadhanAnnouncementPanel").classList.remove("hidden");
     await loadSamadhanAnnouncements();
     await loadAdminAnnouncements();
     await loadAdminRequests();
@@ -2206,8 +2205,7 @@ onAuthStateChanged(auth, async user => {
     if (user && $("approvedArea").classList.contains("hidden") === false) {
       $("sharedChatPanel").classList.remove("hidden");
       $("chatAdminTools").classList.add("hidden");
-      $("samadhanAnnouncementPanel").classList.remove("hidden");
-      await loadSamadhanAnnouncements();
+        await loadSamadhanAnnouncements();
       await loadCommunitySharing();
     }
     if (user) {
