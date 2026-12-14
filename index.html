@@ -305,8 +305,9 @@ body.chat-overlay-active{overflow:hidden!important;overscroll-behavior:none}
 #accountPanels>.account-user-stack{grid-column:1;grid-row:1}
 #accountPanels>.account-side-stack{grid-column:2;grid-row:1}
 #accountPanels>.account-user-stack>#userPanel,
-#accountPanels>.account-user-stack>#samadhanAnnouncementPanel,
 #accountPanels>.account-side-stack>#adminPanel{width:100%;margin:0;min-width:0}
+#accountPanels>.account-side-stack>#samadhanAnnouncementPanel{width:min(100%,88%);align-self:center;margin:0;min-width:0}
+@media(max-width:620px){#accountPanels>.account-side-stack>#samadhanAnnouncementPanel{width:94%}}
 @media(max-width:620px){
   #accountPanels{grid-template-columns:minmax(0,1fr)}
   #accountPanels>.account-user-stack,
@@ -409,11 +410,6 @@ body:has(.utility-panel[open]){overflow:hidden}
     </section>
   </section>
 
-  <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
-    <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
-    <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
-    <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
-  </section>
   </div>
 
   <div class="account-side-stack">
@@ -457,7 +453,11 @@ body:has(.utility-panel[open]){overflow:hidden}
   </section>
 
 
-  </div>
+  <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
+    <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
+    <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
+    <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
+  </section>
 
   </div>
 
