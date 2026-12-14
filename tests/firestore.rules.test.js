@@ -319,6 +319,7 @@ describe("Firestore security rules", () => {
 
   it("prevents owners from approving their own shared resource and Admin can disable it", async () => {
     await seedUser(USER_A);
+    await seedUser(USER_B);
     await testEnv.withSecurityRulesDisabled(async context => {
       const db = context.firestore();
       await setDoc(doc(db, "communitySettings", "main"), { enabled: true, updatedAt: new Date(), updatedBy: ADMIN_UID });
@@ -334,7 +335,9 @@ describe("Firestore security rules", () => {
     await assertSucceeds(updateDoc(doc(adminDb, "communitySharedFiles", "resource1"), {
       status: "disabled", moderatedAt: serverTimestamp(), moderatedBy: ADMIN_UID
     }));
-    await assertFails(getDoc(doc(userDb, "communitySharedFiles", "resource1")));
+    const otherUserDb = testEnv.authenticatedContext(USER_B, auth(USER_B)).firestore();
+    await assertFails(getDoc(doc(otherUserDb, "communitySharedFiles", "resource1")));
+    await assertSucceeds(getDoc(doc(userDb, "communitySharedFiles", "resource1"))); // Owner can still see own moderation status.
   });
 
   it("blocks community submissions and directory reads when Admin turns sharing OFF", async () => {
