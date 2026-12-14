@@ -273,19 +273,47 @@ body{padding-bottom:24px!important}
 #sharedChatStatus{min-height:18px;margin-top:7px}
 .chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
-/* Pin announcement below the admin dashboard on desktop; stack on narrow screens */
-#accountPanels>#samadhanAnnouncementPanel{
-  grid-column:2!important;
-  grid-row:2!important;
-  margin:0!important;
-  align-self:start;
-}
+/* Keep the right-side dashboard and announcement in their own vertical stack */
+#accountPanels{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+#accountPanels>.account-side-stack{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:12px;min-width:0}
+#accountPanels>.account-side-stack>#adminPanel,
+#accountPanels>.account-side-stack>#samadhanAnnouncementPanel{width:100%;margin:0;min-width:0}
 @media(max-width:620px){
-  #accountPanels>#samadhanAnnouncementPanel{
-    grid-column:1!important;
-    grid-row:auto!important;
-  }
+  #accountPanels{grid-template-columns:minmax(0,1fr)}
+  #accountPanels>.account-side-stack{grid-column:1;grid-row:auto}
 }
+
+/* Open accordions as centered overlays so the page behind never shifts */
+.account-options[open],
+.dashboard-dropdown[open],
+.announcement-admin-dropdown[open],
+.category[open],
+.utility-panel[open]{
+  position:fixed!important;
+  z-index:10020!important;
+  top:50%!important;
+  left:50%!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(92vw,720px)!important;
+  max-height:86dvh!important;
+  overflow:auto!important;
+  margin:0!important;
+  padding:14px!important;
+  border:1px solid #526b8d!important;
+  border-radius:16px!important;
+  background:#142239!important;
+  box-shadow:0 0 0 100vmax rgba(2,7,16,.76),0 20px 70px #000b!important;
+}
+.account-options[open]>.admin-account-actions,
+.dashboard-dropdown[open]>.dashboard-dropdown-content,
+.announcement-admin-dropdown[open]>.announcement-admin,
+.category[open]>:not(summary),
+.utility-panel[open]>:not(summary){position:relative}
+body:has(.account-options[open]),
+body:has(.dashboard-dropdown[open]),
+body:has(.announcement-admin-dropdown[open]),
+body:has(.category[open]),
+body:has(.utility-panel[open]){overflow:hidden}
 #adminPanel>.announcement-admin-dropdown{margin-top:12px}
 #adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:7px 10px;border:1px solid #3b5271;border-radius:9px;background:#1a2a42;color:#e8f0ff;font-size:12px;font-weight:700}
 #adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle::-webkit-details-marker{display:none}
@@ -350,6 +378,7 @@ body{padding-bottom:24px!important}
     </section>
   </section>
 
+  <div class="account-side-stack">
   <section class="panel hidden" id="adminPanel">
     <details class="dashboard-dropdown">
       <summary class="dashboard-summary">
@@ -385,14 +414,8 @@ body{padding-bottom:24px!important}
     <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
     <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
   </section>
-
   </div>
 
-
-
-
-
-v>
   </div>
 
   <section class="panel hidden" id="appsPanel">
