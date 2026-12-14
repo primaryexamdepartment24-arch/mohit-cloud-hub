@@ -2239,6 +2239,9 @@ if (attendanceDateInput) {
 }
 let attendanceRows = [];
 let importedStudents = [];
+let attendanceSourceStudents = [];
+let attendanceSourceFile = "";
+let attendanceSourceSheet = "";
 const attendanceStatuses = ["Present","Absent","Leave","Medical Leave","O/D","P.L.","Reported Late"];
 function parseAttendanceRolls(value) {
   return [...new Set((value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 500))];
@@ -2418,9 +2421,6 @@ async function importAttendanceStudentFile(file, token) {
   const lastNameHeaders = new Set(["lastname","studentlastname","उपनाम"]);
   const classHeaders = new Set(["class","classname","कक्षा"]);
   const sectionHeaders = new Set(["section","सेक्शन","अनुभाग"]);
-  const classMatch = file.name.match(/(?:^|[^a-z0-9])([1-9]|1[0-2])\s*([a-z])(?:[^a-z0-9]|$)/i);
-  let targetClass = classMatch ? classMatch[1] + classMatch[2].toUpperCase() : String($("attClass").value || "").trim().toUpperCase();
-  const target = targetClass.match(/^(1[0-2]|[1-9])\s*([A-Z])$/);
   const sheets = [];
   for (const sheetName of workbook.SheetNames) {
     const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:"",raw:false});
@@ -2455,26 +2455,67 @@ async function importAttendanceStudentFile(file, token) {
     return {roll:cleanCell(row[chosen.rollCol]),name:full || composed,
       classValue:chosen.classCol>=0 ? cleanCell(row[chosen.classCol]) : "",
       sectionValue:chosen.sectionCol>=0 ? cleanCell(row[chosen.sectionCol]) : ""};
-  }).filter(s => s.roll && s.name && validRoll(s.roll) && !rollHeaders.has(normalize(s.roll)));
-  let roster = parsed;
-  if (target && parsed.some(s => s.classValue && s.sectionValue)) {
-    const matching = parsed.filter(s => s.classValue.replace(/[^0-9]/g,"")===target[1] && s.sectionValue.toUpperCase()===target[2]);
-    if (matching.length) roster = matching;
-  } else if (targetClass) {
-    const inferred = parsed.filter(s => s.classValue && s.sectionValue &&
-      s.classValue.replace(/[^0-9]/g,"")===targetClass.match(/^(1[0-2]|[1-9])/)[1] &&
-      s.sectionValue.toUpperCase()===targetClass.slice(-1));
-    if (inferred.length) roster = inferred;
-  }
-  const unique = new Map();
-  roster.forEach(student => { if (!unique.has(student.roll)) unique.set(student.roll,{roll:student.roll,name:student.name}); });
-  importedStudents = [...unique.values()].sort((a,b) => Number(a.roll)-Number(b.roll));
-  if (!importedStudents.length) throw new Error("SAMAGAM sheet मिली, लेकिन चुनी गई class/section के Roll No. और Full Name वाले records नहीं मिले।");
-  if (targetClass) $("attClass").value = targetClass;
-  status.textContent = "Loaded " + importedStudents.length + " students from " + file.name + " · " + chosen.sheetName + ".";
+  }).filter(s => s.name && (!s.roll || validRoll(s.roll)) && !rollHeaders.has(normalize(s.roll)));
+  attendanceSourceStudents = parsed;
+  attendanceSourceFile = file.name;
+  attendanceSourceSheet = chosen.sheetName;
+  const filterInfo = applyAttendanceClassFilter();
+  status.textContent = "Loaded " + importedStudents.length + " students for Class " + $("attClass").value.trim().toUpperCase() +
+    " from " + file.name + " · " + chosen.sheetName + "." +
+    (filterInfo.missingRollCount ? " Warning: " + filterInfo.missingRollCount + " student(s) have Roll No. 0/blank in the master file." : "");
   $("attendanceSummary").textContent = "SAMAGAM student list loaded successfully. Attendance preview तैयार है।";
   buildAttendancePreview();
 }
+function applyAttendanceClassFilter() {
+  const classText = String($("attClass").value || "").trim().toUpperCase().replace(/\s+/g,"");
+  const target = classText.match(/^(1[0-2]|[1-9])([A-Z])$/);
+  importedStudents = [];
+  if (!target) throw new Error("Class सही format में लिखें, जैसे 4A, 5B या 12C।");
+  const hasClassSection = attendanceSourceStudents.some(student => student.classValue && student.sectionValue);
+  const roster = hasClassSection
+    ? attendanceSourceStudents.filter(student =>
+        student.classValue.replace(/[^0-9]/g,"") === target[1] &&
+        student.sectionValue.toUpperCase() === target[2])
+    : attendanceSourceStudents;
+  if (!roster.length) throw new Error("Master Excel में Class " + classText + " के records नहीं मिले।");
+  const unique = new Map();
+  let missingRollCount = 0;
+  roster.forEach((student,index) => {
+    const missingRoll = !student.roll || student.roll === "0";
+    if (missingRoll) missingRollCount++;
+    const key = missingRoll ? "missing-" + index : student.roll;
+    if (!unique.has(key)) unique.set(key,{
+      roll: missingRoll ? "—" : student.roll,
+      name: student.name,
+      missingRoll
+    });
+  });
+  importedStudents = [...unique.values()].sort((a,b) =>
+    (a.missingRoll ? 1 : 0) - (b.missingRoll ? 1 : 0) ||
+    (a.missingRoll ? 0 : Number(a.roll)-Number(b.roll)));
+  if (!importedStudents.length) throw new Error("Class " + classText + " के लिए usable student records नहीं मिले।");
+  return {missingRollCount};
+}
+$("attClass")?.addEventListener("change", () => {
+  if (!attendanceSourceStudents.length) return;
+  const status = $("attendanceDriveFileStatus");
+  try {
+    const filterInfo = applyAttendanceClassFilter();
+    status.textContent = "Class " + $("attClass").value.trim().toUpperCase() + " refreshed from " +
+      attendanceSourceFile + " · " + attendanceSourceSheet + "." +
+      (filterInfo.missingRollCount ? " Warning: " + filterInfo.missingRollCount + " student(s) have Roll No. 0/blank in the master file." : "");
+    $("attendanceSummary").textContent = "Class " + $("attClass").value.trim().toUpperCase() + " की student list refresh हो गई।";
+    buildAttendancePreview();
+  } catch (error) {
+    importedStudents = [];
+    attendanceRows = [];
+    status.textContent = error.message;
+    $("attendanceSummary").textContent = error.message;
+    $("attendancePreview").innerHTML = "";
+    $("copyAttendance").disabled = true;
+    $("downloadAttendance").disabled = true;
+  }
+});
 $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("selectAttendanceDriveFile");
   button.disabled = true;
@@ -2484,6 +2525,13 @@ $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   finally { button.disabled = false; }
 });
 function buildAttendancePreview() {
+  if (!importedStudents.length && attendanceSourceStudents.length) {
+    attendanceRows = [];
+    $("attendancePreview").innerHTML = "";
+    $("copyAttendance").disabled = true;
+    $("downloadAttendance").disabled = true;
+    return;
+  }
   if (!importedStudents.length) {
     $("attendanceDriveFileStatus").textContent = "No Excel selected — showing the old 40-roll preview. Select your class Excel to load names.";
   }
