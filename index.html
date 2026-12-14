@@ -240,9 +240,13 @@ body{padding-bottom:24px!important}
 
 .db-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,8,18,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.db-modal.hidden{display:none}.db-modal-card{width:min(100%,680px);max-height:90vh;overflow:auto;background:#111b2d;border:1px solid #344761;border-radius:18px;padding:17px;box-shadow:0 20px 70px #0009}.db-modal-card #permanentDatabaseManager{display:block!important}
 
-/* Lightweight shared text chat */
+/* Samadhan Charcha: roomy expandable chat */
 #sharedChatPanel{margin:14px 0;background:#111d30;border:1px solid #344d70;border-radius:16px;padding:15px}
-#sharedChatMessages{height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:8px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
+#sharedChatContent{margin-top:12px}
+#sharedChatMessages{height:min(58vh,520px);min-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
+.admin-account-actions{display:flex;justify-content:flex-end;border-top:1px solid #344761;margin-top:16px;padding-top:13px}
+#chatToggleBtn{min-width:116px}
+@media(max-width:520px){#sharedChatMessages{height:55vh;min-height:320px;max-height:560px}}
 .chat-message{padding:9px 11px;background:#1b2d47;border:1px solid #344d70;border-radius:11px;overflow-wrap:anywhere}
 .chat-message .chat-meta{display:flex;justify-content:space-between;gap:8px;color:#a9bad2;font-size:11px;margin-bottom:5px}
 .chat-message .chat-body{white-space:pre-wrap;font-size:14px;line-height:1.45}
@@ -277,7 +281,6 @@ body{padding-bottom:24px!important}
         <h2 id="welcomeText">Welcome</h2>
         <p class="muted" id="userEmail"></p>
       </div>
-      <button class="secondary small" id="logoutBtn">Sign out</button>
     </div>
 
     <div id="requestArea" class="hidden">
@@ -295,7 +298,7 @@ body{padding-bottom:24px!important}
     </div>
 
     <section id="sharedChatPanel" class="hidden">
-      <div class="topline"><div><h3>💬 Common Chat</h3><p class="muted">All approved Samadhan users · Latest 100 messages</p></div><button type="button" class="secondary small" id="chatToggleBtn">Open chat</button></div>
+      <div class="topline"><div><h3>💬 Samadhan Charcha</h3><p class="muted">Sabhi approved users · Latest 100 messages</p></div><button type="button" class="secondary small" id="chatToggleBtn" aria-expanded="false">Charcha kholen</button></div>
       <div id="sharedChatContent" class="hidden">
         <div id="sharedChatMessages" aria-live="polite"><p class="muted">Chat kholne par messages load honge.</p></div>
         <div id="sharedChatComposer"><textarea id="sharedChatInput" class="workspace-area" maxlength="500" rows="2" placeholder="Apna message likhein (500 characters tak)"></textarea><button type="button" id="sharedChatSendBtn">Send</button></div>
@@ -322,6 +325,7 @@ body{padding-bottom:24px!important}
         <div id="requestList">
           <p class="muted">Loading requests...</p>
         </div>
+        <div class="admin-account-actions"><button class="secondary small" id="logoutBtn">↪ Sign out</button></div>
       </div>
     </details>
   </section>
@@ -1122,7 +1126,8 @@ async function openSharedChat() {
   chatIsOpen = true;
   $("sharedChatPanel").classList.remove("hidden");
   $("sharedChatContent").classList.remove("hidden");
-  $("chatToggleBtn").textContent = "Close chat";
+  $("chatToggleBtn").textContent = "Charcha band karein";
+  $("chatToggleBtn").setAttribute("aria-expanded","true");
   $("sharedChatMessages").innerHTML = '<p class="muted">Messages load ho rahe hain...</p>';
   try {
     const messagesQuery = query(CHAT_MESSAGES_REF, orderBy("sequence","desc"), limit(CHAT_SLOT_COUNT));
