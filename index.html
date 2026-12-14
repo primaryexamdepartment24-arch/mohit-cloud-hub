@@ -844,7 +844,7 @@ body:has(.utility-panel[open]){overflow:hidden}
         <label for="absentRolls"><strong>Absent roll numbers (Leave)</strong></label>
         <input id="absentRolls" placeholder="Example: 2, 5, 11">
         <label for="specialRolls"><strong>Special cases (roll:status)</strong></label>
-        <input id="specialRolls" placeholder="Example: 4:Medical Leave, 8:O/D">
+        <input id="specialRolls" placeholder="Example: Absent:4,6 or 4:Medical Leave, 8:O/D">
         <p class="muted">Special statuses: Present, Absent, Leave, Medical Leave, O/D, P.L., Reported Late. Format: roll:status, separated by commas.</p>
         <div class="actions">
           <button id="buildAttendance" class="green">Create attendance preview</button>
@@ -2607,19 +2607,40 @@ function buildAttendancePreview() {
   const special = new Map();
   const specialText = $("specialRolls").value.trim();
   if (specialText) {
-    specialText.split(",").forEach(entry => {
-      const match = entry.trim().match(/^(\d+)\s*:\s*(.+)$/);
-      if (!match) return;
-      const roll = Number(match[1]);
-      const status = attendanceStatuses.find(s => s.toLowerCase() === match[2].trim().toLowerCase());
-      if (status) special.set(String(roll), status);
+    let carriedStatus = "";
+    specialText.split(/[,;\n]+/).map(entry => entry.trim()).filter(Boolean).forEach(entry => {
+      // Accept both "4:Absent" and the convenient "Absent:4,6" format.
+      const rollFirst = entry.match(/^(\d+(?:\.0+)?)\s*:\s*(.+)$/);
+      if (rollFirst) {
+        const status = attendanceStatuses.find(s => s.toLowerCase() === rollFirst[2].trim().toLowerCase());
+        if (status) special.set(String(Number(rollFirst[1])), status);
+        carriedStatus = "";
+        return;
+      }
+      const statusFirst = entry.match(/^([^:]+)\s*:\s*(.*)$/);
+      if (statusFirst) {
+        const status = attendanceStatuses.find(s => s.toLowerCase() === statusFirst[1].trim().toLowerCase());
+        if (status) {
+          carriedStatus = status;
+          (statusFirst[2].match(/\d+(?:\.0+)?/g) || []).forEach(value => special.set(String(Number(value)), status));
+        } else {
+          carriedStatus = "";
+        }
+        return;
+      }
+      if (carriedStatus && /^\d+(?:\.0+)?$/.test(entry)) {
+        special.set(String(Number(entry)), carriedStatus);
+      }
     });
   }
   const roster = importedStudents.length ? importedStudents : Array.from({length:40},(_,i)=>({roll:String(i+1),name:""}));
-  attendanceRows = roster.map(student => ({
-    roll:student.roll, name:student.name,
-    status:special.get(String(student.roll)) || (absent.includes(Number(student.roll)) ? "Leave" : "Present")
-  }));
+  attendanceRows = roster.map(student => {
+    const normalizedRoll = String(Number(String(student.roll).trim()));
+    return {
+      roll:student.roll, name:student.name,
+      status:special.get(normalizedRoll) || (absent.includes(Number(student.roll)) ? "Leave" : "Present")
+    };
+  });
   const counts = attendanceStatuses.map(status => [status, attendanceRows.filter(r => r.status === status).length]).filter(item => item[1]);
   $("attendanceSummary").innerHTML =
     "<strong>Class " + escapeHTML($("attClass").value || "5B") + " · " + escapeHTML($("attDate").value) +
