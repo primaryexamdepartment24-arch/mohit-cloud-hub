@@ -240,13 +240,30 @@ body{padding-bottom:24px!important}
 
 .db-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,8,18,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.db-modal.hidden{display:none}.db-modal-card{width:min(100%,680px);max-height:90vh;overflow:auto;background:#111b2d;border:1px solid #344761;border-radius:18px;padding:17px;box-shadow:0 20px 70px #0009}.db-modal-card #permanentDatabaseManager{display:block!important}
 
+
+/* Samadhan Sandesh announcement strip */
+#samadhanAnnouncementPanel{margin:14px 0 20px;padding:17px 19px;background:linear-gradient(115deg,#203957,#172940);border:1px solid #527398;border-radius:18px;box-shadow:0 10px 25px #0003}
+.announcement-heading{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.announcement-heading h2{font-size:18px;margin:0 0 4px}
+.announcement-heading p{margin:0}
+.announcement-icon{width:44px;height:44px;display:grid;place-items:center;border-radius:13px;background:#ffffff16;font-size:24px}
+.announcement-display{min-height:68px;display:flex;align-items:center;padding:13px 15px;border-radius:13px;background:#0c1a2c;border:1px solid #3a5878;font-size:15px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.announcement-pagination{display:flex;justify-content:center;gap:6px;margin-top:10px}
+.announcement-dot{width:7px;height:7px;border-radius:50%;background:#60758f}
+.announcement-dot.active{width:20px;border-radius:8px;background:#8bbaff}
+.announcement-admin{margin-top:18px;padding-top:16px;border-top:1px solid #3a4e68}
+.announcement-admin textarea{width:100%;min-height:90px;margin:8px 0;padding:12px;border:1px solid #405a7b;border-radius:12px;background:#101f34;color:#f5f8ff;font:14px/1.5 Arial;resize:vertical}
+.announcement-admin-list{display:grid;gap:7px;margin-top:12px}
+.announcement-admin-item{padding:9px 11px;border-radius:10px;background:#0c1728;border:1px solid #2e4562;font-size:13px;line-height:1.5}
+@media(max-width:520px){#samadhanAnnouncementPanel{padding:14px}.announcement-display{font-size:14px;min-height:78px}.announcement-admin .topline{align-items:stretch}.announcement-admin .topline button{width:100%}}
+
 /* Samadhan Charcha: roomy expandable chat */
 #sharedChatPanel{margin:14px 0;background:#111d30;border:1px solid #344d70;border-radius:16px;padding:15px}
 #sharedChatContent{margin-top:12px}
-#sharedChatMessages{height:min(58vh,520px);min-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
+#sharedChatMessages{height:min(68vh,620px);min-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
 .admin-account-actions{display:flex;justify-content:flex-end;border-top:1px solid #344761;margin-top:16px;padding-top:13px}
 #chatToggleBtn{min-width:116px}
-@media(max-width:520px){#sharedChatMessages{height:55vh;min-height:320px;max-height:560px}}
+@media(max-width:520px){#sharedChatMessages{height:min(68vh,620px);min-height:420px;max-height:620px}}
 .chat-message{padding:9px 11px;background:#1b2d47;border:1px solid #344d70;border-radius:11px;overflow-wrap:anywhere}
 .chat-message .chat-meta{display:flex;justify-content:space-between;gap:8px;color:#a9bad2;font-size:11px;margin-bottom:5px}
 .chat-message .chat-body{white-space:pre-wrap;font-size:14px;line-height:1.45}
@@ -255,7 +272,7 @@ body{padding-bottom:24px!important}
 #sharedChatInput{margin:0;min-height:46px;flex:1;width:0;min-width:0;resize:vertical}
 #sharedChatStatus{min-height:18px;margin-top:7px}
 .chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
-@media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:260px}}
+@media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:min(68vh,620px);min-height:420px;max-height:620px}}
 </style>
 </head>
 
@@ -329,11 +346,25 @@ body{padding-bottom:24px!important}
         <div id="requestList">
           <p class="muted">Loading requests...</p>
         </div>
+        <div class="announcement-admin">
+          <h3>📢 समाधान संदेश प्रबंधित करें</h3>
+          <p class="muted">यहाँ जोड़े गए नवीनतम 5 संदेश सभी स्वीकृत users को क्रम से दिखाई देंगे। छठा संदेश जोड़ने पर सबसे पुराना संदेश अपने-आप हट जाएगा।</p>
+          <textarea id="announcementInput" class="workspace-area" rows="3" maxlength="500" placeholder="अपना नया संदेश लिखें (अधिकतम 500 अक्षर)"></textarea>
+          <div class="topline" style="margin-top:8px"><small class="muted" id="announcementAdminStatus">अभी तक कोई नया संदेश प्रकाशित नहीं हुआ।</small><button type="button" id="publishAnnouncementBtn">संदेश प्रकाशित करें</button></div>
+          <div id="announcementAdminList" class="announcement-admin-list"></div>
+        </div>
       </div>
     </details>
   </section>
 
   </div>
+
+
+  <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
+    <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
+    <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
+    <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
+  </section>
 
   <section class="panel hidden" id="appsPanel">
     <div class="topline">
@@ -370,42 +401,6 @@ body{padding-bottom:24px!important}
       <a class="app" href="https://samagam.kvs.gov.in/login" target="_blank" rel="noopener">
         <span class="emoji">🏫</span><span><strong>KVS SAMAGAM</strong><small>Open your daily school portal · One-tap access</small></span>
       </a>
-    </section>
-    <section class="daily-launch" id="saveYourDataLaunch" aria-label="Permanent database">
-      <button class="app" type="button" id="saveYourDataBtn" aria-expanded="false" aria-controls="saveYourDataInfo" style="width:100%;text-align:left;color:inherit;cursor:pointer">
-        <span class="emoji">🗄️</span><span><strong>Permanent Database</strong><small>Your secure personal storage · Open and manage saved records</small></span>
-        <span style="margin-left:auto;font-size:18px">›</span>
-      </button>
-      <div id="saveYourDataInfo" hidden style="margin:10px 4px 4px;padding:14px;border:1px solid var(--border,#344761);border-radius:14px;background:var(--panel,#111b2d)">
-        <div id="databaseAccessArea" class="hidden">
-          <div class="topline" style="gap:10px;align-items:center">
-            <strong>🗄️ Your private storage</strong>
-            <span class="muted" style="font-size:12px">Only your account</span>
-          </div>
-          <p class="muted" id="databaseAccessStatus" style="margin:8px 0 12px">Checking database permission...</p>
-          <div id="driveConnectionPanel" class="request" style="margin-top:18px">
-              <strong>☁️ Google Drive connection</strong>
-              <p class="muted" style="margin:6px 0 10px">Connect your Google Drive. Samadhan will ask before creating a dedicated KVS Samadhan folder in the My Drive root.</p>
-              <p class="muted" style="margin:6px 0 10px"></p>
-              <button type="button" id="connectDriveBtn" style="margin-top:10px">Connect Google Drive</button>
-              <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
-              <button type="button" id="disconnectDriveBtn" class="secondary small" hidden>Disconnect this Drive</button>
-            </div>
-            <div id="permanentDatabaseManager" hidden>
-            <form id="permanentRecordForm" class="request" style="margin-top:10px">
-              <label for="permanentRecordTitle">Record title</label>
-              <input id="permanentRecordTitle" maxlength="120" required placeholder="e.g. December attendance notes">
-              <label for="permanentRecordContent" style="display:block;margin-top:10px">Details / text data</label>
-              <textarea id="permanentRecordContent" rows="5" maxlength="20000" required placeholder="Write or paste information to keep..."></textarea>
-              <button type="submit" id="savePermanentRecordBtn">Save permanently</button>
-              <p class="muted" id="permanentRecordStatus" aria-live="polite"></p>
-            </form>
-            <div class="topline" style="margin-top:18px"><strong>Saved records</strong><button type="button" class="secondary small" id="refreshPermanentRecordsBtn">↻ Refresh</button></div>
-            <div id="permanentRecordsList"><p class="muted">Loading your records...</p></div>
-          </div>
-        </div>
-        <p id="databaseSignInHint" class="muted" style="margin:0">Sign in to open your private permanent database.</p>
-      </div>
     </section>
     <h2 class="section-heading categories-heading">Categories</h2>
     <div class="category-launch-grid" id="categoryLaunchGrid">
@@ -1460,6 +1455,98 @@ async function loadDatabasePermissions(requests) {
   }
 }
 
+
+let samadhanAnnouncementItems = [];
+let samadhanAnnouncementIndex = 0;
+let samadhanAnnouncementTimer = null;
+
+function renderSamadhanAnnouncement() {
+  const display = $("announcementDisplay");
+  const dots = $("announcementPagination");
+  if (!display || !dots) return;
+  if (!samadhanAnnouncementItems.length) {
+    display.textContent = "अभी कोई नया संदेश नहीं है।";
+    dots.replaceChildren();
+    return;
+  }
+  samadhanAnnouncementIndex %= samadhanAnnouncementItems.length;
+  display.textContent = samadhanAnnouncementItems[samadhanAnnouncementIndex].text;
+  dots.replaceChildren();
+  samadhanAnnouncementItems.forEach((item, index) => {
+    const dot = document.createElement("span");
+    dot.className = "announcement-dot" + (index === samadhanAnnouncementIndex ? " active" : "");
+    dots.appendChild(dot);
+  });
+}
+
+async function loadSamadhanAnnouncements() {
+  try {
+    const snap = await getDocs(query(collection(db, "samadhanAnnouncements"), orderBy("createdAt", "desc"), limit(5)));
+    samadhanAnnouncementItems = snap.docs.map(item => ({id:item.id, ...item.data()}))
+      .filter(item => typeof item.text === "string" && item.text.trim());
+    samadhanAnnouncementIndex = 0;
+    renderSamadhanAnnouncement();
+    if (samadhanAnnouncementTimer) clearInterval(samadhanAnnouncementTimer);
+    samadhanAnnouncementTimer = samadhanAnnouncementItems.length > 1
+      ? setInterval(() => { samadhanAnnouncementIndex = (samadhanAnnouncementIndex + 1) % samadhanAnnouncementItems.length; renderSamadhanAnnouncement(); }, 7000)
+      : null;
+  } catch (error) {
+    console.error("Could not load Samadhan announcements:", error);
+    $("announcementDisplay").textContent = "संदेश अभी लोड नहीं हो पाए। कृपया बाद में पुनः प्रयास करें।";
+  }
+}
+
+async function loadAdminAnnouncements() {
+  const list = $("announcementAdminList");
+  if (!list) return;
+  try {
+    const snap = await getDocs(query(collection(db, "samadhanAnnouncements"), orderBy("createdAt", "desc"), limit(5)));
+    list.replaceChildren();
+    if (snap.empty) {
+      const p = document.createElement("p"); p.className = "muted"; p.textContent = "अभी कोई संदेश प्रकाशित नहीं है।"; list.appendChild(p); return;
+    }
+    snap.docs.forEach(item => {
+      const card = document.createElement("div");
+      card.className = "announcement-admin-item";
+      const text = document.createElement("span"); text.textContent = item.data().text || "";
+      const remove = document.createElement("button"); remove.type = "button"; remove.className = "red small"; remove.textContent = "हटाएँ";
+      remove.style.float = "right";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("क्या आप इस संदेश को हटाना चाहते हैं?")) return;
+        try { await deleteDoc(doc(db, "samadhanAnnouncements", item.id)); await loadAdminAnnouncements(); await loadSamadhanAnnouncements(); }
+        catch (error) { alert("संदेश नहीं हट सका: " + error.message); }
+      });
+      card.append(text, remove); list.appendChild(card);
+    });
+  } catch (error) {
+    list.textContent = "संदेश सूची लोड नहीं हुई: " + error.message;
+  }
+}
+
+$("publishAnnouncementBtn")?.addEventListener("click", async () => {
+  const input = $("announcementInput");
+  const text = input.value.trim();
+  if (!text) { $("announcementAdminStatus").textContent = "पहले संदेश लिखें।"; return; }
+  const button = $("publishAnnouncementBtn");
+  button.disabled = true;
+  $("announcementAdminStatus").textContent = "संदेश प्रकाशित हो रहा है...";
+  try {
+    if (auth.currentUser?.uid !== ADMIN_UID) throw new Error("केवल Admin संदेश प्रकाशित कर सकता है।");
+    await addDoc(collection(db, "samadhanAnnouncements"), {text, createdAt:serverTimestamp(), createdBy:auth.currentUser.uid});
+    const all = await getDocs(query(collection(db, "samadhanAnnouncements"), orderBy("createdAt", "desc")));
+    const oldDocs = all.docs.slice(5);
+    for (const oldDoc of oldDocs) await deleteDoc(doc(db, "samadhanAnnouncements", oldDoc.id));
+    input.value = "";
+    $("announcementAdminStatus").textContent = "संदेश प्रकाशित हो गया। नवीनतम 5 संदेश ही रखे जाएँगे।";
+    await loadAdminAnnouncements();
+    await loadSamadhanAnnouncements();
+  } catch (error) {
+    $("announcementAdminStatus").textContent = "प्रकाशित नहीं हुआ: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 async function loadAdminRequests() {
   const list = $("requestList");
   list.innerHTML = '<p class="muted">Loading requests...</p>';
@@ -1598,6 +1685,9 @@ onAuthStateChanged(auth, async user => {
     }
     $("sharedChatPanel").classList.remove("hidden");
     $("chatAdminTools").classList.remove("hidden");
+    $("samadhanAnnouncementPanel").classList.remove("hidden");
+    await loadSamadhanAnnouncements();
+    await loadAdminAnnouncements();
     await loadAdminRequests();
     return;
   }
@@ -1607,6 +1697,8 @@ onAuthStateChanged(auth, async user => {
     if (user && $("approvedArea").classList.contains("hidden") === false) {
       $("sharedChatPanel").classList.remove("hidden");
       $("chatAdminTools").classList.add("hidden");
+      $("samadhanAnnouncementPanel").classList.remove("hidden");
+      await loadSamadhanAnnouncements();
     }
     if (user) {
       const databaseReady = await refreshOwnDatabaseAccess();
