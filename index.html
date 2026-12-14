@@ -265,15 +265,29 @@ body{padding-bottom:24px!important}
 #chatToggleBtn{min-width:116px}
 #sharedChatPanel.chat-overlay-open{
   position:fixed!important;z-index:10060!important;top:50%!important;left:50%!important;
-  transform:translate(-50%,-50%)!important;width:min(94vw,680px)!important;
-  max-height:90dvh!important;overflow-y:auto!important;margin:0!important;
-  padding:15px!important;border:1px solid #6684ad!important;border-radius:18px!important;
-  background:#142239!important;box-shadow:0 0 0 100vmax rgba(2,7,16,.78),0 22px 70px #000c!important;
+  transform:translate(-50%,-50%)!important;width:min(90vw,680px)!important;
+  height:80dvh!important;max-height:80dvh!important;min-height:420px!important;
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;
+  margin:0!important;padding:15px!important;border:1px solid #6684ad!important;
+  border-radius:14px!important;background:#142239!important;
+  box-shadow:0 0 0 100vmax rgba(2,7,16,.78),0 22px 70px #000c!important;
 }
+#sharedChatPanel.chat-overlay-open>#sharedChatContent{
+  display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden;
+}
+#sharedChatPanel.chat-overlay-open>#sharedChatContent.hidden{display:none!important}
+#sharedChatPanel.chat-overlay-open #sharedChatMessages{
+  flex:1;height:auto;min-height:0;max-height:none;overflow-y:auto;
+}
+#sharedChatPanel.chat-overlay-open #sharedChatComposer{flex-shrink:0}
+#sharedChatPanel.chat-overlay-open #sharedChatStatus,
+#sharedChatPanel.chat-overlay-open #chatAdminTools{flex-shrink:0}
 body.chat-overlay-active{overflow:hidden!important;overscroll-behavior:none}
 @media(max-width:520px){
-  #sharedChatPanel.chat-overlay-open{width:calc(100vw - 24px)!important;max-height:88dvh!important;padding:12px!important}
-  #sharedChatPanel.chat-overlay-open #sharedChatMessages{height:48dvh;min-height:180px;max-height:48dvh}
+  #sharedChatPanel.chat-overlay-open{
+    width:90vw!important;height:80dvh!important;min-height:0!important;
+    max-height:80dvh!important;padding:12px!important;border-radius:13px!important;
+  }
 }
 .chat-message{padding:9px 11px;background:#1b2d47;border:1px solid #344d70;border-radius:11px;overflow-wrap:anywhere}
 .chat-message .chat-meta{display:flex;justify-content:space-between;gap:8px;color:#a9bad2;font-size:11px;margin-bottom:5px}
