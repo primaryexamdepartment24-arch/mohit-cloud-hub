@@ -298,16 +298,17 @@ body.chat-overlay-active{overflow:hidden!important;overscroll-behavior:none}
 #sharedChatStatus{min-height:18px;margin-top:7px}
 .chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
-/* Balanced two-column account dashboard: user + announcements left, admin right */
-#accountPanels{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+/* Screenshot-matched two-column dashboard: user left, admin + announcement right */
+#accountPanels{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
 #accountPanels>.account-user-stack,
 #accountPanels>.account-side-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
 #accountPanels>.account-user-stack{grid-column:1;grid-row:1}
 #accountPanels>.account-side-stack{grid-column:2;grid-row:1}
 #accountPanels>.account-user-stack>#userPanel,
 #accountPanels>.account-side-stack>#adminPanel{width:100%;margin:0;min-width:0}
-#accountPanels>.account-side-stack>#samadhanAnnouncementPanel{width:min(100%,88%);align-self:center;margin:0;min-width:0}
-@media(max-width:620px){#accountPanels>.account-side-stack>#samadhanAnnouncementPanel{width:94%}}
+#accountPanels>.account-side-stack>#adminPanel{height:100%}
+#adminPanel>#samadhanAnnouncementPanel{width:100%;margin:12px 0 0;min-width:0}
+@media(max-width:620px){#accountPanels{align-items:stretch}#accountPanels>.account-side-stack>#adminPanel{height:auto}}
 @media(max-width:620px){
   #accountPanels{grid-template-columns:minmax(0,1fr)}
   #accountPanels>.account-user-stack,
@@ -450,14 +451,17 @@ body:has(.utility-panel[open]){overflow:hidden}
         <div id="communityAdminList" style="margin-top:12px"><p class="muted">Loading shared resources...</p></div>
       </div>
     </details>
-  </section>
+  
+
+          <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
+        <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
+        <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
+        <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
+      </section>
+</section>
 
 
-  <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
-    <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
-    <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
-    <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
-  </section>
+
 
   </div>
 
