@@ -239,6 +239,19 @@ footer{padding:15px 12px 22px}
 body{padding-bottom:24px!important}
 
 .db-modal{position:fixed;inset:0;z-index:9999;background:rgba(3,8,18,.78);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}.db-modal.hidden{display:none}.db-modal-card{width:min(100%,680px);max-height:90vh;overflow:auto;background:#111b2d;border:1px solid #344761;border-radius:18px;padding:17px;box-shadow:0 20px 70px #0009}.db-modal-card #permanentDatabaseManager{display:block!important}
+
+/* Lightweight shared text chat */
+#sharedChatPanel{margin:14px 0;background:#111d30;border:1px solid #344d70;border-radius:16px;padding:15px}
+#sharedChatMessages{height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:8px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
+.chat-message{padding:9px 11px;background:#1b2d47;border:1px solid #344d70;border-radius:11px;overflow-wrap:anywhere}
+.chat-message .chat-meta{display:flex;justify-content:space-between;gap:8px;color:#a9bad2;font-size:11px;margin-bottom:5px}
+.chat-message .chat-body{white-space:pre-wrap;font-size:14px;line-height:1.45}
+.chat-message.admin-own{border-color:#6a8fc4}
+#sharedChatComposer{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+#sharedChatInput{margin:0;min-height:46px;flex:1;resize:vertical}
+#sharedChatStatus{min-height:18px;margin-top:7px}
+.chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+@media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatComposer button{width:100%}#sharedChatMessages{height:260px}}
 </style>
 </head>
 
@@ -280,6 +293,14 @@ body{padding-bottom:24px!important}
       <span class="status approved">Access approved</span>
       <p class="muted">You can now use the available applications.</p>
     </div>
+
+    <section id="sharedChatPanel" class="hidden">
+      <div class="topline"><div><h3>💬 Common Chat</h3><p class="muted">All approved Samadhan users · Latest 100 messages</p></div><button type="button" class="secondary small" id="chatRefreshBtn">↻ Refresh</button></div>
+      <div id="sharedChatMessages" aria-live="polite"><p class="muted">Chat kholne par messages load honge.</p></div>
+      <div id="sharedChatComposer"><textarea id="sharedChatInput" class="workspace-area" maxlength="500" rows="2" placeholder="Apna message likhein (500 characters tak)"></textarea><button type="button" id="sharedChatSendBtn">Send</button></div>
+      <div id="sharedChatStatus" class="muted" role="status"></div>
+      <div id="chatAdminTools" class="chat-admin-tools hidden"><button type="button" class="red small" id="chatClearAllBtn">🗑 Clear entire chat</button></div>
+    </section>
   </section>
 
   <section class="panel hidden" id="adminPanel">
@@ -670,7 +691,8 @@ import {
 
 import {
   getFirestore, doc, getDoc, setDoc, collection,
-  getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp
+  getDocs, addDoc, updateDoc, deleteDoc, serverTimestamp,
+  query, orderBy, limit, onSnapshot, runTransaction, writeBatch
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -1046,6 +1068,120 @@ $("logoutBtn").addEventListener("click", async () => {
     showMessage(error.message, true);
   }
 });
+
+// Shared chat uses a 100-slot circular buffer: old messages are overwritten,
+// so storage never grows beyond 100 message documents.
+const CHAT_STATE_REF = doc(db, "publicChat", "state");
+const CHAT_MESSAGES_REF = collection(db, "publicChatMessages");
+let chatUnsubscribe = null;
+let chatIsOpen = false;
+let chatCache = [];
+const CHAT_SLOT_COUNT = 100;
+
+function chatSlotId(index) { return "slot_" + String(index).padStart(2, "0"); }
+function stopChatListener() {
+  if (chatUnsubscribe) chatUnsubscribe();
+  chatUnsubscribe = null;
+  chatIsOpen = false;
+}
+function renderChatMessages() {
+  const box = $("sharedChatMessages");
+  if (!box) return;
+  box.replaceChildren();
+  if (!chatCache.length) {
+    const empty = document.createElement("p"); empty.className = "muted";
+    empty.textContent = "Abhi chat mein koi message nahi hai."; box.appendChild(empty); return;
+  }
+  chatCache.forEach(message => {
+    const item = document.createElement("article"); item.className = "chat-message";
+    const meta = document.createElement("div"); meta.className = "chat-meta";
+    const sender = document.createElement("strong"); sender.textContent = message.senderName || "Samadhan User";
+    const time = document.createElement("span");
+    time.textContent = message.createdAt?.toDate ? message.createdAt.toDate().toLocaleString("en-IN",{dateStyle:"short",timeStyle:"short"}) : "Just now";
+    meta.append(sender,time); item.appendChild(meta);
+    const body = document.createElement("div"); body.className = "chat-body"; body.textContent = message.text || ""; item.appendChild(body);
+    if (auth.currentUser?.uid === ADMIN_UID) {
+      const del = document.createElement("button"); del.type = "button"; del.className = "red small"; del.textContent = "Delete";
+      del.style.marginTop = "8px";
+      del.addEventListener("click", async () => {
+        if (!window.confirm("Kya aap is message ko delete karna chahte hain?")) return;
+        try { await deleteDoc(doc(db,"publicChatMessages",message.slotId)); }
+        catch(error) { $("sharedChatStatus").textContent = "Delete nahi hua: " + error.message; }
+      });
+      item.appendChild(del);
+    }
+    box.appendChild(item);
+  });
+  box.scrollTop = box.scrollHeight;
+}
+async function openSharedChat() {
+  if (chatIsOpen || !auth.currentUser) return;
+  chatIsOpen = true;
+  $("sharedChatPanel").classList.remove("hidden");
+  $("sharedChatMessages").innerHTML = '<p class="muted">Messages load ho rahe hain...</p>';
+  try {
+    const messagesQuery = query(CHAT_MESSAGES_REF, orderBy("sequence","desc"), limit(CHAT_SLOT_COUNT));
+    chatUnsubscribe = onSnapshot(messagesQuery, snapshot => {
+      chatCache = snapshot.docs.map(d => ({...d.data(),slotId:d.id})).sort((a,b)=>a.sequence-b.sequence);
+      renderChatMessages();
+      $("sharedChatStatus").textContent = "Latest " + chatCache.length + " messages loaded.";
+    }, error => { $("sharedChatStatus").textContent = "Chat load nahi hui: " + error.message; });
+  } catch(error) {
+    chatIsOpen = false;
+    $("sharedChatStatus").textContent = "Chat load nahi hui: " + error.message;
+  }
+}
+async function sendSharedChatMessage() {
+  const user = auth.currentUser;
+  const text = $("sharedChatInput").value.trim();
+  if (!user || !text) return;
+  const button = $("sharedChatSendBtn"); button.disabled = true;
+  $("sharedChatStatus").textContent = "Sending...";
+  try {
+    await runTransaction(db, async transaction => {
+      const stateSnap = await transaction.get(CHAT_STATE_REF);
+      const state = stateSnap.exists() ? stateSnap.data() : {lastSequence:0,nextSlot:0};
+      const sequence = Number(state.lastSequence || 0) + 1;
+      const slot = Number.isInteger(state.nextSlot) ? state.nextSlot : 0;
+      const nextSlot = (slot + 1) % CHAT_SLOT_COUNT;
+      const slotId = chatSlotId(slot);
+      transaction.set(CHAT_STATE_REF,{lastSequence:sequence,nextSlot,updatedAt:serverTimestamp()});
+      transaction.set(doc(db,"publicChatMessages",slotId),{
+        slotId,slotIndex:slot,sequence,text,
+        senderUid:user.uid,senderName:user.displayName || user.email || "Samadhan User",
+        createdAt:serverTimestamp()
+      });
+    });
+    $("sharedChatInput").value = "";
+    $("sharedChatStatus").textContent = "Message sent.";
+  } catch(error) {
+    console.error("Shared chat send:",error);
+    $("sharedChatStatus").textContent = "Message send nahi hua: " + error.message;
+  } finally { button.disabled = false; }
+}
+async function clearSharedChat() {
+  if (auth.currentUser?.uid !== ADMIN_UID) { alert("Admin access required."); return; }
+  if (!window.confirm("Puri common chat ke sabhi 100 tak messages delete ho jayenge. Kya aap sure hain?")) return;
+  const button = $("chatClearAllBtn"); button.disabled = true;
+  try {
+    const snapshot = await getDocs(query(CHAT_MESSAGES_REF,limit(CHAT_SLOT_COUNT)));
+    const batch = writeBatch(db);
+    snapshot.docs.forEach(item => batch.delete(item.ref));
+    await batch.commit();
+    $("sharedChatStatus").textContent = "Puri chat clear kar di gayi hai.";
+  } catch(error) {
+    $("sharedChatStatus").textContent = "Chat clear nahi hui: " + error.message;
+  } finally { button.disabled = false; }
+}
+$("chatRefreshBtn").addEventListener("click", async () => {
+  if (!chatIsOpen) await openSharedChat();
+  else { $("sharedChatStatus").textContent = "Live updates active hain."; }
+});
+$("sharedChatSendBtn").addEventListener("click",sendSharedChatMessage);
+$("sharedChatInput").addEventListener("keydown",event => {
+  if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendSharedChatMessage(); }
+});
+$("chatClearAllBtn").addEventListener("click",clearSharedChat);
 
 async function checkUserAccess(user) {
   const requestRef = doc(db, "accessRequests", user.uid);
@@ -1441,12 +1577,20 @@ onAuthStateChanged(auth, async user => {
         status.style.color = "#ff8295";
       }
     }
+    $("sharedChatPanel").classList.remove("hidden");
+    $("chatAdminTools").classList.remove("hidden");
+    await openSharedChat();
     await loadAdminRequests();
     return;
   }
 
   try {
     await checkUserAccess(user);
+    if (user && !$("requestArea").classList.contains("hidden") === false) {
+      $("sharedChatPanel").classList.remove("hidden");
+      $("chatAdminTools").classList.add("hidden");
+      await openSharedChat();
+    }
     if (user) {
       const databaseReady = await refreshOwnDatabaseAccess();
       if (databaseReady) await loadDriveConnection();
