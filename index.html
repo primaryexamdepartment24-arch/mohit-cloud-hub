@@ -298,13 +298,18 @@ body.chat-overlay-active{overflow:hidden!important;overscroll-behavior:none}
 #sharedChatStatus{min-height:18px;margin-top:7px}
 .chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
-/* Keep the right-side dashboard and announcement in their own vertical stack */
+/* Balanced two-column account dashboard: user + announcements left, admin right */
 #accountPanels{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
-#accountPanels>.account-side-stack{grid-column:2;grid-row:1;display:flex;flex-direction:column;gap:12px;min-width:0}
-#accountPanels>.account-side-stack>#adminPanel,
-#accountPanels>.account-side-stack>#samadhanAnnouncementPanel{width:100%;margin:0;min-width:0}
+#accountPanels>.account-user-stack,
+#accountPanels>.account-side-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+#accountPanels>.account-user-stack{grid-column:1;grid-row:1}
+#accountPanels>.account-side-stack{grid-column:2;grid-row:1}
+#accountPanels>.account-user-stack>#userPanel,
+#accountPanels>.account-user-stack>#samadhanAnnouncementPanel,
+#accountPanels>.account-side-stack>#adminPanel{width:100%;margin:0;min-width:0}
 @media(max-width:620px){
   #accountPanels{grid-template-columns:minmax(0,1fr)}
+  #accountPanels>.account-user-stack,
   #accountPanels>.account-side-stack{grid-column:1;grid-row:auto}
 }
 
@@ -366,6 +371,7 @@ body:has(.utility-panel[open]){overflow:hidden}
   </section>
 
   <div class="account-panels" id="accountPanels">
+  <div class="account-user-stack">
   <section class="panel hidden" id="userPanel">
     <div class="topline">
       <div>
@@ -402,6 +408,13 @@ body:has(.utility-panel[open]){overflow:hidden}
       </div>
     </section>
   </section>
+
+  <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
+    <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
+    <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
+    <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
+  </section>
+  </div>
 
   <div class="account-side-stack">
   <section class="panel hidden" id="adminPanel">
@@ -443,11 +456,7 @@ body:has(.utility-panel[open]){overflow:hidden}
     </details>
   </section>
 
-  <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
-    <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
-    <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
-    <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
-  </section>
+
   </div>
 
   </div>
@@ -461,25 +470,33 @@ body:has(.utility-panel[open]){overflow:hidden}
 
     
 
-    <section class="panel" id="communitySharingPanel" style="margin:16px 0;background:#14243a;border:1px solid #405a78;border-radius:16px;padding:16px">
-      <div class="topline"><div><h2>🌐 Community Shared Data</h2><p class="muted">Approved Samadhan users ke liye shared learning resources.</p></div><button type="button" class="secondary small" id="refreshCommunityBtn">↻ Refresh</button></div>
-      <p class="muted" id="communitySharingStatus" role="status">Sharing status checking...</p>
-      <form id="communityShareForm" style="display:grid;gap:9px;margin:14px 0;padding:13px;border:1px solid #40536b;border-radius:12px;background:#101d30">
-        <strong>Apna resource contribute karein</strong>
-        <input id="communityTitle" required maxlength="120" placeholder="File ka naam / title">
-        <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
-          <select id="communityType" required><option value="">File type chunein</option><option value="Excel">Excel</option><option value="Word">Word</option><option value="PDF">PDF</option><option value="Google Docs">Google Docs</option><option value="Other">Other</option></select>
-          <input id="communityClass" maxlength="30" placeholder="Class (optional, e.g. 5B)">
-          <input id="communitySubject" maxlength="60" placeholder="Subject (optional)">
+    <section class="panel" id="communitySharingPanel" style="margin:16px 0;background:#14243a;border:1px solid #405a78;border-radius:16px;padding:12px">
+      <details class="dashboard-dropdown" id="communitySharingDropdown">
+        <summary class="dashboard-summary">
+          <span><strong>🌐 Community Shared Data</strong><small>Approved Samadhan users ke shared learning resources · Click to open</small></span>
+          <span class="status approved">Community</span>
+        </summary>
+        <div class="dashboard-dropdown-content">
+          <div class="topline"><p class="muted" style="margin:0">Approved Samadhan users ke liye shared learning resources.</p><button type="button" class="secondary small" id="refreshCommunityBtn">↻ Refresh</button></div>
+          <p class="muted" id="communitySharingStatus" role="status">Sharing status checking...</p>
+          <form id="communityShareForm" style="display:grid;gap:9px;margin:14px 0;padding:13px;border:1px solid #40536b;border-radius:12px;background:#101d30">
+            <strong>Apna resource contribute karein</strong>
+            <input id="communityTitle" required maxlength="120" placeholder="File ka naam / title">
+            <div class="grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px">
+              <select id="communityType" required><option value="">File type chunein</option><option value="Excel">Excel</option><option value="Word">Word</option><option value="PDF">PDF</option><option value="Google Docs">Google Docs</option><option value="Other">Other</option></select>
+              <input id="communityClass" maxlength="30" placeholder="Class (optional, e.g. 5B)">
+              <input id="communitySubject" maxlength="60" placeholder="Subject (optional)">
+            </div>
+            <textarea id="communityDescription" maxlength="500" rows="2" placeholder="Short description (optional)"></textarea>
+            <input id="communityDriveUrl" type="url" required maxlength="2000" placeholder="Google Drive / Docs share link">
+            <label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="communityShareConsent" type="checkbox" required style="margin-top:3px"> Main confirm karta/karti hoon ki mujhe is resource ko share karne ka adhikar hai aur ismein students ki personal/sensitive information nahi hai.</label>
+            <p class="muted" style="font-size:12px;margin:0">Spark plan par file Samadhan mein upload nahi hogi. Aapko Google Drive ka view link dena hoga. Link ko Google Drive mein “Anyone with the link – Viewer” karne par link Samadhan ke bahar bhi khul sakta hai. Sensitive student data share na karein.</p>
+            <button type="submit" id="communityShareSubmitBtn">📤 Submit for Admin Approval</button>
+          </form>
+          <div id="communityShareMyStatus" class="muted" role="status"></div>
+          <div id="communitySharedList"><p class="muted">Shared resources yahan dikhengi.</p></div>
         </div>
-        <textarea id="communityDescription" maxlength="500" rows="2" placeholder="Short description (optional)"></textarea>
-        <input id="communityDriveUrl" type="url" required maxlength="2000" placeholder="Google Drive / Docs share link">
-        <label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.45"><input id="communityShareConsent" type="checkbox" required style="margin-top:3px"> Main confirm karta/karti hoon ki mujhe is resource ko share karne ka adhikar hai aur ismein students ki personal/sensitive information nahi hai.</label>
-        <p class="muted" style="font-size:12px;margin:0">Spark plan par file Samadhan mein upload nahi hogi. Aapko Google Drive ka view link dena hoga. Link ko Google Drive mein “Anyone with the link – Viewer” karne par link Samadhan ke bahar bhi khul sakta hai. Sensitive student data share na karein.</p>
-        <button type="submit" id="communityShareSubmitBtn">📤 Submit for Admin Approval</button>
-      </form>
-      <div id="communityShareMyStatus" class="muted" role="status"></div>
-      <div id="communitySharedList"><p class="muted">Shared resources yahan dikhengi.</p></div>
+      </details>
     </section>
 
     <div class="app-toolbar">
