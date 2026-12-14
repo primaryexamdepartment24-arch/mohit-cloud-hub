@@ -209,7 +209,7 @@ body{background:radial-gradient(ellipse at 90% 12%,#142b48 0,transparent 38%),li
 .brand-mark{font-size:27px}.brand-copy h1{font-size:25px;margin:0;font-weight:800}.brand-copy p{font-size:13px;color:var(--muted);margin:5px 0 0}.header-actions{margin-left:auto;display:flex;gap:12px}.header-bell,.header-avatar{width:39px;height:39px;border:1px solid #40536c;border-radius:12px;display:grid;place-items:center;background:#1b2a40;color:#eaf1ff;font-size:18px}.header-avatar{border-radius:50%;background:#2b4267;font-size:13px;font-weight:700}
 .container{max-width:1000px;padding:18px clamp(14px,4vw,34px)}#accountPanels{margin:10px 0 18px}
 #userPanel,#adminPanel{background:linear-gradient(115deg,rgba(35,51,72,.96),rgba(23,37,57,.96));border:1px solid #40516a;border-radius:19px;box-shadow:0 12px 28px #0003}
-#userPanel{padding:20px}#welcomeText{font-size:20px;margin:0 0 6px}#userEmail{font-size:13px;margin:0}#adminPanel{padding:12px 16px}.dashboard-summary{border:0;background:transparent;padding:8px 4px}.dashboard-summary:after{display:none}.dashboard-summary>span:first-child{display:flex;align-items:center;gap:13px}.dashboard-summary>span:first-child:before{content:"♛";display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:#ffd36b;background:linear-gradient(145deg,#73552a,#3c352a);font-size:25px}
+#userPanel{padding:20px}#welcomeText{font-size:20px;margin:0 0 6px}#userEmail{font-size:13px;margin:0}#adminPanel{padding:12px 16px}.account-panels>#samadhanAnnouncementPanel{grid-column:1/-1;margin:0}.dashboard-summary{border:0;background:transparent;padding:8px 4px}.dashboard-summary:after{display:none}.dashboard-summary>span:first-child{display:flex;align-items:center;gap:13px}.dashboard-summary>span:first-child:before{content:"♛";display:grid;place-items:center;width:46px;height:46px;border-radius:13px;color:#ffd36b;background:linear-gradient(145deg,#73552a,#3c352a);font-size:25px}
 .status.approved{border:1px solid #1f856c;background:#124c43;color:#71e7bc;box-shadow:0 0 15px #20c99722}
 .apps-heading{display:none}.app-toolbar{margin:16px 0 18px;gap:12px}#searchInput{height:52px;padding:0 17px;border-radius:13px;background:rgba(34,50,71,.9);border:1px solid #40536b;font-size:15px}
 .filter-row{gap:8px;padding-bottom:5px}.filter-chip{padding:9px 13px;background:#1a293d;border:1px solid #34465f;font-size:12px}.filter-chip.active{background:#315b96;border-color:#6ca2ff}
@@ -260,10 +260,10 @@ body{padding-bottom:24px!important}
 /* Samadhan Charcha: roomy expandable chat */
 #sharedChatPanel{margin:14px 0;background:#111d30;border:1px solid #344d70;border-radius:16px;padding:15px}
 #sharedChatContent{margin-top:12px}
-#sharedChatMessages{height:min(68vh,620px);min-height:420px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
+#sharedChatMessages{height:min(76vh,720px);min-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:12px;background:#0a1423;border:1px solid #293d58;border-radius:12px}
 .admin-account-actions{display:flex;justify-content:flex-end;border-top:1px solid #344761;margin-top:16px;padding-top:13px}
 #chatToggleBtn{min-width:116px}
-@media(max-width:520px){#sharedChatMessages{height:min(68vh,620px);min-height:420px;max-height:620px}}
+@media(max-width:520px){#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
 .chat-message{padding:9px 11px;background:#1b2d47;border:1px solid #344d70;border-radius:11px;overflow-wrap:anywhere}
 .chat-message .chat-meta{display:flex;justify-content:space-between;gap:8px;color:#a9bad2;font-size:11px;margin-bottom:5px}
 .chat-message .chat-body{white-space:pre-wrap;font-size:14px;line-height:1.45}
@@ -357,14 +357,16 @@ body{padding-bottom:24px!important}
     </details>
   </section>
 
-  </div>
-
-
   <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
     <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
     <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
     <div class="announcement-pagination" id="announcementPagination" aria-hidden="true"></div>
   </section>
+
+  </div>
+
+
+
 
 
   <!-- Hidden compatibility nodes keep existing private-database code isolated without showing its old tile. -->
