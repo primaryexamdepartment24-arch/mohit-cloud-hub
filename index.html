@@ -889,50 +889,76 @@ body:has(.utility-panel[open]){overflow:hidden}
 <footer>Samadhan · Your Digital Solution Hub</footer>
 
 <style id="samadhan-attendance-preview-polish">
-  /* Present/other student tiles remain clean white. */
-  #attendancePreview .attendance-student-card{
-    background:#fff!important;
-    color:#172338!important;
-    border:1px solid #d6deea!important;
-    box-shadow:0 2px 8px #0002;
+  /* Explicit status colours for the actual .request student tiles. */
+  #attendancePreview .request.attendance-student-card,
+  #attendancePreview .request.attendance-student-present {
+    background:#ffffff !important;
+    color:#172338 !important;
+    border:1px solid #d6deea !important;
+    box-shadow:0 2px 8px #0002 !important;
   }
-  #attendancePreview .attendance-student-card strong{color:#172338!important}
-  /* Leave: light red, so names remain easy to read. */
-  #attendancePreview .attendance-student-leave{
-    background:#fff0f2!important;
-    color:#702536!important;
-    border:2px solid #f0a0ad!important;
-    box-shadow:inset 3px 0 0 #e8798c,0 2px 8px #0002;
+  #attendancePreview .request.attendance-student-card strong,
+  #attendancePreview .request.attendance-student-present strong { color:#172338 !important; }
+
+  /* Student on Leave: light red. */
+  #attendancePreview .request.attendance-student-leave {
+    background:#fff0f2 !important;
+    color:#702536 !important;
+    border:2px solid #f0a0ad !important;
+    box-shadow:inset 3px 0 0 #e8798c,0 2px 8px #0002 !important;
   }
-  #attendancePreview .attendance-student-leave strong{color:#702536!important}
-  #attendancePreview .attendance-student-leave .status.rejected{
-    background:#f7c4cc;color:#76283a;border:1px solid #e99aa8;
+  #attendancePreview .request.attendance-student-leave strong { color:#702536 !important; }
+
+  /* Absent: dark red with white text. */
+  #attendancePreview .request.attendance-student-absent {
+    background:#8f2037 !important;
+    color:#ffffff !important;
+    border:2px solid #651326 !important;
+    box-shadow:inset 3px 0 0 #4f0d1d,0 2px 8px #0003 !important;
   }
-  /* Absent: a clearly separate dark-red tile with white text. */
-  #attendancePreview .attendance-student-absent{
-    background:#8f2037!important;
-    color:#fff!important;
-    border:2px solid #651326!important;
-    box-shadow:inset 3px 0 0 #4f0d1d,0 2px 8px #0003;
+  #attendancePreview .request.attendance-student-absent strong { color:#ffffff !important; }
+
+  /* Medical Leave: light yellow. */
+  #attendancePreview .request.attendance-student-medical {
+    background:#fff5d9 !important;
+    color:#70520b !important;
+    border:2px solid #e8c96e !important;
   }
-  #attendancePreview .attendance-student-absent strong{color:#fff!important}
-  #attendancePreview .attendance-student-absent .status.rejected{
-    background:#fff;color:#8f2037;border:1px solid #fff;
+  #attendancePreview .request.attendance-student-medical strong { color:#70520b !important; }
+
+  /* O/D: light blue. */
+  #attendancePreview .request.attendance-student-od {
+    background:#e8f4ff !important;
+    color:#174d78 !important;
+    border:2px solid #91c5ec !important;
   }
-  /* Special-case statuses use distinct, readable pastel colours. */
-  #attendancePreview .attendance-student-medical{background:#fff5d9!important;color:#70520b!important;border:2px solid #e8c96e!important}
-  #attendancePreview .attendance-student-medical strong{color:#70520b!important!important}
-  #attendancePreview .attendance-student-od{background:#e8f4ff!important;color:#174d78!important;border:2px solid #91c5ec!important}
-  #attendancePreview .attendance-student-od strong{color:#174d78!important!important}
-  #attendancePreview .attendance-student-pl{background:#f2ecff!important;color:#56358a!important;border:2px solid #c2a9f0!important}
-  #attendancePreview .attendance-student-pl strong{color:#56358a!important!important}
-  #attendancePreview .attendance-student-late{background:#fff0df!important;color:#85430b!important;border:2px solid #edb779!important}
-  #attendancePreview .attendance-student-late strong{color:#85430b!important!important}
+  #attendancePreview .request.attendance-student-od strong { color:#174d78 !important; }
+
+  /* P.L.: light purple. */
+  #attendancePreview .request.attendance-student-pl {
+    background:#f2ecff !important;
+    color:#56358a !important;
+    border:2px solid #c2a9f0 !important;
+  }
+  #attendancePreview .request.attendance-student-pl strong { color:#56358a !important; }
+
+  /* Reported Late: light orange. */
+  #attendancePreview .request.attendance-student-late {
+    background:#fff0df !important;
+    color:#85430b !important;
+    border:2px solid #edb779 !important;
+  }
+  #attendancePreview .request.attendance-student-late strong { color:#85430b !important; }
+
   #attendancePreview .attendance-student-medical .status,
   #attendancePreview .attendance-student-od .status,
   #attendancePreview .attendance-student-pl .status,
-  #attendancePreview .attendance-student-late .status{background:#fff9;border:1px solid currentColor;color:inherit}
-  #changeAttendanceDriveFile{padding:7px 10px;font-size:11px}
+  #attendancePreview .attendance-student-late .status {
+    background:#ffffff99 !important;
+    border:1px solid currentColor !important;
+    color:inherit !important;
+  }
+  #changeAttendanceDriveFile { padding:7px 10px; font-size:11px; }
 </style>
 <style id="samadhan-compact-dashboard-styles">
   /* The original side stack is empty after the functional panels are moved into the flow. */
