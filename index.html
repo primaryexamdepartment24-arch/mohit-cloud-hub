@@ -1179,9 +1179,21 @@ async function loadCommunitySharing() {
     const enabled = await getCommunityEnabled();
     form.hidden = !enabled;
     if (!enabled) {
-      status.textContent = "Community Sharing abhi Admin ne OFF rakhi hai. Naye submissions aur shared directory temporarily band hain.";
-      list.innerHTML = '<p class="muted">Community sharing filhaal band hai.</p>';
-      $("communityShareMyStatus").textContent = "";
+      status.textContent = "Community Sharing abhi Admin ne OFF rakhi hai. Public directory aur naye submissions band hain.";
+      const ownSnap = await getDocs(query(
+        collection(db,"communitySharedFiles"),
+        where("ownerUid","==",auth.currentUser.uid)
+      ));
+      const ownItems = ownSnap.docs.map(d=>({id:d.id,...d.data()}));
+      list.replaceChildren();
+      if (!ownItems.length) {
+        list.innerHTML = '<p class="muted">Sharing OFF hai. Aapki koi purani submission nahi hai.</p>';
+      } else {
+        ownItems.forEach(item=>list.appendChild(communityFileCard(item,true)));
+      }
+      $("communityShareMyStatus").textContent = ownItems.length
+        ? "Public sharing OFF hai. Aap apni submissions ka status dekh sakte hain aur listing remove kar sakte hain."
+        : "";
       return;
     }
     status.textContent = "Community Sharing ON · Sirf Admin-approved resources yahan directory mein dikhte hain.";
