@@ -185,6 +185,12 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // SHARED CHAT: Admin and users with approved website access.
+    function canUseSharedChat() {
+      return isAdmin()
+        || (isSignedIn() && hasWebsiteApproval(request.auth.uid));
+    }
+
     // COMMUNITY SHARING: metadata catalogue only; Drive file bytes remain in the owner's Drive.
     function communitySharingEnabled() {
       return exists(/databases/$(database)/documents/communitySettings/main)
@@ -233,12 +239,6 @@ service cloud.firestore {
         && request.resource.data.moderatedBy == request.auth.uid;
       allow delete: if isAdmin()
         || (isSignedIn() && hasWebsiteApproval(request.auth.uid) && resource.data.ownerUid == request.auth.uid);
-    }
-
-    // SHARED CHAT: Admin and users with approved website access.
-    function canUseSharedChat() {
-      return isAdmin()
-        || (isSignedIn() && hasWebsiteApproval(request.auth.uid));
     }
 
     function validChatStateCreate() {
