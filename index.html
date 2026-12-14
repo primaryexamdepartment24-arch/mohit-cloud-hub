@@ -463,8 +463,8 @@ body:has(.utility-panel[open]){overflow:hidden}
       </div>
     </details>
     </div>
+    <button type="button" class="announcement-admin-toggle db-approvals-shortcut" id="dbApprovalsQuickBtn">🗄️ Database Approvals <span aria-hidden="true">›</span></button>
   
-
           <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
         <div class="announcement-heading"><span class="announcement-icon">📢</span><div><h2>समाधान संदेश</h2><p class="muted">प्रशासन द्वारा जारी महत्वपूर्ण घोषणाएँ</p></div></div>
         <div id="announcementDisplay" class="announcement-display" aria-live="polite"><p class="muted">अभी कोई नया संदेश नहीं है।</p></div>
@@ -842,6 +842,123 @@ body:has(.utility-panel[open]){overflow:hidden}
 
 
 <footer>Samadhan · Your Digital Solution Hub</footer>
+
+<style id="samadhan-compact-dashboard-styles">
+  /* Compact mobile-first dashboard: existing functional panels are re-ordered, not rebuilt. */
+  #dashboardFlow{display:flex;flex-direction:column;gap:10px;margin:0 0 16px}
+  #dashboardFlow>#adminPanel{margin:0;padding:10px;border-radius:12px}
+  #adminPanel.dashboard-compact:not(.hidden){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;align-items:start}
+  #adminPanel .dashboard-dropdown{min-width:0;margin:0}
+  #adminPanel .dashboard-summary{height:100%;min-height:43px;padding:8px 9px;border:1px solid #3b5271;border-radius:9px;background:#18253d;font-size:11.5px}
+  #adminPanel .dashboard-summary>span:first-child:before{display:none}
+  #adminPanel .dashboard-summary small{display:none}
+  #adminPanel .dashboard-summary>span:last-child{display:none}
+  #adminPanel .dashboard-dropdown-content{grid-column:1/-1}
+  #adminPanel .admin-control-tabs{display:contents}
+  #adminPanel .announcement-admin-dropdown{min-width:0}
+  #adminPanel .announcement-admin-toggle,#adminPanel .db-approvals-shortcut{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:43px;width:100%;padding:7px 9px;border:1px solid #2a3e61;border-radius:8px;background:#18253d;color:#eef4ff;font-size:11.5px;line-height:1.3;font-weight:700;text-align:left;cursor:pointer}
+  #adminPanel .announcement-admin-toggle:after{content:"›";margin-left:auto}
+  #adminPanel .announcement-admin-dropdown[open]{grid-column:1/-1}
+  #adminPanel .announcement-admin-dropdown[open] .announcement-admin-toggle{margin-bottom:7px}
+  #adminPanel .db-approvals-shortcut{font-family:Arial,sans-serif}
+  #samadhanAnnouncementPanel{height:36px;min-height:36px;margin:0!important;padding:0 10px!important;display:flex;align-items:center;gap:8px;border-radius:9px!important;overflow:hidden}
+  #samadhanAnnouncementPanel .announcement-heading{flex:0 0 auto;margin:0;gap:0}
+  #samadhanAnnouncementPanel .announcement-heading h2{font-size:11px;margin:0;white-space:nowrap}
+  #samadhanAnnouncementPanel .announcement-heading p,#samadhanAnnouncementPanel .announcement-icon,#samadhanAnnouncementPanel .announcement-pagination{display:none!important}
+  #samadhanAnnouncementPanel .announcement-display{display:block;flex:1;min-width:0;height:100%;min-height:0!important;padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;overflow:hidden;white-space:nowrap;line-height:36px;font-size:12px}
+  #announcementDisplay.samadhan-marquee-ready{position:relative}
+  #announcementDisplay .samadhan-marquee-text{display:inline-block;min-width:max-content;padding-left:100%;animation:samadhanCompactTicker 19s linear infinite;white-space:nowrap}
+  #samadhanAnnouncementPanel:hover #announcementDisplay .samadhan-marquee-text{animation-play-state:paused}
+  @keyframes samadhanCompactTicker{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+  #appsPanel{margin:0!important;padding:12px!important;border-radius:12px}
+  #appsPanel>.topline{margin-bottom:6px}
+  #appsPanel>.topline h2{font-size:14px;margin:0}
+  #appsPanel>#communitySharingPanel{margin:8px 0!important}
+  #appsPanel .category-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+  #appsPanel .category-launch-grid>.category>.category-summary{height:88px;min-height:88px;padding:9px;gap:7px}
+  #appsPanel .category-launch-grid .category-icon{width:34px;height:34px;font-size:20px}
+  #appsPanel .category-launch-grid .category-label{font-size:11px}
+  #appsPanel .category-launch-grid .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:7px!important}
+  #appsPanel .app{min-height:94px;padding:10px}
+  #appsPanel .app .emoji{font-size:22px;margin-bottom:7px}
+  #appsPanel .app strong{font-size:12px}
+  #appsPanel .app small{font-size:10px}
+  /* The existing live chat panel becomes a compact floating popup. */
+  #sharedChatPanel.chat-overlay-open{position:fixed!important;z-index:2147483000!important;top:auto!important;left:auto!important;right:12px!important;bottom:calc(126px + env(safe-area-inset-bottom))!important;transform:none!important;width:min(360px,calc(100vw - 24px))!important;height:min(70dvh,620px)!important;min-height:0!important;max-height:70dvh!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;margin:0!important;padding:11px!important;border:1px solid #6684ad!important;border-radius:13px!important;background:#142239!important;box-shadow:0 12px 36px #000b!important}
+  #sharedChatPanel.chat-overlay-open>.topline{flex-shrink:0}
+  #sharedChatPanel.chat-overlay-open h3{font-size:13px}
+  #sharedChatPanel.chat-overlay-open .muted{font-size:11px}
+  #sharedChatPanel.chat-overlay-open #chatToggleBtn{display:none!important}
+  #sharedChatPanel.chat-overlay-open>#sharedChatContent{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
+  #sharedChatPanel.chat-overlay-open>#sharedChatContent.hidden{display:none!important}
+  #sharedChatPanel.chat-overlay-open #sharedChatMessages{flex:1;height:auto;min-height:110px;max-height:none;overflow-y:auto}
+  #sharedChatPanel.chat-overlay-open #sharedChatComposer{flex-shrink:0;flex-direction:row}
+  #sharedChatPanel.chat-overlay-open #sharedChatInput{width:0;min-width:0;flex:1}
+  #sharedChatPanel.chat-overlay-open #sharedChatComposer button{width:auto}
+  .charcha-fab{position:fixed;right:14px;bottom:calc(68px + env(safe-area-inset-bottom));z-index:2147483001;width:48px;height:48px;border-radius:50%;border:1px solid #9ec0ff80;background:#2563eb;color:#fff;font-size:20px;display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 20px #0006}
+  .charcha-fab-badge{position:absolute;top:-3px;right:-2px;background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:999px}
+  @media(max-width:520px){#dashboardFlow{gap:8px}#adminPanel.dashboard-compact:not(.hidden){padding:9px}#sharedChatPanel.chat-overlay-open{right:12px!important;bottom:calc(124px + env(safe-area-inset-bottom))!important;width:calc(100vw - 24px)!important;height:min(68dvh,580px)!important;max-height:68dvh!important}}
+  @media(min-width:760px){#dashboardFlow{max-width:1000px;margin-left:auto;margin-right:auto}#appsPanel .category-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+  /* Screenshot/focus-loss deterrent. Browsers cannot guarantee screenshot blocking. */
+  #samadhanBlurNotice{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;background:#080e1b55;pointer-events:none}
+  #samadhanBlurNotice span{background:#17243a;color:#edf3ff;border:1px solid #568cff;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:700;box-shadow:0 8px 30px #0008}
+  body.samadhan-focus-protected header.site-header,body.samadhan-focus-protected main.container,body.samadhan-focus-protected footer{filter:blur(12px);transition:filter .12s ease}
+</style>
+<div id="samadhanBlurNotice" aria-live="polite"><span>🔒 स्क्रीन सुरक्षित है — समाधान पर वापस लौटें</span></div>
+<button type="button" class="charcha-fab" id="charchaFabBtn" aria-label="Open Samadhan Charcha" aria-expanded="false" title="Samadhan Charcha">
+  💬<span class="charcha-fab-badge" id="charchaBadgeCount">12</span>
+</button>
+<script>
+(function(){
+  const byId=id=>document.getElementById(id);
+  const account=byId("accountPanels"), admin=byId("adminPanel"), sandesh=byId("samadhanAnnouncementPanel"), apps=byId("appsPanel"), chat=byId("sharedChatPanel");
+  if(account && admin && sandesh && apps){
+    const flow=document.createElement("div"); flow.id="dashboardFlow";
+    account.insertAdjacentElement("afterend",flow);
+    [admin,sandesh,apps].forEach(node=>flow.appendChild(node));
+    admin.classList.add("dashboard-compact");
+  }
+  if(chat && chat.parentElement!==document.body) document.body.appendChild(chat);
+  const fab=byId("charchaFabBtn"), oldToggle=byId("chatToggleBtn");
+  if(fab && oldToggle) fab.addEventListener("click",()=>oldToggle.click());
+  const dbQuick=byId("dbApprovalsQuickBtn");
+  if(dbQuick) dbQuick.addEventListener("click",()=>{
+    const access=admin?.querySelector(".dashboard-dropdown");
+    if(access) access.open=true;
+    byId("requestList")?.scrollIntoView({behavior:"smooth",block:"center"});
+  });
+  const display=byId("announcementDisplay");
+  if(display){
+    const wrapTicker=()=>{
+      if(display.querySelector(".samadhan-marquee-text")) return;
+      const value=display.textContent.trim();
+      if(!value) return;
+      const span=document.createElement("span"); span.className="samadhan-marquee-text"; span.textContent=value;
+      display.replaceChildren(span); display.classList.add("samadhan-marquee-ready");
+    };
+    new MutationObserver(wrapTicker).observe(display,{childList:true,characterData:true,subtree:true});
+    wrapTicker();
+  }
+  const notice=byId("samadhanBlurNotice"); let blurTimer=null;
+  const protect=(duration=0)=>{
+    document.body.classList.add("samadhan-focus-protected");
+    if(notice) notice.style.display="flex";
+    clearTimeout(blurTimer);
+    if(duration>0) blurTimer=setTimeout(clearProtection,duration);
+  };
+  const clearProtection=()=>{
+    document.body.classList.remove("samadhan-focus-protected");
+    if(notice) notice.style.display="none";
+  };
+  window.addEventListener("blur",()=>protect());
+  window.addEventListener("focus",clearProtection);
+  document.addEventListener("visibilitychange",()=>document.hidden?protect():clearProtection());
+  document.addEventListener("keyup",event=>{
+    if(event.key==="PrintScreen"||event.keyCode===44) protect(1500);
+  });
+})();
+</script>
+
 
 <script>
 window.addEventListener("error", function(event) {
@@ -1441,6 +1558,7 @@ async function openSharedChat() {
   chatIsOpen = true;
   $("sharedChatPanel").classList.remove("hidden");
   $("sharedChatPanel").classList.add("chat-overlay-open");
+  $("charchaFabBtn")?.setAttribute("aria-expanded","true");
   document.body.classList.add("chat-overlay-active");
   $("sharedChatContent").classList.remove("hidden");
   $("chatToggleBtn").textContent = "Chat band karein ✕";
@@ -1504,10 +1622,12 @@ $("chatToggleBtn").addEventListener("click", async () => {
   if (chatIsOpen) {
     stopChatListener();
     $("sharedChatPanel").classList.remove("chat-overlay-open");
+    $("sharedChatPanel").classList.add("hidden");
     document.body.classList.remove("chat-overlay-active");
     $("sharedChatContent").classList.add("hidden");
     $("chatToggleBtn").textContent = "Charcha kholen";
     $("chatToggleBtn").setAttribute("aria-expanded","false");
+    $("charchaFabBtn")?.setAttribute("aria-expanded","false");
     $("sharedChatStatus").textContent = "Chat band hai; live updates ruk gaye hain.";
   } else {
     await openSharedChat();
