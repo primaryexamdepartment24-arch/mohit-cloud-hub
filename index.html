@@ -299,9 +299,9 @@ body.chat-overlay-active{overflow:hidden!important;overscroll-behavior:none}
 .chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
 /* Screenshot-matched two-column dashboard: user left, admin + announcement right */
-/* Keep the My Applications section evenly spaced below both dashboard columns. */
-#accountPanels{margin-bottom:0}
-#appsPanel{margin-top:12px}
+/* Use one explicit gap between the dashboard row and My Applications. */
+#accountPanels{margin:10px 0 16px!important}
+#appsPanel{margin:0!important}
 
 #accountPanels{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
 #accountPanels>.account-user-stack,
