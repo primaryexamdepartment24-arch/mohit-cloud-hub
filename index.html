@@ -346,12 +346,13 @@ body:has(.dashboard-dropdown[open]),
 body:has(.announcement-admin-dropdown[open]),
 body:has(.category[open]),
 body:has(.utility-panel[open]){overflow:hidden}
-#adminPanel>.announcement-admin-dropdown{margin-top:12px}
-#adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:7px 10px;border:1px solid #3b5271;border-radius:9px;background:#1a2a42;color:#e8f0ff;font-size:12px;font-weight:700}
-#adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle::-webkit-details-marker{display:none}
-#adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle:after{content:"＋";font-size:14px;opacity:.8}
-#adminPanel>.announcement-admin-dropdown[open]>.announcement-admin-toggle:after{content:"−"}
-#adminPanel>.announcement-admin-dropdown>.announcement-admin{margin-top:10px;padding:12px;border:1px solid #304661;border-radius:12px;background:#101d30}
+.admin-control-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;align-items:start}
+.admin-control-tabs>.announcement-admin-dropdown{min-width:0;margin:0}
+.admin-control-tabs>.announcement-admin-dropdown>.announcement-admin-toggle{display:flex;align-items:center;justify-content:flex-start;gap:6px;list-style:none;cursor:pointer;box-sizing:border-box;width:100%;min-height:42px;white-space:normal;text-align:left;padding:7px 9px;border:1px solid #3b5271;border-radius:9px;background:#1a2a42;color:#e8f0ff;font-size:11px;line-height:1.35;font-weight:700}
+.admin-control-tabs>.announcement-admin-dropdown>.announcement-admin-toggle::-webkit-details-marker{display:none}
+.admin-control-tabs>.announcement-admin-dropdown>.announcement-admin-toggle:after{content:"＋";font-size:14px;opacity:.8;flex:0 0 auto;margin-left:auto}
+.admin-control-tabs>.announcement-admin-dropdown[open]>.announcement-admin-toggle:after{content:"−"}
+.admin-control-tabs>.announcement-admin-dropdown>.announcement-admin{margin-top:10px;padding:12px;border:1px solid #304661;border-radius:12px;background:#101d30}
 
 #adminPanel>.announcement-admin textarea{width:100%;min-height:90px;margin:8px 0;padding:12px;border:1px solid #405a7b;border-radius:12px;background:#101f34;color:#f5f8ff;font:14px/1.5 Arial;resize:vertical}
 </style>
@@ -433,6 +434,7 @@ body:has(.utility-panel[open]){overflow:hidden}
         </div>
       </div>
     </details>
+    <div class="admin-control-tabs" aria-label="Admin quick controls">
     <details class="announcement-admin-dropdown">
       <summary class="announcement-admin-toggle">📢 समाधान संदेश प्रबंधित करें</summary>
       <div class="announcement-admin">
@@ -451,6 +453,7 @@ body:has(.utility-panel[open]){overflow:hidden}
         <div id="communityAdminList" style="margin-top:12px"><p class="muted">Loading shared resources...</p></div>
       </div>
     </details>
+    </div>
   
 
           <section class="panel hidden" id="samadhanAnnouncementPanel" aria-label="Samadhan Sandesh">
