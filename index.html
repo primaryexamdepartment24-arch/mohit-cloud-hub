@@ -2841,7 +2841,10 @@ $("downloadAttendance")?.addEventListener("click", () => {
     .filter((value, index) => attendanceRows.some(r => r.status === attendanceStatuses[index]));
   ctx.fillStyle = "#334155";
   ctx.font = "22px Arial";
-  ctx.fillText("Total students: " + attendanceRows.length + "  |  " + counts.join("  •  "), padding, canvas.height - 100);\n\n  // Consistent Samadhan brand footer on every attendance JPG export.\n  ctx.strokeStyle = "#cbd5e1";\n  ctx.lineWidth = 2;\n  ctx.beginPath();\n  ctx.moveTo(padding, canvas.height - 76);\n  ctx.lineTo(width - padding, canvas.height - 76);\n  ctx.stroke();\n  ctx.textAlign = "center";\n  ctx.fillStyle = "#142b4b";\n  ctx.font = "bold 22px Arial";\n  ctx.fillText("SAMADHAN  •  Your Digital Solution Hub  |  Powered by Mohit Sharma", width / 2, canvas.height - 38);\n  ctx.textAlign = "left";
+  ctx.fillText("Total students: " + attendanceRows.length + "  |  " + counts.join("  •  "), padding, canvas.height - 100);
+
+  // Consistent Samadhan brand footer on every attendance JPG export.
+  ctx.strokeStyle = "#cbd5e1";\n  ctx.lineWidth = 2;\n  ctx.beginPath();\n  ctx.moveTo(padding, canvas.height - 76);\n  ctx.lineTo(width - padding, canvas.height - 76);\n  ctx.stroke();\n  ctx.textAlign = "center";\n  ctx.fillStyle = "#142b4b";\n  ctx.font = "bold 22px Arial";\n  ctx.fillText("SAMADHAN  •  Your Digital Solution Hub  |  Powered by Mohit Sharma", width / 2, canvas.height - 38);\n  ctx.textAlign = "left";
 
   canvas.toBlob(blob => {
     if (!blob) {
