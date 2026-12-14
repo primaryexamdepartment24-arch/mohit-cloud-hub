@@ -864,14 +864,23 @@ body:has(.utility-panel[open]){overflow:hidden}
 <footer>Samadhan · Your Digital Solution Hub</footer>
 
 <style id="samadhan-attendance-preview-polish">
-  #attendancePreview .attendance-student-leave{
-    background:linear-gradient(135deg,rgba(157,43,59,.30),rgba(93,29,43,.22))!important;
-    border:1px solid rgba(255,111,132,.58)!important;
-    box-shadow:inset 3px 0 0 #ff647c,0 3px 10px #0002;
+  /* Keep every student tile white for clear, consistent name readability. */
+  #attendancePreview .attendance-student-card{
+    background:#fff!important;
+    color:#172338!important;
+    border:1px solid #d6deea!important;
+    box-shadow:0 2px 8px #0002;
   }
-  #attendancePreview .attendance-student-leave strong{color:#ffdce2}
+  #attendancePreview .attendance-student-card strong{color:#172338!important}
+  /* Leave/Absent stays identifiable through its red outline and red status pill. */
+  #attendancePreview .attendance-student-leave{
+    background:#fff!important;
+    border:2px solid #e45b70!important;
+    box-shadow:inset 3px 0 0 #e45b70,0 2px 8px #0002;
+  }
+  #attendancePreview .attendance-student-leave strong{color:#172338!important}
   #attendancePreview .attendance-student-leave .status.rejected{
-    background:#7d293b;color:#ffe2e7;border:1px solid #c6536b;
+    background:#a92f47;color:#fff;border:1px solid #c6536b;
   }
   #changeAttendanceDriveFile{padding:7px 10px;font-size:11px}
 </style>
