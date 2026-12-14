@@ -244,6 +244,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // SAMADHAN SANDESH: approved users can read; only the administrator can publish or remove.
+    match /samadhanAnnouncements/{announcementId} {
+      allow get, list: if canUseSharedChat();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(["text", "createdAt", "createdBy"])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 500
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
     // Explicit fallback deny. Existing specific allow rules remain authoritative.
     match /{document=**} {
       allow read, write: if false;
