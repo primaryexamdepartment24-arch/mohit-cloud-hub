@@ -273,12 +273,18 @@ body{padding-bottom:24px!important}
 #sharedChatStatus{min-height:18px;margin-top:7px}
 .chat-admin-tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 @media(max-width:520px){#sharedChatComposer{flex-direction:column}#sharedChatInput{width:100%}#sharedChatComposer button{width:100%}#sharedChatMessages{height:min(76vh,720px);min-height:460px;max-height:720px}}
-/* Place announcement in the open space below the admin dashboard */
-@media(min-width:621px){
-  .account-panels>#samadhanAnnouncementPanel{grid-column:2;grid-row:auto;margin:0}
+/* Pin announcement below the admin dashboard on desktop; stack on narrow screens */
+#accountPanels>#samadhanAnnouncementPanel{
+  grid-column:2!important;
+  grid-row:2!important;
+  margin:0!important;
+  align-self:start;
 }
 @media(max-width:620px){
-  .account-panels>#samadhanAnnouncementPanel{grid-column:1;margin:0}
+  #accountPanels>#samadhanAnnouncementPanel{
+    grid-column:1!important;
+    grid-row:auto!important;
+  }
 }
 #adminPanel>.announcement-admin-dropdown{margin-top:12px}
 #adminPanel>.announcement-admin-dropdown>.announcement-admin-toggle{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;padding:7px 10px;border:1px solid #3b5271;border-radius:9px;background:#1a2a42;color:#e8f0ff;font-size:12px;font-weight:700}
