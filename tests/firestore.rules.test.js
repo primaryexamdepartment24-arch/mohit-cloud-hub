@@ -343,17 +343,28 @@ describe("Firestore security rules", () => {
   it("blocks community submissions and directory reads when Admin turns sharing OFF", async () => {
     await seedUser(USER_A);
     await testEnv.withSecurityRulesDisabled(async context => {
-      await setDoc(doc(context.firestore(), "communitySettings", "main"), {
+      const db = context.firestore();
+      await setDoc(doc(db, "communitySettings", "main"), {
         enabled: false, updatedAt: new Date(), updatedBy: ADMIN_UID
       });
-      await setDoc(doc(context.firestore(), "communitySharedFiles", "approved1"), {
+      await setDoc(doc(db, "communitySharedFiles", "approved1"), {
         ownerUid: USER_B, ownerName: "Teacher B", title: "Resource", fileType: "PDF",
         className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
         status: "approved", createdAt: new Date()
       });
+      await setDoc(doc(db, "communitySharedFiles", "ownPending"), {
+        ownerUid: USER_A, ownerName: "Teacher A", title: "My pending resource", fileType: "PDF",
+        className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/own/view",
+        status: "pending", createdAt: new Date()
+      });
     });
     const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
     await assertFails(getDocs(query(collection(userDb, "communitySharedFiles"), where("status", "==", "approved"))));
+    const ownVisible = await assertSucceeds(getDocs(query(
+      collection(userDb, "communitySharedFiles"), where("ownerUid", "==", USER_A)
+    )));
+    if (ownVisible.size !== 1) throw new Error("Owner should retain access to their own submission while sharing is OFF.");
+    await assertFails(getDoc(doc(userDb, "communitySharedFiles", "approved1")));
     await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
       ownerUid: USER_A, ownerName: "Teacher A", title: "My file", fileType: "PDF",
       className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
