@@ -832,9 +832,10 @@ body:has(.utility-panel[open]){overflow:hidden}
       <summary class="utility-summary">📝 SAMAGAM Attendance Helper</summary>
       <p class="muted">Connect your own Google Drive, select the class Excel file from KVS Samadhan / Student Data, and load student names and roll numbers. Default status is Present; absent roll numbers are marked Leave. This helper does not log in to SAMAGAM or submit attendance.</p>
       <div class="request">
-        <div class="actions" style="margin:10px 0">
-          <button type="button" id="selectAttendanceDriveFile" class="secondary">☁️ Select Student Excel from My Drive</button>
-          <span id="attendanceDriveFileStatus" class="muted" aria-live="polite">No student file selected.</span>
+        <div class="actions" style="margin:10px 0;align-items:center">
+          <button type="button" id="selectAttendanceDriveFile" class="green">☁️ Load Master Student Excel</button>
+          <button type="button" id="changeAttendanceDriveFile" class="secondary small">Change File</button>
+          <span id="attendanceDriveFileStatus" class="muted" aria-live="polite">First time: choose your master Excel using Change File. It will be remembered on this device.</span>
         </div>
         <label for="attClass"><strong>Class</strong></label>
         <input id="attClass" value="5B" aria-label="Class">
@@ -862,6 +863,18 @@ body:has(.utility-panel[open]){overflow:hidden}
 
 <footer>Samadhan · Your Digital Solution Hub</footer>
 
+<style id="samadhan-attendance-preview-polish">
+  #attendancePreview .attendance-student-leave{
+    background:linear-gradient(135deg,rgba(157,43,59,.30),rgba(93,29,43,.22))!important;
+    border:1px solid rgba(255,111,132,.58)!important;
+    box-shadow:inset 3px 0 0 #ff647c,0 3px 10px #0002;
+  }
+  #attendancePreview .attendance-student-leave strong{color:#ffdce2}
+  #attendancePreview .attendance-student-leave .status.rejected{
+    background:#7d293b;color:#ffe2e7;border:1px solid #c6536b;
+  }
+  #changeAttendanceDriveFile{padding:7px 10px;font-size:11px}
+</style>
 <style id="samadhan-compact-dashboard-styles">
   /* The original side stack is empty after the functional panels are moved into the flow. */
   #accountPanels{grid-template-columns:minmax(0,1fr)!important}
@@ -2379,6 +2392,13 @@ async function openAttendanceDrivePicker() {
       }
       closePickerOverlay();
       const file = data.docs[0];
+      try {
+        localStorage.setItem("samadhanAttendanceMasterFile", JSON.stringify({
+          id:file.id, name:file.name, mimeType:file.mimeType
+        }));
+      } catch (storageError) {
+        console.warn("Attendance master file could not be remembered on this device.", storageError);
+      }
       status.textContent = "Reading " + file.name + "…";
       button.disabled = true;
       try {
@@ -2516,10 +2536,37 @@ $("attClass")?.addEventListener("change", () => {
     $("downloadAttendance").disabled = true;
   }
 });
+async function loadRememberedAttendanceFile() {
+  const raw = localStorage.getItem("samadhanAttendanceMasterFile");
+  if (!raw) {
+    $("attendanceDriveFileStatus").textContent = "पहली बार master Excel चुनें — Change File पर क्लिक करें।";
+    await openAttendanceDrivePicker();
+    return;
+  }
+  let file;
+  try { file = JSON.parse(raw); } catch (_) { file = null; }
+  if (!file?.id || !file?.name || !file?.mimeType) {
+    localStorage.removeItem("samadhanAttendanceMasterFile");
+    $("attendanceDriveFileStatus").textContent = "Saved file details नहीं मिले। Change File से दोबारा चुनें।";
+    return;
+  }
+  if (!auth.currentUser) throw new Error("पहले Samadhan में sign in करें।");
+  $("attendanceDriveFileStatus").textContent = file.name + " से master list load हो रही है…";
+  const token = await getAttendanceDriveToken();
+  driveAccessToken = token;
+  await importAttendanceStudentFile(file, token);
+}
 $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("selectAttendanceDriveFile");
   button.disabled = true;
-  $("attendanceDriveFileStatus").textContent = "Connecting to your own Google Drive…";
+  try { await loadRememberedAttendanceFile(); }
+  catch(error) { $("attendanceDriveFileStatus").textContent = "Load failed: " + error.message + " · जरूरत हो तो Change File दबाएँ।"; }
+  finally { button.disabled = false; }
+});
+$("changeAttendanceDriveFile")?.addEventListener("click", async () => {
+  const button = $("changeAttendanceDriveFile");
+  button.disabled = true;
+  $("attendanceDriveFileStatus").textContent = "Google Drive से नई file चुनें…";
   try { await openAttendanceDrivePicker(); }
   catch(error) { $("attendanceDriveFileStatus").textContent = error.message; }
   finally { button.disabled = false; }
@@ -2558,8 +2605,8 @@ function buildAttendancePreview() {
     "</strong><br>Total: " + attendanceRows.length + " · " + counts.map(([status,count]) => escapeHTML(status) + ": " + count).join(" · ");
   $("attendancePreview").innerHTML =
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:7px">' +
-    attendanceRows.map(row => '<div class="request" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
-    (row.name ? ' · ' + escapeHTML(row.name) : '') + '</strong><br><span class="status ' + (row.status === "Present" ? "approved" : row.status === "Leave" ? "pending" : "") +
+    attendanceRows.map(row => '<div class="request attendance-student-card' + (row.status === "Leave" || row.status === "Absent" ? ' attendance-student-leave' : '') + '" style="margin:0;padding:9px"><strong>Roll ' + escapeHTML(row.roll) +
+    (row.name ? ' · ' + escapeHTML(row.name) : '') + '</strong><br><span class="status ' + (row.status === "Present" ? "approved" : row.status === "Leave" || row.status === "Absent" ? "rejected" : "") +
     '">' + escapeHTML(row.status) + '</span></div>').join("") + '</div>' +
     '<p class="muted">Verify this preview against the SAMAGAM register before entering it in the portal. Nothing has been submitted or saved.</p>';
   $("copyAttendance").disabled = false;
