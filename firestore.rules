@@ -58,11 +58,11 @@ service cloud.firestore {
         )
         && (
           !changed.hasAny(["databaseStatus"])
-          || request.resource.data.databaseStatus in ["approved", "revoked"]
+          || request.resource.data.databaseStatus in ["approved", "revoked", "pending"]
         );
     }
 
-    function validOtherUserPermission(userId) {
+    function validPermissionWrite(userId) {
       return request.resource.data.keys().hasOnly([
           "ownerUid", "enabled", "grantedBy", "grantedAt",
           "revokedBy", "revokedAt"
@@ -81,17 +81,6 @@ service cloud.firestore {
             && request.resource.data.revokedAt == request.time
           )
         );
-    }
-
-    function validAdminOwnPermissionCreate(userId) {
-      return userId == request.auth.uid
-        && request.resource.data.keys().hasOnly([
-          "ownerUid", "enabled", "grantedBy", "grantedAt"
-        ])
-        && request.resource.data.ownerUid == userId
-        && request.resource.data.enabled == true
-        && request.resource.data.grantedBy == request.auth.uid
-        && request.resource.data.grantedAt == request.time;
     }
 
     function validRecord(data, userId) {
@@ -159,16 +148,8 @@ service cloud.firestore {
       allow get: if isAdmin()
         || (isSignedIn() && request.auth.uid == userId);
       allow list: if isAdmin();
-
-      // Admin's own permission can be initialized once, but not edited or deleted.
-      allow create: if isAdmin()
-        && (
-          (userId == request.auth.uid && validAdminOwnPermissionCreate(userId))
-          || (userId != request.auth.uid && validOtherUserPermission(userId))
-        );
-      allow update: if isAdmin()
-        && userId != request.auth.uid
-        && validOtherUserPermission(userId);
+      allow create, update: if isAdmin()
+        && validPermissionWrite(userId);
       allow delete: if false;
     }
 
@@ -204,9 +185,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // SHARED PUBLIC CHAT: approved website users only; Admin controls deletion.
+    // SHARED CHAT: Admin and users with approved website access.
     function canUseSharedChat() {
-      return isAdmin() || (isSignedIn() && hasWebsiteApproval(request.auth.uid));
+      return isAdmin()
+        || (isSignedIn() && hasWebsiteApproval(request.auth.uid));
     }
 
     function validChatStateCreate() {
