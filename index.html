@@ -883,6 +883,8 @@ body:has(.utility-panel[open]){overflow:hidden}
   #appsPanel .app .emoji{font-size:22px;margin-bottom:7px}
   #appsPanel .app strong{font-size:12px}
   #appsPanel .app small{font-size:10px}
+  /* Keep the moved chat hidden until the floating control opens it. */
+  #sharedChatPanel:not(.chat-overlay-open){display:none!important}
   /* The existing live chat panel becomes a compact floating popup. */
   #sharedChatPanel.chat-overlay-open{position:fixed!important;z-index:2147483000!important;top:auto!important;left:auto!important;right:12px!important;bottom:calc(126px + env(safe-area-inset-bottom))!important;transform:none!important;width:min(360px,calc(100vw - 24px))!important;height:min(70dvh,620px)!important;min-height:0!important;max-height:70dvh!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;margin:0!important;padding:11px!important;border:1px solid #6684ad!important;border-radius:13px!important;background:#142239!important;box-shadow:0 12px 36px #000b!important}
   #sharedChatPanel.chat-overlay-open>.topline{flex-shrink:0}
