@@ -3113,92 +3113,115 @@ $("copyAttendance")?.addEventListener("click", async () => {
   }
 });
 
-$("downloadAttendance")?.addEventListener("click", () => {
-  if (!attendanceRows.length) return;
+$("downloadAttendance")?.addEventListener("click", async () => {
+  const exportButton = $("downloadAttendance");
+  if (!attendanceRows.length || exportButton.disabled) return;
 
-  const canvas = document.createElement("canvas");
-  const width = 1200;
-  const padding = 60;
-  const cols = 4;
-  const cellW = (width - padding * 2) / cols;
-  const rowsPerPage = Math.ceil(attendanceRows.length / cols);
-  const rowH = 105;
-  canvas.width = width;
-  canvas.height = 330 + rowsPerPage * rowH + 150;
-  const ctx = canvas.getContext("2d");
+  const originalLabel = exportButton.textContent;
+  const summary = $("attendanceSummary");
+  exportButton.disabled = true;
+  exportButton.textContent = "Preparing JPG…";
+  summary.textContent = "Attendance JPG तैयार हो रही है… कृपया थोड़ी देर रुकें।";
 
-  ctx.fillStyle = "#f4f7fb";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = "#142b4b";
-  ctx.fillRect(0, 0, width, 220);
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "bold 48px Arial";
-  ctx.fillText("SAMAGAM ATTENDANCE", padding, 78);
-  ctx.font = "bold 30px Arial";
-  ctx.fillText("Class: " + ($("attClass").value || "5B"), padding, 137);
-  ctx.font = "24px Arial";
-  ctx.fillText("Date: " + ($("attDate").value || ""), padding, 182);
+  // Let the browser paint the progress message before canvas work starts.
+  await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-  attendanceRows.forEach((item, index) => {
-    const col = Math.floor(index / rowsPerPage);
-    const row = index % rowsPerPage;
-    const x = padding + col * cellW;
-    const y = 260 + row * rowH;
+  try {
+    const canvas = document.createElement("canvas");
+    const logicalWidth = 1200;
+    const outputScale = 0.85; // ~28% fewer pixels while keeping text readable on phones.
+    const width = Math.round(logicalWidth * outputScale);
+    const padding = 60;
+    const cols = 4;
+    const cellW = (logicalWidth - padding * 2) / cols;
+    const rowsPerPage = Math.ceil(attendanceRows.length / cols);
+    const rowH = 105;
+    const logicalHeight = 330 + rowsPerPage * rowH + 150;
+    canvas.width = width;
+    canvas.height = Math.round(logicalHeight * outputScale);
+    const ctx = canvas.getContext("2d", {alpha:false});
+    if (!ctx) throw new Error("Canvas उपलब्ध नहीं है।");
+    ctx.scale(outputScale, outputScale);
+
+    ctx.fillStyle = "#f4f7fb";
+    ctx.fillRect(0, 0, logicalWidth, logicalHeight);
+    ctx.fillStyle = "#142b4b";
+    ctx.fillRect(0, 0, logicalWidth, 220);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 48px Arial";
+    ctx.fillText("SAMAGAM ATTENDANCE", padding, 78);
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("Class: " + ($("attClass").value || "5B"), padding, 137);
+    ctx.font = "24px Arial";
+    ctx.fillText("Date: " + ($("attDate").value || ""), padding, 182);
+
     const statusStyles = {
-      "Present":      { bg:"#ffffff", border:"#cbd5e1", text:"#17243a" },
-      "Leave":        { bg:"#fff0f2", border:"#f0a0ad", text:"#702536" },
-      "Absent":       { bg:"#8f2037", border:"#651326", text:"#ffffff" },
-      "Medical Leave":{ bg:"#fff5d9", border:"#e8c96e", text:"#70520b" },
-      "O/D":          { bg:"#e8f4ff", border:"#91c5ec", text:"#174d78" },
-      "Late":         { bg:"#fff0df", border:"#edb779", text:"#85430b" }
+      "Present":       {bg:"#ffffff",border:"#cbd5e1",text:"#17243a"},
+      "Leave":         {bg:"#fff0f2",border:"#f0a0ad",text:"#702536"},
+      "Absent":        {bg:"#8f2037",border:"#651326",text:"#ffffff"},
+      "Medical Leave": {bg:"#fff5d9",border:"#e8c96e",text:"#70520b"},
+      "O/D":           {bg:"#e8f4ff",border:"#91c5ec",text:"#174d78"},
+      "Late":          {bg:"#fff0df",border:"#edb779",text:"#85430b"}
     };
-    const style = statusStyles[item.status] || statusStyles["Present"];
-    ctx.fillStyle = style.bg;
-    ctx.fillRect(x, y, cellW - 14, 82);
-    ctx.strokeStyle = style.border;
+    const countsByStatus = new Map(attendanceStatuses.map(status => [status,0]));
+
+    attendanceRows.forEach((item, index) => {
+      const col = Math.floor(index / rowsPerPage);
+      const row = index % rowsPerPage;
+      const x = padding + col * cellW;
+      const y = 260 + row * rowH;
+      const style = statusStyles[item.status] || statusStyles["Present"];
+      countsByStatus.set(item.status, (countsByStatus.get(item.status) || 0) + 1);
+      ctx.fillStyle = style.bg;
+      ctx.fillRect(x, y, cellW - 14, 82);
+      ctx.strokeStyle = style.border;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x, y, cellW - 14, 82);
+      ctx.fillStyle = style.text;
+      ctx.font = "bold 25px Arial";
+      ctx.fillText("Roll " + item.roll, x + 18, y + 29);
+      ctx.font = "20px Arial";
+      ctx.fillText(String(item.name || "").slice(0,24), x + 18, y + 53);
+      ctx.font = "bold 18px Arial";
+      ctx.fillText(item.status, x + 18, y + 75);
+    });
+
+    const counts = attendanceStatuses
+      .filter(status => countsByStatus.get(status) > 0)
+      .map(status => status + ": " + countsByStatus.get(status));
+    ctx.fillStyle = "#334155";
+    ctx.font = "22px Arial";
+    ctx.fillText("Total students: " + attendanceRows.length + "  |  " + counts.join("  •  "), padding, logicalHeight - 100);
+
+    ctx.strokeStyle = "#cbd5e1";
     ctx.lineWidth = 2;
-    ctx.strokeRect(x, y, cellW - 14, 82);
-    ctx.fillStyle = style.text;
-    ctx.font = "bold 25px Arial";
-    ctx.fillText("Roll " + item.roll, x + 18, y + 29);
-    ctx.font = "20px Arial";
-    ctx.fillText(String(item.name || "").slice(0,24), x + 18, y + 53);
-    ctx.font = "bold 18px Arial";
-    ctx.fillText(item.status, x + 18, y + 75);
-  });
+    ctx.beginPath();
+    ctx.moveTo(padding, logicalHeight - 76);
+    ctx.lineTo(logicalWidth - padding, logicalHeight - 76);
+    ctx.stroke();
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#142b4b";
+    ctx.font = "bold 22px Arial";
+    ctx.fillText("SAMADHAN  •  Your Digital Solution Hub  |  Powered by Mohit Sharma", logicalWidth / 2, logicalHeight - 38);
+    ctx.textAlign = "left";
 
-  const counts = attendanceStatuses
-    .map(status => status + ": " + attendanceRows.filter(r => r.status === status).length)
-    .filter((value, index) => attendanceRows.some(r => r.status === attendanceStatuses[index]));
-  ctx.fillStyle = "#334155";
-  ctx.font = "22px Arial";
-  ctx.fillText("Total students: " + attendanceRows.length + "  |  " + counts.join("  •  "), padding, canvas.height - 100);
-
-  // Consistent Samadhan brand footer on every attendance JPG export.
-  ctx.strokeStyle = "#cbd5e1";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(padding, canvas.height - 76);
-  ctx.lineTo(width - padding, canvas.height - 76);
-  ctx.stroke();
-  ctx.textAlign = "center";
-  ctx.fillStyle = "#142b4b";
-  ctx.font = "bold 22px Arial";
-  ctx.fillText("SAMADHAN  •  Your Digital Solution Hub  |  Powered by Mohit Sharma", width / 2, canvas.height - 38);
-  ctx.textAlign = "left";
-
-  canvas.toBlob(blob => {
-    if (!blob) {
-      $("attendanceSummary").textContent += " · JPG image could not be created in this browser.";
-      return;
-    }
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.84));
+    if (!blob) throw new Error("इस browser में JPG image नहीं बन पाई।");
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
     link.download = "SAMAGAM_Attendance_" + ($("attClass").value || "5B").replace(/[^a-z0-9_-]/gi,"_") + ".jpg";
+    document.body.appendChild(link);
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }, "image/jpeg", 0.92);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    summary.textContent = "JPG download शुरू हो गया। Image optimized है और attendance का पूरा विवरण शामिल है।";
+  } catch (error) {
+    summary.textContent = "JPG नहीं बन पाया: " + error.message;
+  } finally {
+    exportButton.disabled = false;
+    exportButton.textContent = originalLabel;
+  }
 });
 
 // Bottom quick tools: open the selected compact panel and scroll it into view.
