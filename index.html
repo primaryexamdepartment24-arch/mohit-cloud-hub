@@ -2180,14 +2180,15 @@ $("publishAnnouncementBtn")?.addEventListener("click", async () => {
 });
 
 let adminRequestFilter = "active";
+let unsubscribeAdminRequests = null;
 
-async function loadAdminRequests() {
+async function loadAdminRequests(snapshotOverride = null) {
   const list = $("requestList");
   if (!list) return;
   list.innerHTML = '<p class="muted">Loading requests...</p>';
 
   try {
-    const snapshot = await getDocs(collection(db, "accessRequests"));
+    const snapshot = snapshotOverride || await getDocs(collection(db, "accessRequests"));
     const requests = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
     requests.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
 
@@ -2336,6 +2337,10 @@ $("refreshCommunityBtn")?.addEventListener("click",loadCommunitySharing);
 $("communityGlobalToggleBtn")?.addEventListener("click",toggleCommunitySharing);
 
 onAuthStateChanged(auth, async user => {
+  if (unsubscribeAdminRequests) {
+    unsubscribeAdminRequests();
+    unsubscribeAdminRequests = null;
+  }
   hideAllPanels();
 
   if (!user) {
@@ -2386,7 +2391,16 @@ onAuthStateChanged(auth, async user => {
     $("chatAdminTools").classList.remove("hidden");
     await loadSamadhanAnnouncements();
     await loadAdminAnnouncements();
-    await loadAdminRequests();
+    // Keep approval requests live while the administrator dashboard is open.
+    unsubscribeAdminRequests = onSnapshot(
+      collection(db, "accessRequests"),
+      snapshot => { loadAdminRequests(snapshot); },
+      error => {
+        console.error("Live access-request listener failed:", error);
+        const requestList = $("requestList");
+        if (requestList) requestList.textContent = "Live request updates unavailable: " + error.message;
+      }
+    );
     await loadCommunityAdmin();
     await loadCommunitySharing();
     return;
