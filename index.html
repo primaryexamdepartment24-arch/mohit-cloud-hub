@@ -456,10 +456,10 @@ body:has(.utility-panel[open]){overflow:hidden}
         <div class="dashboard-dropdown-content" style="display:grid;gap:10px">
           <p class="muted">Yeh details sirf isi browser/device par aapke Samadhan profile mein rahengi. Password yahan kabhi save nahi hota. Website security ke kaaran Samadhan doosri website ke login box mein direct auto-fill nahi kar sakta; zarurat par details copy karein.</p>
           <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px">
-            <label class="muted">Email 1<input id="smartEmail1" type="email" autocomplete="email" maxlength="254" placeholder="Primary email"></label>
-            <label class="muted">Email 2<input id="smartEmail2" type="email" autocomplete="email" maxlength="254" placeholder="Alternate email"></label>
-            <label class="muted">Mobile 1<input id="smartPhone1" type="tel" autocomplete="tel" maxlength="20" placeholder="Primary mobile"></label>
-            <label class="muted">Mobile 2<input id="smartPhone2" type="tel" autocomplete="tel" maxlength="20" placeholder="Alternate mobile"></label>
+            <label class="muted">Email 1<input id="smartEmail1" type="email" autocomplete="email" maxlength="254" placeholder="Primary email"><button type="button" class="secondary small" data-smart-copy="smartEmail1">Copy</button></label>
+            <label class="muted">Email 2<input id="smartEmail2" type="email" autocomplete="email" maxlength="254" placeholder="Alternate email"><button type="button" class="secondary small" data-smart-copy="smartEmail2">Copy</button></label>
+            <label class="muted">Mobile 1<input id="smartPhone1" type="tel" autocomplete="tel" maxlength="20" placeholder="Primary mobile"><button type="button" class="secondary small" data-smart-copy="smartPhone1">Copy</button></label>
+            <label class="muted">Mobile 2<input id="smartPhone2" type="tel" autocomplete="tel" maxlength="20" placeholder="Alternate mobile"><button type="button" class="secondary small" data-smart-copy="smartPhone2">Copy</button></label>
           </div>
           <div style="border-top:1px solid #34475f;padding-top:10px;display:grid;gap:8px">
             <strong>Website-specific User ID (optional)</strong>
@@ -3505,6 +3505,12 @@ function saveSmartProfile(){
   catch(_){smartStatus("Browser storage full ya unavailable hai. Save nahi hua.",true);return false;}
 }
 function initSmartLoginProfile(uid){smartLoginUid=uid;loadSmartProfile();}
+document.querySelectorAll("[data-smart-copy]").forEach(button=>button.addEventListener("click",async()=>{
+  const field=document.getElementById(button.dataset.smartCopy);const value=field?.value.trim();
+  if(!value){smartStatus("Pehle is field mein detail save karein.",true);return;}
+  try{await navigator.clipboard.writeText(value);smartStatus("Detail copied. Website ke login field mein paste kar sakte hain.");}
+  catch(_){smartStatus("Copy unavailable; detail ko manually select karein.",true);}
+}));
 document.getElementById("smartSaveProfileBtn")?.addEventListener("click",saveSmartProfile);
 document.getElementById("smartAddSiteIdBtn")?.addEventListener("click",()=>{
   const domain=(document.getElementById("smartSiteDomain")?.value||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/$/,"");
@@ -3526,6 +3532,7 @@ document.addEventListener("click",event=>{
   if(localStorage.getItem(consentKey))return;
   const accepted=window.confirm("Samadhan Smart Login Preferences\n\nDashboard mein apne 2 email, 2 mobile aur optional website-specific User ID rakh sakte hain. Yeh details sirf isi browser mein save hongi aur aap copy kar sakenge.\n\nWebsite security ke kaaran Samadhan doosri website ke login box mein khud auto-fill nahi kar sakta. Chrome/Google Password Manager ka autofill pehli priority rahega. Password Samadhan kabhi save nahi karta.\n\nKya aap preferences setup karna chahenge?");
   try{localStorage.setItem(consentKey,accepted?"accepted":"declined");}catch(_){}
+  if(accepted) event.preventDefault();
   if(accepted){const panel=document.getElementById("smartLoginPreferences");if(panel){panel.open=true;panel.scrollIntoView({behavior:"smooth",block:"center"});}}
 },true);
 
