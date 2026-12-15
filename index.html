@@ -1181,7 +1181,8 @@ import { initializeApp } from
   "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 
 import {
-  getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut
+  getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut,
+  setPersistence, browserLocalPersistence
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 
 import {
@@ -1205,6 +1206,10 @@ const ADMIN_UID = "mOg50zvwuFSDOldEtBM8AtwNhdB3";
 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
+// Keep the Firebase session across page reloads and browser restarts on this device.
+// This stores only the Firebase Auth session; it does not store passwords or change
+// Google Drive OAuth token lifetime/permissions.
+const authPersistenceReady = setPersistence(auth, browserLocalPersistence);
 const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
 
@@ -1657,6 +1662,8 @@ $("loginBtn").addEventListener("click", async () => {
   loginBtn.disabled = true;
 
   try {
+    // Ensure Firebase keeps the signed-in user across page reloads/browser restarts.
+    await authPersistenceReady;
     // Use Google Identity Services to obtain a Google access token directly.
     // This avoids Firebase's /__/auth/handler sessionStorage state, which can
     // fail in installed PWAs and storage-partitioned Android browser contexts.
