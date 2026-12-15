@@ -3447,7 +3447,7 @@ async function loadRememberedAttendanceFile(options = {}) {
   $("attendanceDriveFileStatus").textContent = forceRefresh
     ? "Google Drive से latest Excel refresh हो रही है…"
     : file.name + " की local copy नहीं मिली; पहली बार Drive से load हो रही है…";
-  const token = await getAttendanceDriveToken(authEpoch, expectedUid);
+  const token = await getAttendanceDriveToken(authEpoch, expectedUid, operation);
   assertCurrent();
   await importAttendanceStudentFile(file, token, operation, authEpoch, expectedUid);
   assertCurrent();
