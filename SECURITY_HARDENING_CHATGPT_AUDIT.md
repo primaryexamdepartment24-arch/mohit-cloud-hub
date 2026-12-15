@@ -202,3 +202,10 @@ The source explicitly states that passwords are not stored. No Firebase ID token
 
 **Evidence boundary:** This was a source-string review of current `index.html`, not a runtime browser-storage inspection. No user browser data was accessed or modified.
 
+### CI reproducibility — missing committed dependency lockfile
+**Status: ACTION REQUIRED BEFORE CALLING THE CI DEPENDENCIES LOCKED.**
+
+The audited branch tree has no `package-lock.json`. The workflow step is named “Install locked test dependencies” but runs `npm install --no-audit --no-fund`. Exact direct dependency versions in `package.json` reduce direct-version drift, but without a committed lockfile the full transitive dependency graph is not reproducibly pinned across runs.
+
+**Required change:** Generate and review a `package-lock.json` from the approved `package.json`, commit it on `security-hardening`, and change the CI install step to `npm ci --no-audit --no-fund`. Verify the lockfile is consistent and the complete Firestore emulator suite plus `npm audit --audit-level=high` passes. Do not run `npm audit fix` or change package versions automatically. This is a branch-only reproducibility improvement; no production dependency installation is involved.
+
