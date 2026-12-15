@@ -2635,9 +2635,11 @@ async function loadAdminRequests(snapshotOverride = null, epoch = authTransition
       `;
 
       card.querySelector(".website-permission-toggle").addEventListener("change", event => {
+        if (!isCurrent()) return;
         changeRequestStatus(data.id, event.target.checked ? "approved" : "rejected");
       });
       card.querySelector(".database-permission-toggle").addEventListener("change", event => {
+        if (!isCurrent()) return;
         setDatabasePermission(data.id, data.name || "User", event.target.checked);
       });
       const menuButton = card.querySelector(".request-menu-trigger");
@@ -2650,10 +2652,12 @@ async function loadAdminRequests(snapshotOverride = null, epoch = authTransition
         menuButton.setAttribute("aria-expanded", String(willOpen));
       });
       card.querySelector(".revoke-all-action").addEventListener("click", async () => {
-        if (isRemoved) return;
+        if (!isCurrent() || isRemoved) return;
         const label = data.name || data.email || "this user";
         if (!confirm("Move " + label + " to Removed / Revoked?\n\nWebsite and Database access will both be turned off. Their Google account and saved records will NOT be deleted.")) return;
+        if (!isCurrent()) return;
         await changeRequestStatus(data.id, "rejected");
+        if (!isCurrent()) return;
         await setDatabasePermission(data.id, label, false);
       });
       card.querySelector(".add-permission-btn").addEventListener("click", () => {
