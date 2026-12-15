@@ -22,6 +22,30 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Validate inline application JavaScript syntax
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          import re
+          import subprocess
+          import tempfile
+
+          html = pathlib.Path("index.html").read_text(encoding="utf-8")
+          scripts = re.findall(r'<script\\b([^>]*)>(.*?)</script>', html, re.IGNORECASE | re.DOTALL)
+          checked = 0
+          with tempfile.TemporaryDirectory() as temp_dir:
+              for index, (attributes, source) in enumerate(scripts):
+                  if not source.strip():
+                      continue
+                  suffix = ".mjs" if re.search(r'\\btype=["\\']module["\\']', attributes, re.IGNORECASE) else ".js"
+                  script_path = pathlib.Path(temp_dir) / f"inline-{index}{suffix}"
+                  script_path.write_text(source, encoding="utf-8")
+                  subprocess.run(["node", "--check", str(script_path)], check=True)
+                  checked += 1
+          if not checked:
+              raise SystemExit("No inline JavaScript blocks were found to validate.")
+          print(f"JavaScript syntax validated in {checked} inline script blocks.")
+          PY
       - name: Install locked test dependencies
         run: npm install --no-audit --no-fund
       - name: Check high and critical dependency advisories
