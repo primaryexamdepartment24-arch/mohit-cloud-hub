@@ -2702,6 +2702,16 @@ onAuthStateChanged(auth, async user => {
   const expectedUid = user?.uid ?? null;
   ++driveOperationEpoch;
   ++attendanceOperationEpoch;
+  // Revoke the previous session's in-memory Drive grant before dropping it.
+  // This is best-effort only: auth transition and UID-scoped guards remain the
+  // correctness boundary if Google Identity Services is unavailable.
+  try {
+    if (driveAccessToken && window.google?.accounts?.oauth2) {
+      window.google.accounts.oauth2.revoke(driveAccessToken);
+    }
+  } catch (revokeError) {
+    console.warn("Previous session Drive token could not be revoked during auth transition.", revokeError);
+  }
   driveAccessToken = null;
   attendanceDriveTokenExpiresAt = 0;
   attendanceDriveTokenUid = null;
