@@ -404,6 +404,19 @@ Commits `11ac09ba263f5e8e1978a2e533ce09675fea2438`, `e9c0f19df74cf12255099fda26b
 
 **Verification:** Run `#147` failed because the test fixture still expected the old `v81` cache name after the worker had been bumped to `v82`; this was a test expectation mismatch, not a service-worker syntax failure. The expectation was corrected in commit `f6df734f3cbe00b382d952c10411b78fd75725d3`. Run `#148` then completed successfully against the final `v82` cache name: service-worker syntax, both cache-isolation regression tests, dependency installation, high/critical advisory audit, and Firestore Rules Emulator tests all passed. Actual multi-project same-origin browser testing, offline upgrade testing, and verification that another app's cache survives a live service-worker activation are NOT RUN. No live site or production service worker was changed; this is only the `security-hardening` branch.
 
+### F-21 — Shared Chat sender-name impersonation guard (implementation added; final CI rerun pending)
+Source finding: the chat composer wrote `user.displayName` into `publicChatMessages.senderName`, while Firestore Rules only validated that the supplied value was a non-empty string of bounded length. A user could therefore submit another person's visible name. This is an identity-integrity issue; it does not by itself grant additional Firestore access.
+
+Feature-branch remediation:
+- Commit `e28ff434166fbeec2c22cbe928c84f362dea42a3` adds a Firestore Rules condition requiring `request.resource.data.senderName == request.auth.token.name`, and verifies the token name is a string. This binds the displayed name to the identity-provider assertion in the Firebase Auth token; it does not expose the user's email.
+- Commit `f7f70c3b1586c0b4e82518e58cf3dbd02e51b7b3` adds emulator tests with a verified token name: a transaction that submits a different display name must be rejected; the token-asserted name must be accepted.
+- The first full test run `#152` confirmed the spoofed-name transaction was rejected. The run failed only because the test incorrectly expected a read of a non-existent chat-state document to be denied; Firestore permits the read and returns `exists() == false`. Commit `126ee0a49e91c243bee1efda725983de9b8ee2a3` corrects the assertion to verify the state document does not exist after the rejected atomic transaction.
+- Run `#151` (Rules-only commit) passed. Run `#153` (full test file with corrected assertion) is pending.
+
+**Compatibility caveat:** The app currently sends `user.displayName`; Google Sign-In normally populates it from the Google profile. Before production use, confirm a real Google-authenticated ID token contains the expected `name` claim and that it matches Firebase User `displayName` for actual accounts. This has not been browser-tested. If some Google accounts lack a token name claim, chat sends will be denied rather than accepting a spoofable fallback. No email is written to the public chat message.
+
+**PR #56 independent test-gap review:** its current tests cover first paired send, missing state/message pairing, ordinary next send and basic access, but still do not cover 99→00 rollover, overwriting an occupied slot, concurrent transactions/retry behavior, invalid/tampered sender identity, or the app's Admin clear behavior. PR #56 remains open and unmerged; do not port or merge it blindly. Its branch workflow filter also does not match the literal branch name `security-hardening`.
+
 ## Consolidated remediation queue — current audit snapshot
 This is an ordered work queue, not an assertion that every fix has been applied.
 
