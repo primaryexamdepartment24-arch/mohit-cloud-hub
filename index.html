@@ -2531,15 +2531,19 @@ $("publishAnnouncementBtn")?.addEventListener("click", async () => {
 
 let adminRequestFilter = "active";
 let unsubscribeAdminRequests = null;
+let adminRequestRenderEpoch = 0;
 
 async function loadAdminRequests(snapshotOverride = null, epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
+  const renderEpoch = ++adminRequestRenderEpoch;
+  const isCurrent = () => renderEpoch === adminRequestRenderEpoch &&
+    !!isCurrent();
   const list = $("requestList");
-  if (!list || expectedUid !== ADMIN_UID || isStaleAuthTransition(epoch, expectedUid)) return;
+  if (!list || expectedUid !== ADMIN_UID || !isCurrent()) return;
   list.innerHTML = '<p class="muted">Loading requests...</p>';
 
   try {
     const snapshot = snapshotOverride || await getDocs(collection(db, "accessRequests"));
-    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    if (!isCurrent()) return;
     const requests = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
     requests.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
 
@@ -2578,13 +2582,13 @@ async function loadAdminRequests(snapshotOverride = null, epoch = authTransition
       let dbEnabled = false;
       try {
         const permission = await getDoc(doc(db, "databaseAccess", data.id));
-        if (isStaleAuthTransition(epoch, expectedUid)) return;
+        if (!isCurrent()) return;
         dbEnabled = permission.exists() && permission.data().enabled === true;
       } catch (error) {
-        if (isStaleAuthTransition(epoch, expectedUid)) return;
+        if (!isCurrent()) return;
         console.warn("Could not read database permission for", data.id, error);
       }
-      if (isStaleAuthTransition(epoch, expectedUid)) return;
+      if (!isCurrent()) return;
 
       const websiteEnabled = websiteStatus === "approved";
       const websiteState = websiteEnabled ? "Active / Approved" : (websiteStatus === "rejected" ? "Revoked / Rejected" : "Pending");
@@ -2658,21 +2662,26 @@ async function loadAdminRequests(snapshotOverride = null, epoch = authTransition
       list.appendChild(card);
     }
   } catch (error) {
-    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    if (!isCurrent()) return;
     console.error(error);
     list.textContent = "Could not load requests: " + error.message;
   }
 }
 async function changeRequestStatus(userId, status) {
-  if (auth.currentUser?.uid !== ADMIN_UID) {
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const epoch = authTransitionEpoch;
+  if (expectedUid !== ADMIN_UID) {
     alert("Administrator access required.");
     return;
   }
 
   try {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     await updateDoc(doc(db, "accessRequests", userId), { status });
-    await loadAdminRequests();
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    await loadAdminRequests(null, epoch, expectedUid);
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     console.error(error);
     alert("Could not update request: " + error.message);
   }
