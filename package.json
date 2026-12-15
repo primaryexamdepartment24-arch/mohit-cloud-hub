@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:cloudflare": "node scripts/build-cloudflare-staging.mjs",
     "test": "mocha --timeout 15000 tests/firestore.rules.test.js"
   },
   "devDependencies": {
