@@ -3010,8 +3010,11 @@ async function openAttendanceDrivePicker() {
   };
   const connection = await getDoc(doc(db, "driveConnections", expectedUid));
   assertCurrent();
-  const folderId = connection.exists() ? connection.data().folderId : null;
-  if (!folderId) throw new Error("पहले Save Your Data में अपना Google Drive connect करें।");
+  const connectionData = connection.exists() ? connection.data() : {};
+  const folderId = connectionData.folderId || null;
+  if (!folderId || connectionData.connected !== true) {
+    throw new Error("Attendance file चुनने से पहले Save Your Data में अपना Google Drive connect करें।");
+  }
   const token = await getAttendanceDriveToken(authEpoch, expectedUid, operation);
   assertCurrent();
   // Resolve the app-created Student Data folder so Picker opens there directly.
@@ -3447,6 +3450,12 @@ async function loadRememberedAttendanceFile(options = {}) {
     return;
   }
   assertCurrent();
+  const connection = await getDoc(doc(db, "driveConnections", expectedUid));
+  assertCurrent();
+  const connectionData = connection.exists() ? connection.data() : {};
+  if (!connectionData.folderId || connectionData.connected !== true) {
+    throw new Error("Drive से Excel refresh करने के लिए Save Your Data में Google Drive दोबारा connect करें।");
+  }
   $("attendanceDriveFileStatus").textContent = forceRefresh
     ? "Google Drive से latest Excel refresh हो रही है…"
     : file.name + " की local copy नहीं मिली; पहली बार Drive से load हो रही है…";
