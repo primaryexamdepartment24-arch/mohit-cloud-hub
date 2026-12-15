@@ -3397,71 +3397,113 @@ $("attClass")?.addEventListener("change", () => {
 });
 async function loadRememberedAttendanceFile(options = {}) {
   const forceRefresh = options.forceRefresh === true;
-  const raw = localStorage.getItem("samadhanAttendanceMasterFile");
-  if (!raw) {
-    $("attendanceDriveFileStatus").textContent = "इस device पर master Excel link नहीं है। पहली बार Change File से अपनी Student Data Excel चुनें।";
-    return;
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
+  if (!expectedUid) throw new Error("पहले Samadhan में sign in करें।");
+  const operation = ++attendanceOperationEpoch;
+  const assertCurrent = () => {
+    if (isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+      throw new Error("Attendance load cancelled because the signed-in account changed.");
+    }
+  };
+  const raw = localStorage.getItem(attendanceFileStorageKey(expectedUid));
+  let file = null;
+  if (raw) {
+    try { file = JSON.parse(raw); } catch (_) { file = null; }
+    if (!file?.id || !file?.name || !file?.mimeType) file = null;
   }
-  let file;
-  try { file = JSON.parse(raw); } catch (_) { file = null; }
-  if (!file?.id || !file?.name || !file?.mimeType) {
-    $("attendanceDriveFileStatus").textContent = "Saved file details पढ़े नहीं जा सके। पुराना saved record सुरक्षित रखा है; जरूरत हो तो Change File से सही Excel link करें।";
-    return;
-  }
-  if (!auth.currentUser) throw new Error("पहले Samadhan में sign in करें।");
-  // Normal opens use the last-known-good, account-specific local roster first.
-  // No Google OAuth/email picker is needed unless the teacher explicitly refreshes.
+
+  // The IndexedDB roster is keyed by Firebase UID. It can safely restore this
+  // user's last-known-good class even when no account-scoped Drive file link exists.
   if (!forceRefresh) {
     try {
-      const cache = await readAttendanceRosterCache(auth.currentUser.uid);
-      if (cache && cache.uid === auth.currentUser.uid && cache.fileId === file.id &&
+      const cache = await readAttendanceRosterCache(expectedUid);
+      assertCurrent();
+      if (cache && cache.uid === expectedUid &&
+          (!file || cache.fileId === file.id) &&
           Array.isArray(cache.sourceStudents) && cache.sourceStudents.length) {
-        await applyCachedAttendanceRoster(cache);
+        applyCachedAttendanceRoster(cache, operation, authEpoch, expectedUid);
         return;
       }
     } catch (cacheError) {
+      assertCurrent();
       console.warn("Attendance local cache unavailable; falling back to Drive.", cacheError);
     }
   }
+  if (!file?.id) {
+    assertCurrent();
+    $("attendanceDriveFileStatus").textContent =
+      "इस account का master Excel link save नहीं है। Change File दबाकर अपनी Student Data Excel चुनें। पुराने unscoped link को दूसरे account में अपने-आप इस्तेमाल नहीं किया जाएगा।";
+    return;
+  }
+  assertCurrent();
   $("attendanceDriveFileStatus").textContent = forceRefresh
     ? "Google Drive से latest Excel refresh हो रही है…"
     : file.name + " की local copy नहीं मिली; पहली बार Drive से load हो रही है…";
-  const token = await getAttendanceDriveToken();
-  driveAccessToken = token;
-  await importAttendanceStudentFile(file, token);
+  const token = await getAttendanceDriveToken(authEpoch, expectedUid);
+  assertCurrent();
+  await importAttendanceStudentFile(file, token, operation, authEpoch, expectedUid);
+  assertCurrent();
 }
 // Automatically load the remembered teacher-owned Excel when the helper opens.
 // Do not launch Google Picker automatically; it is only for the first link/change.
 $("attendanceModule")?.addEventListener("toggle", () => {
   const module = $("attendanceModule");
   if (!module.open || !auth.currentUser || attendanceAutoLoadPromise) return;
-  attendanceAutoLoadPromise = loadRememberedAttendanceFile()
-    .catch(error => {
+  const expectedUid = auth.currentUser.uid;
+  const authEpoch = authTransitionEpoch;
+  const loadPromise = loadRememberedAttendanceFile();
+  attendanceAutoLoadPromise = loadPromise;
+  loadPromise.catch(error => {
+    if (!isStaleAuthTransition(authEpoch, expectedUid)) {
       $("attendanceDriveFileStatus").textContent = "Auto-load failed: " + error.message + " · जरूरत पड़ने पर Change File दबाएँ।";
-    })
-    .finally(() => { attendanceAutoLoadPromise = null; });
+    }
+  }).finally(() => {
+    if (attendanceAutoLoadPromise === loadPromise) attendanceAutoLoadPromise = null;
+  });
 });
 $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("selectAttendanceDriveFile");
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
   button.disabled = true;
   try { await loadRememberedAttendanceFile(); }
-  catch(error) { $("attendanceDriveFileStatus").textContent = "Load failed: " + error.message + " · जरूरत हो तो Change File दबाएँ।"; }
-  finally { button.disabled = false; }
+  catch(error) {
+    if (expectedUid && !isStaleAuthTransition(authEpoch, expectedUid)) {
+      $("attendanceDriveFileStatus").textContent = "Load failed: " + error.message + " · जरूरत हो तो Change File दबाएँ।";
+    }
+  } finally {
+    if (expectedUid && !isStaleAuthTransition(authEpoch, expectedUid)) button.disabled = false;
+  }
 });
 $("refreshAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("refreshAttendanceDriveFile");
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
   button.disabled = true;
   try { await loadRememberedAttendanceFile({forceRefresh:true}); }
-  catch(error) { $("attendanceDriveFileStatus").textContent = "Drive refresh failed: " + error.message + " · पिछली सफल local copy सुरक्षित है।"; }
-  finally { button.disabled = false; }
+  catch(error) {
+    if (expectedUid && !isStaleAuthTransition(authEpoch, expectedUid)) {
+      $("attendanceDriveFileStatus").textContent = "Drive refresh failed: " + error.message + " · पिछली सफल local copy सुरक्षित है।";
+    }
+  } finally {
+    if (expectedUid && !isStaleAuthTransition(authEpoch, expectedUid)) button.disabled = false;
+  }
 });
 $("changeAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("changeAttendanceDriveFile");
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
   button.disabled = true;
-  $("attendanceDriveFileStatus").textContent = "Google Drive से नई file चुनें…";
+  if (expectedUid) $("attendanceDriveFileStatus").textContent = "Google Drive से नई file चुनें…";
   try { await openAttendanceDrivePicker(); }
-  catch(error) { $("attendanceDriveFileStatus").textContent = error.message; }
-  finally { button.disabled = false; }
+  catch(error) {
+    if (expectedUid && !isStaleAuthTransition(authEpoch, expectedUid)) {
+      $("attendanceDriveFileStatus").textContent = error.message;
+    }
+  } finally {
+    if (expectedUid && !isStaleAuthTransition(authEpoch, expectedUid)) button.disabled = false;
+  }
 });
 function buildAttendancePreview() {
   if (!importedStudents.length && attendanceSourceStudents.length) {
