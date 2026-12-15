@@ -891,7 +891,8 @@ body:has(.utility-panel[open]){overflow:hidden}
       <p class="muted">Connect your own Google Drive, select the class Excel file from KVS Samadhan / Student Data, and load student names and roll numbers. Default status is Present; students entered in Student on Leave are marked Leave. This helper does not log in to SAMAGAM or submit attendance.</p>
       <div class="request">
         <div class="actions" style="margin:10px 0;align-items:center">
-          <button type="button" id="selectAttendanceDriveFile" class="green">☁️ Load Master Student Excel</button>
+          <button type="button" id="selectAttendanceDriveFile" class="green">📋 Load Saved Student List</button>
+          <button type="button" id="refreshAttendanceDriveFile" class="secondary small">↻ Refresh from Drive</button>
           <button type="button" id="changeAttendanceDriveFile" class="secondary small">Change File</button>
           <span id="attendanceDriveFileStatus" class="muted" aria-live="polite">First time: choose your master Excel using Change File. It will be remembered on this device.</span>
         </div>
@@ -2851,6 +2852,74 @@ async function openAttendanceDrivePicker() {
   }
   status.textContent = studentDataFolderId ? "Student Data folder खुल रहा है… अपनी class Excel file चुनें।" : "KVS Samadhan folder खुल रहा है… Student Data folder खोलकर class Excel चुनें।";
 }
+const ATTENDANCE_CACHE_DB = "samadhan-attendance-local-v1";
+function openAttendanceCacheDB() {
+  return new Promise((resolve,reject) => {
+    if (!window.indexedDB) return reject(new Error("इस browser में local cache उपलब्ध नहीं है।"));
+    const request = indexedDB.open(ATTENDANCE_CACHE_DB, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains("rosters")) db.createObjectStore("rosters", {keyPath:"uid"});
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Local cache database नहीं खुला।"));
+    request.onblocked = () => reject(new Error("Local cache upgrade blocked है।"));
+  });
+}
+async function readAttendanceRosterCache(uid) {
+  const db = await openAttendanceCacheDB();
+  try {
+    return await new Promise((resolve,reject) => {
+      const request = db.transaction("rosters","readonly").objectStore("rosters").get(uid);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("Local cache read failed."));
+    });
+  } finally { db.close(); }
+}
+async function saveAttendanceRosterCache(uid, file, students, sheetName) {
+  const db = await openAttendanceCacheDB();
+  try {
+    await new Promise((resolve,reject) => {
+      const tx = db.transaction("rosters","readwrite");
+      tx.objectStore("rosters").put({
+        uid, fileId:file.id, fileName:file.name, mimeType:file.mimeType,
+        sourceSheet:sheetName, sourceStudents:students,
+        savedAt:new Date().toISOString(), version:1
+      });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Local cache save failed."));
+      tx.onabort = () => reject(tx.error || new Error("Local cache save aborted."));
+    });
+  } finally { db.close(); }
+}
+function restoreAttendanceRosterState(state) {
+  attendanceSourceStudents = state.sourceStudents;
+  attendanceSourceFile = state.sourceFile;
+  attendanceSourceSheet = state.sourceSheet;
+  importedStudents = state.importedStudents;
+  attendanceRows = state.rows;
+  try { buildAttendancePreview(); } catch (error) { console.warn("Attendance preview restore failed.", error); }
+}
+async function applyCachedAttendanceRoster(cache) {
+  const previousState = {
+    sourceStudents:attendanceSourceStudents, sourceFile:attendanceSourceFile,
+    sourceSheet:attendanceSourceSheet, importedStudents, rows:attendanceRows
+  };
+  try {
+    attendanceSourceStudents = cache.sourceStudents;
+    attendanceSourceFile = cache.fileName;
+    attendanceSourceSheet = cache.sourceSheet || "Cached roster";
+    const filterInfo = applyAttendanceClassFilter();
+    $("attendanceDriveFileStatus").textContent = cache.fileName + " · इस device की saved copy से " +
+      importedStudents.length + " students load हुए। Google Drive/email की जरूरत नहीं पड़ी।" +
+      (filterInfo.missingRollCount ? " Warning: " + filterInfo.missingRollCount + " student(s) के Roll No. blank/0 हैं।" : "");
+    $("attendanceSummary").textContent = "Saved student list loaded from this device. Attendance preview तैयार है।";
+    buildAttendancePreview();
+  } catch (error) {
+    restoreAttendanceRosterState(previousState);
+    throw error;
+  }
+}
 async function importAttendanceStudentFile(file, token) {
   // Treat each import as a transaction: a malformed/wrong workbook must not
   // replace the last known-good roster shown in the helper.
@@ -2927,6 +2996,15 @@ async function importAttendanceStudentFile(file, token) {
     (filterInfo.missingRollCount ? " Warning: " + filterInfo.missingRollCount + " student(s) have Roll No. 0/blank in the master file." : "");
   $("attendanceSummary").textContent = "SAMAGAM student list loaded successfully. Attendance preview तैयार है।";
   buildAttendancePreview();
+  // Cache only a fully parsed and successfully applied roster. Keep the previous
+  // IndexedDB copy intact if this write fails or the new workbook is invalid.
+  try {
+    if (auth.currentUser?.uid) await saveAttendanceRosterCache(auth.currentUser.uid, file, parsed, chosen.sheetName);
+    status.textContent += " · इस device पर सुरक्षित local copy save हो गई।";
+  } catch (cacheError) {
+    console.warn("Attendance roster local cache save failed.", cacheError);
+    status.textContent += " · Local copy save नहीं हो पाई; Drive वाली original file सुरक्षित है।";
+  }
   } catch (error) {
     attendanceSourceStudents = previousState.sourceStudents;
     attendanceSourceFile = previousState.sourceFile;
@@ -2992,21 +3070,37 @@ $("attClass")?.addEventListener("change", () => {
     }
   }
 });
-async function loadRememberedAttendanceFile() {
+async function loadRememberedAttendanceFile(options = {}) {
+  const forceRefresh = options.forceRefresh === true;
   const raw = localStorage.getItem("samadhanAttendanceMasterFile");
   if (!raw) {
-    $("attendanceDriveFileStatus").textContent = "इस device पर master Excel अभी link नहीं है। पहली बार केवल Change File से अपनी Student Data Excel चुनें; उसके बाद यह अपने-आप load होगी।";
+    $("attendanceDriveFileStatus").textContent = "इस device पर master Excel link नहीं है। पहली बार Change File से अपनी Student Data Excel चुनें।";
     return;
   }
   let file;
   try { file = JSON.parse(raw); } catch (_) { file = null; }
   if (!file?.id || !file?.name || !file?.mimeType) {
-    // Zero-loss: keep the original stored value for recovery/inspection.
     $("attendanceDriveFileStatus").textContent = "Saved file details पढ़े नहीं जा सके। पुराना saved record सुरक्षित रखा है; जरूरत हो तो Change File से सही Excel link करें।";
     return;
   }
   if (!auth.currentUser) throw new Error("पहले Samadhan में sign in करें।");
-  $("attendanceDriveFileStatus").textContent = file.name + " से master list load हो रही है…";
+  // Normal opens use the last-known-good, account-specific local roster first.
+  // No Google OAuth/email picker is needed unless the teacher explicitly refreshes.
+  if (!forceRefresh) {
+    try {
+      const cache = await readAttendanceRosterCache(auth.currentUser.uid);
+      if (cache && cache.uid === auth.currentUser.uid && cache.fileId === file.id &&
+          Array.isArray(cache.sourceStudents) && cache.sourceStudents.length) {
+        await applyCachedAttendanceRoster(cache);
+        return;
+      }
+    } catch (cacheError) {
+      console.warn("Attendance local cache unavailable; falling back to Drive.", cacheError);
+    }
+  }
+  $("attendanceDriveFileStatus").textContent = forceRefresh
+    ? "Google Drive से latest Excel refresh हो रही है…"
+    : file.name + " की local copy नहीं मिली; पहली बार Drive से load हो रही है…";
   const token = await getAttendanceDriveToken();
   driveAccessToken = token;
   await importAttendanceStudentFile(file, token);
@@ -3027,6 +3121,13 @@ $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   button.disabled = true;
   try { await loadRememberedAttendanceFile(); }
   catch(error) { $("attendanceDriveFileStatus").textContent = "Load failed: " + error.message + " · जरूरत हो तो Change File दबाएँ।"; }
+  finally { button.disabled = false; }
+});
+$("refreshAttendanceDriveFile")?.addEventListener("click", async () => {
+  const button = $("refreshAttendanceDriveFile");
+  button.disabled = true;
+  try { await loadRememberedAttendanceFile({forceRefresh:true}); }
+  catch(error) { $("attendanceDriveFileStatus").textContent = "Drive refresh failed: " + error.message + " · पिछली सफल local copy सुरक्षित है।"; }
   finally { button.disabled = false; }
 });
 $("changeAttendanceDriveFile")?.addEventListener("click", async () => {
