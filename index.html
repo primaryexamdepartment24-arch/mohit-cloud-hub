@@ -1239,11 +1239,21 @@ const DRIVE_OAUTH_CLIENT_ID = "572884166400-8iq062j9np0orf0nv30aaejk13rqeb0c.app
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 let driveTokenClient = null;
 let driveAccessToken = null;
+let driveOperationEpoch = 0;
+function isStaleDriveOperation(operation, authEpoch, expectedUid) {
+  return operation !== driveOperationEpoch || isStaleAuthTransition(authEpoch, expectedUid);
+}
 const driveStatus = document.getElementById("driveConnectionStatus");
 const driveConnectBtn = document.getElementById("connectDriveBtn");
 const driveDisconnectBtn = document.getElementById("disconnectDriveBtn");
 
-async function ensureSamadhanSubfolders(folderId, headers) {
+async function ensureSamadhanSubfolders(folderId, headers, operation, authEpoch, expectedUid) {
+  const assertCurrent = () => {
+    if (isStaleDriveOperation(operation, authEpoch, expectedUid)) {
+      throw new Error("Drive operation cancelled because the signed-in account changed.");
+    }
+  };
+  assertCurrent();
   const requiredFolders = ["Student Data", "Examination Records", "Reports", "Backup"];
   const accepted = window.confirm(
     "KVS Samadhan folder के अंदर ये 4 folders बनाए/जाँचे जाएँगे:\n\n" +
@@ -1251,6 +1261,7 @@ async function ensureSamadhanSubfolders(folderId, headers) {
     "\n\nपहले से मौजूद folders दोबारा नहीं बनेंगे। क्या आप अनुमति देते हैं?"
   );
   if (!accepted) {
+    assertCurrent();
     driveStatus.textContent = "Drive connected. Subfolder setup skipped; कोई नया subfolder नहीं बनाया गया।";
     return;
   }
@@ -1259,7 +1270,9 @@ async function ensureSamadhanSubfolders(folderId, headers) {
   const listUrl = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(query) +
     "&fields=files(id%2Cname%2CmimeType)&pageSize=100";
   const listResponse = await fetch(listUrl, { headers });
+  assertCurrent();
   const listing = await listResponse.json();
+  assertCurrent();
   if (!listResponse.ok) {
     throw new Error("Subfolders की जाँच नहीं हो सकी: " + (listing.error?.message || listResponse.status));
   }
@@ -1271,6 +1284,7 @@ async function ensureSamadhanSubfolders(folderId, headers) {
   const existingNames = [];
 
   for (const name of requiredFolders) {
+    assertCurrent();
     if (existing.has(name)) {
       existingNames.push(name);
       continue;
@@ -1287,7 +1301,9 @@ async function ensureSamadhanSubfolders(folderId, headers) {
         })
       }
     );
+    assertCurrent();
     const result = await response.json();
+    assertCurrent();
     if (!response.ok || !result.id || result.name !== name ||
         result.mimeType !== "application/vnd.google-apps.folder") {
       throw new Error(name + " folder नहीं बन पाया: " +
@@ -1296,6 +1312,7 @@ async function ensureSamadhanSubfolders(folderId, headers) {
     createdNames.push(name);
   }
 
+  assertCurrent();
   const summary = [];
   if (createdNames.length) summary.push("बनाए: " + createdNames.join(", "));
   if (existingNames.length) summary.push("पहले से मौजूद: " + existingNames.join(", "));
@@ -1307,10 +1324,18 @@ async function createOrReuseSamadhanDriveFolder() {
   if (!auth.currentUser) throw new Error("Please sign in to Samadhan first.");
 
   const uid = auth.currentUser.uid;
+  const authEpoch = authTransitionEpoch;
+  const operation = ++driveOperationEpoch;
+  const assertCurrent = () => {
+    if (isStaleDriveOperation(operation, authEpoch, uid)) {
+      throw new Error("Drive operation cancelled because the signed-in account changed.");
+    }
+  };
   const connectionRef = doc(db, "driveConnections", uid);
   let diagnosticStep = "checking website approval";
   if (uid !== ADMIN_UID) {
     const accessRequest = await getDoc(doc(db, "accessRequests", uid));
+    assertCurrent();
     if (!accessRequest.exists() || accessRequest.data().status !== "approved") {
       throw new Error("Website access is not approved. Google Drive connection is unavailable.");
     }
@@ -1319,7 +1344,9 @@ async function createOrReuseSamadhanDriveFolder() {
   let permission;
   try {
     permission = await getDoc(doc(db, "databaseAccess", uid));
+    assertCurrent();
   } catch (e) {
+    assertCurrent();
     throw new Error("Firestore permission check failed while " + diagnosticStep + ": " + e.message);
   }
   if (!permission.exists() || permission.data().enabled !== true) {
@@ -1333,25 +1360,39 @@ async function createOrReuseSamadhanDriveFolder() {
   let saved;
   try {
     saved = await getDoc(connectionRef);
+    assertCurrent();
   } catch (e) {
+    assertCurrent();
     throw new Error("Firestore permission check failed while " + diagnosticStep + ": " + e.message);
   }
+  assertCurrent();
   const savedData = saved.exists() ? saved.data() : {};
+  assertCurrent();
   driveStatus.textContent = "Google Drive permission is being checked…";
 
-  driveTokenClient = window.google.accounts.oauth2.initTokenClient({
-    client_id: DRIVE_OAUTH_CLIENT_ID,
-    scope: DRIVE_SCOPE,
-    callback: async (tokenResponse) => {
-      if (tokenResponse.error || !tokenResponse.access_token) {
-        driveStatus.textContent = "Drive authorization failed: " + (tokenResponse.error || "No access token returned.");
-        return;
-      }
+  return new Promise((resolve, reject) => {
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: DRIVE_OAUTH_CLIENT_ID,
+      scope: DRIVE_SCOPE,
+      callback: async (tokenResponse) => {
+        if (isStaleDriveOperation(operation, authEpoch, uid)) {
+          if (tokenResponse.access_token && window.google?.accounts?.oauth2) {
+            window.google.accounts.oauth2.revoke(tokenResponse.access_token);
+          }
+          resolve();
+          return;
+        }
+        if (tokenResponse.error || !tokenResponse.access_token) {
+          reject(new Error("Drive authorization failed: " + (tokenResponse.error || "No access token returned.")));
+          return;
+        }
 
-      driveAccessToken = tokenResponse.access_token;
-      const headers = { "Authorization": "Bearer " + driveAccessToken };
+        const operationToken = tokenResponse.access_token;
+        driveAccessToken = operationToken;
+        const headers = { "Authorization": "Bearer " + operationToken };
 
-      try {
+        try {
+          assertCurrent();
         diagnosticStep = "verifying the folder in Google Drive";
         if (savedData.folderId && savedData.folderName === "KVS Samadhan") {
           const verifyResponse = await fetch(
@@ -1359,7 +1400,9 @@ async function createOrReuseSamadhanDriveFolder() {
             "?fields=id%2Cname%2CmimeType%2Cparents%2Ctrashed",
             { headers }
           );
+          assertCurrent();
           const verified = await verifyResponse.json();
+          assertCurrent();
 
           if (verifyResponse.ok &&
               verified.id === savedData.folderId &&
@@ -1369,6 +1412,7 @@ async function createOrReuseSamadhanDriveFolder() {
               Array.isArray(verified.parents) &&
               verified.parents.length > 0) {
             diagnosticStep = "saving verified Drive status in Firestore";
+            assertCurrent();
             await setDoc(connectionRef, {
               ownerUid: uid,
               folderId: verified.id,
@@ -1378,7 +1422,9 @@ async function createOrReuseSamadhanDriveFolder() {
               verifiedAt: serverTimestamp(),
               updatedAt: serverTimestamp()
             }, { merge: true });
-            await ensureSamadhanSubfolders(verified.id, headers);
+            assertCurrent();
+            await ensureSamadhanSubfolders(verified.id, headers, operation, authEpoch, uid);
+            assertCurrent();
             driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(verified.id);
             driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
             driveDisconnectBtn.hidden = false;
@@ -1387,7 +1433,9 @@ async function createOrReuseSamadhanDriveFolder() {
         }
 
         diagnosticStep = "waiting for folder-creation approval";
+        assertCurrent();
         const accepted = window.confirm("Samadhan आपके Google Drive के My Drive के मुख्य पेज में 'KVS Samadhan' नाम का dedicated folder बनाना चाहता है। क्या आप अनुमति देते हैं?");
+        assertCurrent();
         if (!accepted) {
           driveStatus.textContent = "Folder नहीं बनाया गया। आपकी Drive में कोई बदलाव नहीं किया गया।";
           return;
@@ -1409,7 +1457,9 @@ async function createOrReuseSamadhanDriveFolder() {
             })
           }
         );
+        assertCurrent();
         const created = await createResponse.json();
+        assertCurrent();
         if (!createResponse.ok) {
           throw new Error(created.error?.message || ("Google Drive API returned HTTP " + createResponse.status));
         }
@@ -1421,6 +1471,7 @@ async function createOrReuseSamadhanDriveFolder() {
         }
 
         diagnosticStep = "saving the new folder ID in Firestore";
+        assertCurrent();
         await setDoc(connectionRef, {
           ownerUid: uid,
           folderId: created.id,
@@ -1430,21 +1481,40 @@ async function createOrReuseSamadhanDriveFolder() {
           verifiedAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
-        await ensureSamadhanSubfolders(created.id, headers);
+        assertCurrent();
+        await ensureSamadhanSubfolders(created.id, headers, operation, authEpoch, uid);
+        assertCurrent();
         driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(created.id);
         driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
         driveDisconnectBtn.hidden = false;
-      } catch (e) {
-        driveStatus.textContent = "Failed while " + diagnosticStep + ": " + e.message + ". Folder को delete नहीं किया गया है।";
+        } catch (e) {
+          if (isStaleDriveOperation(operation, authEpoch, uid)) {
+            resolve();
+            return;
+          }
+          driveStatus.textContent = "Failed while " + diagnosticStep + ": " + e.message + ". Folder को delete नहीं किया गया है।";
+          reject(e);
+        }
       }
+    });
+    driveTokenClient = tokenClient;
+    try {
+      assertCurrent();
+      tokenClient.requestAccessToken({ prompt: "" });
+    } catch (error) {
+      reject(error);
     }
   });
-
-  driveTokenClient.requestAccessToken({ prompt: "" });
 }
 if (driveConnectBtn) driveConnectBtn.addEventListener("click", async () => {
   if (driveConnectBtn.dataset.folderUrl) {
     window.open(driveConnectBtn.dataset.folderUrl, "_blank", "noopener");
+    return;
+  }
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
+  if (!expectedUid) {
+    driveStatus.textContent = "Please sign in to Samadhan first.";
     return;
   }
   driveConnectBtn.disabled = true;
@@ -1452,24 +1522,33 @@ if (driveConnectBtn) driveConnectBtn.addEventListener("click", async () => {
   try {
     await createOrReuseSamadhanDriveFolder();
   } catch (e) {
-    driveStatus.textContent = e.message;
+    if (!isStaleAuthTransition(authEpoch, expectedUid)) driveStatus.textContent = e.message;
   } finally {
-    driveConnectBtn.disabled = false;
+    if (!isStaleAuthTransition(authEpoch, expectedUid)) driveConnectBtn.disabled = false;
   }
 });
 
 if (driveDisconnectBtn) driveDisconnectBtn.addEventListener("click", async () => {
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
+  if (!expectedUid) {
+    driveStatus.textContent = "Sign in first.";
+    return;
+  }
+  const operation = ++driveOperationEpoch;
+  const connectionRef = doc(db, "driveConnections", expectedUid);
+  const isCurrent = () => !isStaleDriveOperation(operation, authEpoch, expectedUid);
   try {
-    if (!auth.currentUser) throw new Error("Sign in first.");
-    const connectionRef = doc(db, "driveConnections", auth.currentUser.uid);
     const saved = await getDoc(connectionRef);
+    if (!isCurrent()) return;
     await setDoc(connectionRef, {
-      ownerUid: auth.currentUser.uid,
+      ownerUid: expectedUid,
       connected: false,
       folderId: saved.exists() ? (saved.data().folderId || null) : null,
       folderName: saved.exists() ? (saved.data().folderName || "KVS Samadhan") : "KVS Samadhan",
       updatedAt: serverTimestamp()
     }, { merge: true });
+    if (!isCurrent()) return;
     if (driveAccessToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(driveAccessToken);
     driveAccessToken = null;
     driveStatus.textContent = "Samadhan से Drive connection हटाया गया। आपका KVS Samadhan folder Drive में सुरक्षित रहेगा।";
@@ -1477,7 +1556,7 @@ if (driveDisconnectBtn) driveDisconnectBtn.addEventListener("click", async () =>
     driveConnectBtn.textContent = "Connect Google Drive";
     driveDisconnectBtn.hidden = true;
   } catch (e) {
-    driveStatus.textContent = "Could not disconnect: " + e.message;
+    if (isCurrent()) driveStatus.textContent = "Could not disconnect: " + e.message;
   }
 });
 
@@ -2578,6 +2657,9 @@ function isStaleAuthTransition(epoch, expectedUid) {
 onAuthStateChanged(auth, async user => {
   const epoch = ++authTransitionEpoch;
   const expectedUid = user?.uid ?? null;
+  ++driveOperationEpoch;
+  driveAccessToken = null;
+  if (typeof attendanceDriveTokenExpiresAt !== "undefined") attendanceDriveTokenExpiresAt = 0;
   if (samadhanAnnouncementTimer) {
     clearInterval(samadhanAnnouncementTimer);
     samadhanAnnouncementTimer = null;
