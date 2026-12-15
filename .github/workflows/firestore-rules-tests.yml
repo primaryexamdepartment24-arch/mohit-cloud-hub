@@ -50,8 +50,15 @@ jobs:
         run: |
           node --check sw.js
           node --test tests/service-worker.test.js
-      - name: Install test dependencies (lockfile not committed yet)
+      - name: Install test dependencies (lockfile candidate generation)
         run: npm install --no-audit --no-fund
+      - name: Upload generated lockfile candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-lock-candidate
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 3
       - name: Check high and critical dependency advisories
         run: npm audit --audit-level=high
       - name: Run Firestore Rules Emulator tests
