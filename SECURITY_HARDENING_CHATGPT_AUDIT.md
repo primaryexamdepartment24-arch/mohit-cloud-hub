@@ -301,3 +301,20 @@ The auth observer epoch alone will not protect UI mutated inside nested helpers.
 **Remediation boundary:** V8 should patch only the actual auth observer as requested, and separately enumerate these helper-level follow-ups. Do not imply that an auth observer epoch fixes them. A later helper-hardening patch should capture immutable `uid`/operation generation at entry, check it after each awaited boundary before shared UI/state changes or subsequent writes, and ensure record-card actions remain scoped to the owner UID that created the card. Preserve teacher-facing community submission/refresh controls.
 
 **Verification:** source-level race analysis only. No browser race reproduction or emulator test has been run; all runtime tests remain NOT RUN.
+
+
+### F-13 — Admin client-handler inventory and Rules authority cross-check
+A fresh literal `ADMIN_UID` occurrence inventory in the current `index.html` confirms client-side Admin checks are distributed across community moderation, chat deletion/clear, database permission changes, announcement publishing, request status changes, and the auth observer. Several UI entry points/loaders do not independently check Admin at function entry (for example `loadAdminRequests()`, `loadDatabasePermissions()`, announcement delete buttons, request filter/refresh handlers). They are currently rendered under Admin UI and the Firestore Rules remain the actual authorization boundary. Any later UX hardening should consistently fail closed, but must not be described as a backend security fix.
+
+Cross-check of the current `firestore.rules` confirms:
+- `accessRequests` list/update are Admin-only; user get is UID-scoped; create requires verified token email matching the signed-in email and pending-only fields.
+- `databaseAccess` list/create/update are Admin-only; individual get is Admin or the same UID.
+- `userStorage/records` requires the user's own enabled database permission and website approval (Admin bypasses website approval but still requires own enabled DB permission).
+- `driveConnections` reads/writes are scoped to own UID plus database access.
+- Community moderation/settings are Admin-only; owner removal is separately allowed to the approved owner.
+- Announcement create/delete are Admin-only.
+- Chat message deletion is Admin-only; chat state deletion is denied.
+
+No Firestore Rules change is recommended from this cross-check. Client-side Admin predicate consistency is defense-in-depth only. The previously recorded chat `senderName` trust gap remains: Rules bind `senderUid` to auth UID but only validate `senderName` as a non-empty bounded string, so an approved user can choose another display label. Do not expand this into an identity-policy change without a separate approved design.
+
+**Verification:** static source/rules inspection only; no emulator, browser, or adversarial test executed in this pass.
