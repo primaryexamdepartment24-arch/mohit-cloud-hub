@@ -265,3 +265,21 @@ Additional exact-source review found:
 5. Full Admin client-side predicate coverage only after exact call-site inventory and review.
 
 All findings above are read-only source observations. No application code, Firebase Rules/configuration, workflow, packages, production, main, backup, or PR #56 were modified.
+
+
+### Gemini V7 review — NOT APPROVED FOR IMPLEMENTATION
+**Status: REJECTED AS AN INTEGRATION PATCH; useful race-analysis concepts retained.**
+
+The report correctly identifies that every `await` in the actual auth observer can permit a stale callback to resume, and correctly notes that `hideAllPanels()` already invokes `stopChatListener()` and the Admin request listener is already unsubscribed at transition start.
+
+However, its proposed “drop-in” implementation is not based on the actual current source and must not be applied:
+- It invents a `users/{uid}` read, `websiteAccess` field, `renderAdminRequests()`, `showPendingApprovalUi()`, and a new `loadCommunitySharing()` auth flow. None of these appear in the actual auth observer in the stated form.
+- It removes existing Admin initialization steps and their ordering: own `databaseAccess` creation, `refreshOwnDatabaseAccess()`, `loadDriveConnection()`, announcements, Admin announcements, the live access-request snapshot, `loadCommunityAdmin()`, and teacher-facing community loading.
+- It changes the actual non-Admin flow by replacing `checkUserAccess(user)` with invented profile logic, and omits the existing database refresh / Drive connection path.
+- It proposes a strict UID+email+emailVerified predicate across all Admin handlers without evidence that this identity policy has been approved or verified against the actual Google sign-in account. This is a separate policy/UX change, not necessary to fix stale async callbacks. Do not apply it in this remediation.
+- Its proposed DOM cleanup clears request/announcement/community lists without matching the actual component lifecycle; this risks breaking current rendering.
+- The report does not provide an exact unified diff and did not execute tests.
+
+**Verified source baseline:** `index.html` blob SHA `64a3f52d87f7dfd71e2d15c1a49ec4b1000ec531`; actual observer begins at line 2525. The real awaited operations and branch ordering are documented in the current source, not Gemini's reconstructed example.
+
+**Integration decision:** retain only the recommendation to add a monotonically increasing auth-transition epoch and post-await guards. Rework against the exact existing callback, preserving every current branch, UI mutation, approval flow, Drive flow, announcements, listeners, and error handling. Do not change Admin identity policy or add/remove handlers in the same patch. All tests remain NOT RUN until a real runtime executes them.
