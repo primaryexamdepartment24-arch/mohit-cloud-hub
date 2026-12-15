@@ -22,9 +22,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-          cache: npm
       - name: Install locked test dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
       - name: Check high and critical dependency advisories
         run: npm audit --audit-level=high
       - name: Run Firestore Rules Emulator tests
