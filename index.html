@@ -1589,11 +1589,16 @@ async function loadDriveConnection(epoch = authTransitionEpoch, expectedUid = au
   try {
     const snap = await getDoc(doc(db, "driveConnections", expectedUid));
     if (isStaleAuthTransition(epoch, expectedUid)) return;
-    if (snap.exists() && snap.data().folderId && snap.data().folderName === "KVS Samadhan") {
+    if (snap.exists() && snap.data().folderId && snap.data().folderName === "KVS Samadhan" && snap.data().connected === true) {
       driveStatus.textContent = "Saved KVS Samadhan folder is ready. Click Open KVS Samadhan Folder to open it in Google Drive.";
       driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(snap.data().folderId);
       driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
-      driveDisconnectBtn.hidden = !snap.data().connected;
+      driveDisconnectBtn.hidden = false;
+    } else if (snap.exists() && snap.data().folderId && snap.data().folderName === "KVS Samadhan") {
+      driveStatus.textContent = "KVS Samadhan folder सुरक्षित है, लेकिन Drive connection बंद है। दोबारा अनुमति देने के लिए Reconnect Google Drive दबाएँ।";
+      driveConnectBtn.dataset.folderUrl = "";
+      driveConnectBtn.textContent = "Reconnect Google Drive";
+      driveDisconnectBtn.hidden = true;
     } else {
       driveStatus.textContent = "Not connected yet.";
       driveConnectBtn.dataset.folderUrl = "";
