@@ -1240,9 +1240,17 @@ const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 let driveTokenClient = null;
 let driveAccessToken = null;
 let attendanceDriveTokenExpiresAt = 0;
+let attendanceDriveTokenUid = null;
+let attendanceDriveTokenEpoch = 0;
+let attendanceDriveTokenPromise = null;
+let attendanceOperationEpoch = 0;
+let activeAttendancePickerClose = null;
 let driveOperationEpoch = 0;
 function isStaleDriveOperation(operation, authEpoch, expectedUid) {
   return operation !== driveOperationEpoch || isStaleAuthTransition(authEpoch, expectedUid);
+}
+function isStaleAttendanceOperation(operation, authEpoch, expectedUid) {
+  return operation !== attendanceOperationEpoch || isStaleAuthTransition(authEpoch, expectedUid);
 }
 const driveStatus = document.getElementById("driveConnectionStatus");
 const driveConnectBtn = document.getElementById("connectDriveBtn");
@@ -2662,8 +2670,19 @@ onAuthStateChanged(auth, async user => {
   const epoch = ++authTransitionEpoch;
   const expectedUid = user?.uid ?? null;
   ++driveOperationEpoch;
+  ++attendanceOperationEpoch;
   driveAccessToken = null;
   attendanceDriveTokenExpiresAt = 0;
+  attendanceDriveTokenUid = null;
+  attendanceDriveTokenEpoch = 0;
+  attendanceDriveTokenPromise = null;
+  if (activeAttendancePickerClose) activeAttendancePickerClose();
+  attendanceAutoLoadPromise = null;
+  clearAttendanceRosterForAuthTransition();
+  ["selectAttendanceDriveFile", "refreshAttendanceDriveFile", "changeAttendanceDriveFile"].forEach(id => {
+    const control = document.getElementById(id);
+    if (control) control.disabled = false;
+  });
   if (driveConnectBtn) {
     driveConnectBtn.disabled = false;
     driveConnectBtn.dataset.folderUrl = "";
@@ -2895,29 +2914,77 @@ function loadScriptOnce(src, id) {
   });
 }
 let attendanceAutoLoadPromise = null;
-function getAttendanceDriveToken() {
-  // Reuse the still-valid token granted during the current app session. This
-  // avoids asking the teacher to choose their Gmail again on every tab open.
-  if (driveAccessToken && Date.now() < attendanceDriveTokenExpiresAt - 60000) {
+function clearAttendanceRosterForAuthTransition() {
+  attendanceRows = [];
+  importedStudents = [];
+  attendanceSourceStudents = [];
+  attendanceSourceFile = "";
+  attendanceSourceSheet = "";
+  const preview = $("attendancePreview");
+  if (preview) preview.replaceChildren();
+  const summary = $("attendanceSummary");
+  if (summary) summary.textContent = "Sign in to load this account's student roster.";
+  ["copyAttendance", "downloadAttendance"].forEach(id => {
+    const control = $(id);
+    if (control) control.disabled = true;
+  });
+  const status = $("attendanceDriveFileStatus");
+  if (status) status.textContent = "Sign in to access this account's attendance file.";
+}
+function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
+  if (!expectedUid || isStaleAuthTransition(authEpoch, expectedUid)) {
+    return Promise.reject(new Error("Attendance Drive token request cancelled because the signed-in account changed."));
+  }
+  if (driveAccessToken && attendanceDriveTokenUid === expectedUid &&
+      attendanceDriveTokenEpoch === authEpoch &&
+      Date.now() < attendanceDriveTokenExpiresAt - 60000) {
     return Promise.resolve(driveAccessToken);
   }
-  return new Promise((resolve, reject) => {
-    if (!window.google?.accounts?.oauth2) return reject(new Error("Google sign-in library is still loading. Try again in a moment."));
+  if (attendanceDriveTokenPromise &&
+      attendanceDriveTokenPromise.uid === expectedUid &&
+      attendanceDriveTokenPromise.epoch === authEpoch) {
+    return attendanceDriveTokenPromise.promise;
+  }
+  const emailHint = auth.currentUser?.email || undefined;
+  const pending = new Promise((resolve, reject) => {
+    if (!window.google?.accounts?.oauth2) {
+      reject(new Error("Google sign-in library is still loading. Try again in a moment."));
+      return;
+    }
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: DRIVE_OAUTH_CLIENT_ID,
       scope: DRIVE_SCOPE,
       callback: response => {
+        if (isStaleAuthTransition(authEpoch, expectedUid)) {
+          if (response.access_token && window.google?.accounts?.oauth2) {
+            window.google.accounts.oauth2.revoke(response.access_token);
+          }
+          reject(new Error("Attendance Drive token response ignored because the signed-in account changed."));
+          return;
+        }
         if (response.error || !response.access_token) {
           reject(new Error(response.error || "Google Drive permission was not returned."));
           return;
         }
         driveAccessToken = response.access_token;
+        attendanceDriveTokenUid = expectedUid;
+        attendanceDriveTokenEpoch = authEpoch;
         attendanceDriveTokenExpiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000;
         resolve(driveAccessToken);
       }
     });
-    client.requestAccessToken({prompt:"", hint: auth.currentUser?.email || undefined});
+    try {
+      client.requestAccessToken({prompt:"", hint: emailHint});
+    } catch (error) {
+      reject(error);
+    }
   });
+  const record = {uid:expectedUid, epoch:authEpoch, promise:pending};
+  attendanceDriveTokenPromise = record;
+  pending.finally(() => {
+    if (attendanceDriveTokenPromise === record) attendanceDriveTokenPromise = null;
+  }).catch(() => {});
+  return pending;
 }
 async function openAttendanceDrivePicker() {
   const status = $("attendanceDriveFileStatus");
