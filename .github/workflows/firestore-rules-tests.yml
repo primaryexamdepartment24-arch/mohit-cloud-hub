@@ -4,10 +4,12 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - security-hardening
       - security/firestore-hardening-2026-12
   pull_request:
     branches:
       - main
+      - security-hardening
 
 permissions:
   contents: read
@@ -20,11 +22,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Install test dependencies
-        run: npm install --no-audit --no-fund
-      - name: Apply non-breaking dependency security fixes
-        run: npm audit fix || true
-      - name: Check for critical dependency advisories
-        run: npm audit --audit-level=critical
+          cache: npm
+      - name: Install locked test dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check high and critical dependency advisories
+        run: npm audit --audit-level=high
       - name: Run Firestore Rules Emulator tests
         run: npx firebase emulators:exec --only firestore --project demo-mohit-cloud-hub "npm test"
