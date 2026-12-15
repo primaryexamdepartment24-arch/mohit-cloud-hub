@@ -1561,8 +1561,14 @@ if (driveDisconnectBtn) driveDisconnectBtn.addEventListener("click", async () =>
       updatedAt: serverTimestamp()
     }, { merge: true });
     if (!isCurrent()) return;
+    ++attendanceOperationEpoch;
+    if (activeAttendancePickerClose) activeAttendancePickerClose();
     if (driveAccessToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(driveAccessToken);
     driveAccessToken = null;
+    attendanceDriveTokenUid = null;
+    attendanceDriveTokenEpoch = 0;
+    attendanceDriveTokenExpiresAt = 0;
+    attendanceDriveTokenPromise = null;
     driveStatus.textContent = "Samadhan से Drive connection हटाया गया। आपका KVS Samadhan folder Drive में सुरक्षित रहेगा।";
     driveConnectBtn.dataset.folderUrl = "";
     driveConnectBtn.textContent = "Connect Google Drive";
