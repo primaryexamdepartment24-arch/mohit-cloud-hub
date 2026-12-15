@@ -3095,6 +3095,8 @@ async function openAttendanceDrivePicker() {
   const closePickerOverlay = () => {
     try {
       if (picker) picker.setVisible(false);
+    } catch (error) {
+      console.warn("Attendance Picker close notification failed.", error);
     } finally {
       restoreAttendancePickerLayer();
       if (activeAttendancePickerClose === closePickerOverlay) activeAttendancePickerClose = null;
