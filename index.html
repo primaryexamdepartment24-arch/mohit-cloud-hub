@@ -1168,8 +1168,7 @@ import { initializeApp } from
   "https://www.gstatic.com/firebasejs/12.0.0/firebase-app.js";
 
 import {
-  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
-  getRedirectResult, onAuthStateChanged, signOut
+  getAuth, GoogleAuthProvider, signInWithCredential, onAuthStateChanged, signOut
 } from "https://www.gstatic.com/firebasejs/12.0.0/firebase-auth.js";
 
 import {
@@ -1645,11 +1644,34 @@ $("loginBtn").addEventListener("click", async () => {
   loginBtn.disabled = true;
 
   try {
-    // Use Firebase popup sign-in on every platform.
-    // GitHub Pages + Firebase redirect sign-in can return to the login page
-    // without restoring the Firebase session on some Android browsers.
-    showMessage("Google sign-in khol rahe hain...");
-    const result = await signInWithPopup(auth, provider);
+    // Use Google Identity Services to obtain a Google access token directly.
+    // This avoids Firebase's /__/auth/handler sessionStorage state, which can
+    // fail in installed PWAs and storage-partitioned Android browser contexts.
+    showMessage("Google account chooser khol rahe hain...");
+    if (!window.google?.accounts?.oauth2) {
+      throw new Error("Google sign-in library load nahi hui. Internet connection check karke page refresh karein.");
+    }
+    const tokenResponse = await new Promise((resolve, reject) => {
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: DRIVE_OAUTH_CLIENT_ID,
+        scope: "openid email profile",
+        callback: response => {
+          if (response?.error) {
+            reject(new Error(response.error_description || response.error));
+            return;
+          }
+          if (!response?.access_token) {
+            reject(new Error("Google ne access token return nahi kiya."));
+            return;
+          }
+          resolve(response);
+        },
+        error_callback: error => reject(new Error(error?.message || "Google sign-in window open nahi ho saka."))
+      });
+      tokenClient.requestAccessToken({ prompt: "select_account" });
+    });
+    const credential = GoogleAuthProvider.credential(null, tokenResponse.access_token);
+    const result = await signInWithCredential(auth, credential);
     if (result?.user) {
       showMessage("Google sign-in successful. Access request check ho rahi hai...");
     }
