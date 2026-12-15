@@ -280,6 +280,10 @@ service cloud.firestore {
         && request.resource.data.senderName is string
         && request.resource.data.senderName.size() > 0
         && request.resource.data.senderName.size() <= 254
+        // Display name must come from the verified identity-provider token,
+        // not an arbitrary value supplied by the browser.
+        && request.auth.token.name is string
+        && request.resource.data.senderName == request.auth.token.name
         && request.resource.data.createdAt == request.time;
     }
 
