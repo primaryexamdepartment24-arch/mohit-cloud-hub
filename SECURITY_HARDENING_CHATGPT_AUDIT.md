@@ -350,25 +350,35 @@ Current `sw.js` uses cache name `mohit-cloud-hub-v81-authfix`. During activation
 **Verification:** static inspection only; no multi-app origin or offline upgrade test executed.
 
 
+### F-17 — Auth transition epoch guards implemented on security-hardening (code change; runtime verification pending)
+Two commits on `security-hardening` implement the first isolated auth/session remediation:
+- Commit `f30148062260e64d75208b16146cc1f28483bbb4`: adds `authTransitionEpoch` and `isStaleAuthTransition(epoch, expectedUid)`; captures an epoch/UID at each auth observer callback; guards post-await paths in Admin and non-Admin auth flows; guards snapshot success/error callbacks; passes the captured UID/epoch into Drive, database, announcement, community and Admin request loaders.
+- Commit `dc1808402813f8b14f8e60255f047016c72337f6`: adds stale-session checks to the manual access-request handler and binds permanent-record edit/delete operations to the UID/epoch that rendered the record list.
+- `checkUserAccess` now checks staleness immediately after its Firestore read, before it mutates approval UI. `refreshOwnDatabaseAccess`, `loadPermanentRecords`, `loadDriveConnection`, `loadCommunitySharing`, `loadCommunityAdmin`, `loadSamadhanAnnouncements`, `loadAdminAnnouncements`, and `loadAdminRequests` guard their post-await DOM writes and stale error paths. The announcement rotation interval is cleared at each auth transition and checks its captured epoch before rendering.
+- The original auth branch order, access request document schema, Admin UID policy, Firestore Rules, Google sign-in flow, and existing `hideAllPanels()` / `stopChatListener()` cleanup were preserved. No new collection, field, permission rule, or approval flow was introduced.
+
+**Limitations / remaining work:** this patch does not yet guard every nested operation identified in F-12/F-14. In particular, Drive connect/create/disconnect operations and the Samagam Attendance Picker/token/import/cache lifecycle remain separate priorities. Firestore writes already started before an account transition cannot be cancelled by a client-side epoch guard; the patch prevents stale continuation and UI mutation, while Firestore Rules remain the authorization boundary.
+
+**Verification status:** static source review and GitHub commit diffs only. Browser race simulations (EPOCH-01 through EPOCH-05), two-account tests, attendance tests, and app-level runtime tests are NOT RUN. GitHub Actions run #119 was observed in progress at the time of this audit update; its final result must be checked before calling CI verified. Do not interpret the existing Firestore Rules test workflow as a browser test of the new JavaScript.
+
 ## Consolidated remediation queue — current audit snapshot
-This is an ordered work queue, not an assertion that any fix has been applied.
+This is an ordered work queue, not an assertion that every fix has been applied.
 
 | Priority | Finding | Scope | Required gate |
 |---|---|---|---|
-| P0 | F-07 / F-12 / F-15 | Auth observer epoch plus nested `checkUserAccess` and account-scoped helper guards | Exact source diff; preserve existing flow; race tests |
-| P0 | F-12 | Drive connect/disconnect and `loadDriveConnection` UID capture; prevent old connection doc being written with new UID | Account-switch tests; no Drive folder deletion |
+| P0 | F-07 / F-12 / F-15 | Auth observer epoch and nested helper guards implemented; runtime race tests outstanding | Browser two-account and sign-out tests; app JS syntax validation |
+| P0 | F-12 | Drive connect/create/disconnect and account-scoped token/write guards | Account-switch tests; no Drive folder deletion |
 | P1 | F-14 | Attendance Picker/token/import/cache operations account binding | Two-account tests; preserve each UID's IndexedDB data |
-| P1 | F-09 / F-12 | Admin request/database permission list async render generations | Admin sign-out/switch tests; Rules remain authority |
+| P1 | F-09 / F-12 | Admin request/database permission list async render generations partially guarded by F-17 | Admin sign-out/switch tests; Rules remain authority |
 | P1 | F-16 | Service-worker origin-wide cache deletion/fallback | Multi-project same-origin offline upgrade test |
 | P1 | P56-10 | Shared chat senderName can be user-supplied despite senderUid binding | Agree trusted display-name source and migration compatibility; separate Rules/app design |
-| P2 | F-11 | Announcement timer lifecycle on auth transition | Sign-out/switch timer test |
-| P2 | CI | No committed package-lock; workflow label says locked install but executes npm install | Generate/review lockfile, switch to npm ci, prove clean CI |
+| P2 | CI | No committed package-lock; workflow still uses npm install | Generate/review lockfile, switch to npm ci, prove clean CI |
 | P2 | P56 tests | Chat rollover, occupied slot, concurrency and tampering coverage gaps | Emulator tests before considering PR #56 |
 | P3 | F-08 / F-13 | Consistent Admin-only client handler UX guards | Full call-site map; do not confuse with Rules enforcement |
 
 ### Current verified boundary
-- Latest documented audit commit: `9ab42dc5283e0402126e2a062b16c0618f5b5840`.
-- `security-hardening` compares as 16 commits ahead of `main`, 0 behind; the compared file summary shows only the workflow, audit document and `_headers` changed relative to main.
-- `index.html` remains baseline SHA `64a3f52d87f7dfd71e2d15c1a49ec4b1000ec531`; `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
-- Recent doc-only commit `9ab42dc` has no workflow run/status returned by the connected GitHub status queries; do not infer a green CI result for it. The earlier successful run #103 validates the then-current test suite, not later audit-document commits or any application patch.
-- No app code, rules, package files, Firebase settings, OAuth settings, hosting config, live site, `main`, backup branch or PR #56 has been changed by this audit sequence.
+- Latest auth patch commits: `f30148062260e64d75208b16146cc1f28483bbb4` and `dc1808402813f8b14f8e60255f047016c72337f6`.
+- `security-hardening` compares as 19 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
+- Latest `index.html` blob SHA: `450b139ac62eb778391852093678c8ddbcbae1b2`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
+- No Firestore Rules, package files, Firebase settings, OAuth settings, hosting configuration, live site, `main`, backup branch or PR #56 were changed by this auth patch.
+- This is a feature-branch implementation only. No merge or deployment was performed.
