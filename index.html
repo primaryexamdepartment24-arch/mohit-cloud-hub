@@ -1239,6 +1239,7 @@ const DRIVE_OAUTH_CLIENT_ID = "572884166400-8iq062j9np0orf0nv30aaejk13rqeb0c.app
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 let driveTokenClient = null;
 let driveAccessToken = null;
+let attendanceDriveTokenExpiresAt = 0;
 let driveOperationEpoch = 0;
 function isStaleDriveOperation(operation, authEpoch, expectedUid) {
   return operation !== driveOperationEpoch || isStaleAuthTransition(authEpoch, expectedUid);
@@ -1393,7 +1394,7 @@ async function createOrReuseSamadhanDriveFolder() {
 
         try {
           assertCurrent();
-        diagnosticStep = "verifying the folder in Google Drive";
+          diagnosticStep = "verifying the folder in Google Drive";
         if (savedData.folderId && savedData.folderName === "KVS Samadhan") {
           const verifyResponse = await fetch(
             "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(savedData.folderId) +
@@ -2662,7 +2663,7 @@ onAuthStateChanged(auth, async user => {
   const expectedUid = user?.uid ?? null;
   ++driveOperationEpoch;
   driveAccessToken = null;
-  if (typeof attendanceDriveTokenExpiresAt !== "undefined") attendanceDriveTokenExpiresAt = 0;
+  attendanceDriveTokenExpiresAt = 0;
   if (driveConnectBtn) {
     driveConnectBtn.disabled = false;
     driveConnectBtn.dataset.folderUrl = "";
@@ -2893,7 +2894,6 @@ function loadScriptOnce(src, id) {
     document.head.appendChild(script);
   });
 }
-let attendanceDriveTokenExpiresAt = 0;
 let attendanceAutoLoadPromise = null;
 function getAttendanceDriveToken() {
   // Reuse the still-valid token granted during the current app session. This
