@@ -2536,7 +2536,7 @@ let adminRequestRenderEpoch = 0;
 async function loadAdminRequests(snapshotOverride = null, epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const renderEpoch = ++adminRequestRenderEpoch;
   const isCurrent = () => renderEpoch === adminRequestRenderEpoch &&
-    !!isCurrent();
+    !isStaleAuthTransition(epoch, expectedUid);
   const list = $("requestList");
   if (!list || expectedUid !== ADMIN_UID || !isCurrent()) return;
   list.innerHTML = '<p class="muted">Loading requests...</p>';
