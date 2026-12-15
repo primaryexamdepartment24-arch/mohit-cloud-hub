@@ -244,24 +244,48 @@ service cloud.firestore {
         || (isSignedIn() && hasWebsiteApproval(request.auth.uid) && resource.data.ownerUid == request.auth.uid);
     }
 
+    // Chat state and its matching message must be committed atomically.
     function validChatStateCreate() {
+      let firstMessagePath = /databases/$(database)/documents/publicChatMessages/slot_00;
       return canUseSharedChat()
         && request.resource.data.keys().hasOnly(["lastSequence", "nextSlot", "updatedAt"])
         && request.resource.data.lastSequence == 1
         && request.resource.data.nextSlot == 1
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(firstMessagePath)
+        && getAfter(firstMessagePath).data.slotId == "slot_00"
+        && getAfter(firstMessagePath).data.slotIndex == 0
+        && getAfter(firstMessagePath).data.sequence == 1
+        && getAfter(firstMessagePath).data.senderUid == request.auth.uid
+        && getAfter(firstMessagePath).data.text is string
+        && getAfter(firstMessagePath).data.text.size() > 0
+        && getAfter(firstMessagePath).data.text.size() <= 500
+        && getAfter(firstMessagePath).data.createdAt == request.time;
     }
 
     function validChatStateUpdate() {
+      let nextSlotIndex = resource.data.nextSlot;
+      let nextSlotId = "slot_" + (nextSlotIndex < 10 ? "0" : "") + string(nextSlotIndex);
+      let nextMessagePath = /databases/$(database)/documents/publicChatMessages/$(nextSlotId);
       return canUseSharedChat()
         && request.resource.data.keys().hasOnly(["lastSequence", "nextSlot", "updatedAt"])
         && request.resource.data.lastSequence == resource.data.lastSequence + 1
         && request.resource.data.nextSlot == (resource.data.nextSlot + 1) % 100
-        && request.resource.data.updatedAt == request.time;
+        && request.resource.data.updatedAt == request.time
+        && existsAfter(nextMessagePath)
+        && getAfter(nextMessagePath).data.slotId == nextSlotId
+        && getAfter(nextMessagePath).data.slotIndex == nextSlotIndex
+        && getAfter(nextMessagePath).data.sequence == request.resource.data.lastSequence
+        && getAfter(nextMessagePath).data.senderUid == request.auth.uid
+        && getAfter(nextMessagePath).data.text is string
+        && getAfter(nextMessagePath).data.text.size() > 0
+        && getAfter(nextMessagePath).data.text.size() <= 500
+        && getAfter(nextMessagePath).data.createdAt == request.time;
     }
 
     function validChatMessage(slotId) {
-      let stateAfter = getAfter(/databases/$(database)/documents/publicChat/state).data;
+      let statePath = /databases/$(database)/documents/publicChat/state;
+      let stateAfter = getAfter(statePath).data;
       return canUseSharedChat()
         && request.resource.data.keys().hasOnly([
           "slotId", "slotIndex", "sequence", "text", "senderUid", "createdAt"
@@ -273,13 +297,25 @@ service cloud.firestore {
         && slotId == "slot_" + (request.resource.data.slotIndex < 10 ? "0" : "") + string(request.resource.data.slotIndex)
         && request.resource.data.sequence == stateAfter.lastSequence
         && request.resource.data.slotIndex == (stateAfter.nextSlot + 99) % 100
+        && (
+          (
+            !exists(statePath)
+            && stateAfter.lastSequence == 1
+            && stateAfter.nextSlot == 1
+            && request.resource.data.slotIndex == 0
+          )
+          || (
+            exists(statePath)
+            && stateAfter.lastSequence == get(statePath).data.lastSequence + 1
+            && stateAfter.nextSlot == (get(statePath).data.nextSlot + 1) % 100
+          )
+        )
         && request.resource.data.text is string
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
         && request.resource.data.senderUid == request.auth.uid
-        // Sender identity is the authenticated Firebase UID only. A public
-        // display name is deliberately not accepted because profile names can
-        // be changed by the client and are not a trusted identity assertion.
+        // Sender identity is the authenticated Firebase UID only. No public
+        // display-name field is accepted from the client.
         && request.resource.data.createdAt == request.time;
     }
 
