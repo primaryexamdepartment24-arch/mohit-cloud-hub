@@ -50,7 +50,7 @@ jobs:
         run: |
           node --check sw.js
           node --test tests/service-worker.test.js
-      - name: Install locked test dependencies
+      - name: Install test dependencies (lockfile not committed yet)
         run: npm install --no-audit --no-fund
       - name: Check high and critical dependency advisories
         run: npm audit --audit-level=high
