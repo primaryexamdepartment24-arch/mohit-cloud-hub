@@ -660,4 +660,31 @@ describe("Firestore security rules", () => {
     await assertSucceeds(updateDoc(requestRef, { databaseStatus: "revoked" }));
   });
 
+
+  it("blocks Drive connection listing, cross-user writes, and unexpected fields", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDocs(collection(userDb, "driveConnections")));
+    await assertFails(setDoc(doc(userDb, "driveConnections", USER_B), {
+      ownerUid: USER_B,
+      folderId: "other-user-folder",
+      folderName: "KVS Samadhan",
+      parentId: "other-user-parent",
+      connected: true,
+      verifiedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(userDb, "driveConnections", USER_A), {
+      ownerUid: USER_A,
+      folderId: "own-folder",
+      folderName: "KVS Samadhan",
+      parentId: "own-parent",
+      connected: true,
+      verifiedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      adminOverride: true
+    }));
+  });
+
 });
