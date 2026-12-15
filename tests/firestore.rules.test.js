@@ -15,7 +15,8 @@ import {
   where,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  runTransaction
 } from "firebase/firestore";
 import { after, before, beforeEach, describe, it } from "mocha";
 
@@ -26,8 +27,8 @@ const USER_B = "teacher-b";
 
 let testEnv;
 
-const auth = (uid, email = `${uid}@example.com`, email_verified = true) => ({
-  sub: uid, email, email_verified
+const auth = (uid, email = `${uid}@example.com`, email_verified = true, name = `Teacher ${uid}`) => ({
+  sub: uid, email, email_verified, name
 });
 
 async function seedUser(uid, { approved = true, enabled = true } = {}) {
@@ -370,6 +371,43 @@ describe("Firestore security rules", () => {
       className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
       status: "pending", createdAt: serverTimestamp()
     }));
+  });
+
+  describe("Shared chat sender identity", () => {
+    it("rejects a browser-supplied sender name that differs from the verified token name", async () => {
+      await seedUser(USER_A);
+      const db = testEnv.authenticatedContext(
+        USER_A, auth(USER_A, "teacher-a@example.com", true, "Verified Teacher A")
+      ).firestore();
+      await assertFails(runTransaction(db, async transaction => {
+        transaction.set(doc(db, "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_00"), {
+          slotId: "slot_00", slotIndex: 0, sequence: 1,
+          text: "Impersonation attempt", senderUid: USER_A,
+          senderName: "School Principal", createdAt: serverTimestamp()
+        });
+      }));
+      await assertFails(getDoc(doc(db, "publicChat", "state")));
+    });
+
+    it("allows the display name asserted by the verified identity token", async () => {
+      await seedUser(USER_A);
+      const db = testEnv.authenticatedContext(
+        USER_A, auth(USER_A, "teacher-a@example.com", true, "Verified Teacher A")
+      ).firestore();
+      await assertSucceeds(runTransaction(db, async transaction => {
+        transaction.set(doc(db, "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_00"), {
+          slotId: "slot_00", slotIndex: 0, sequence: 1,
+          text: "Verified identity message", senderUid: USER_A,
+          senderName: "Verified Teacher A", createdAt: serverTimestamp()
+        });
+      }));
+    });
   });
 
 });
