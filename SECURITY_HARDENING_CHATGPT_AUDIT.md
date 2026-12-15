@@ -383,6 +383,7 @@ The following feature-branch commits implement account-bound Attendance Picker, 
 - `21d112f8742757e2d95335b6e0028e85c54ada22`: Drive disconnect invalidates active Attendance operations, closes the Picker, revokes the in-memory token and clears its UID/epoch/expiry binding.
 - `6ea70ac1da276ef77c7feca47ef430b2422e8a0e`: Picker and remote remembered-file refresh now require the current user's `driveConnections/{uid}` record to have `connected: true`; local UID-keyed cache can still be used without a remote Drive connection.
 - `f29d5909f4dc1968b4ff07f03e16a14f7bb07d58` and `e468fd67357b45bbed60146463fb8a7c324d11d8`: Picker cleanup is resilient during auth transitions and Attendance state is initialized before the Auth observer can reset it.
+- `f4296ad147ecd18af822d56e0a0a3a7b72044188`: when a saved folder exists but Drive is disconnected, the Drive panel now offers an explicit Reconnect action instead of a stale Open-folder action. The existing folder remains untouched.
 
 **Data-preservation / compatibility decisions:**
 - IndexedDB roster records remain keyed by Firebase UID. No cache is deleted, cleared from IndexedDB, or moved between UIDs.
@@ -391,7 +392,7 @@ The following feature-branch commits implement account-bound Attendance Picker, 
 - In-memory student names/preview are cleared at every auth transition; late import callbacks cannot restore prior-session student names. Account-specific IndexedDB data is retained.
 - No student source file, Drive folder, or IndexedDB cache is deleted. No Firebase Rules/schema, OAuth client, Google Picker key, Firebase settings, or production hosting configuration was changed.
 
-**Verification status:** GitHub Actions runs `#129` through `#136` completed successfully, each including inline JavaScript syntax validation, dependency installation, `npm audit --audit-level=high`, and Firestore Rules Emulator tests. Runs `#137` and `#138` were still in progress at the time of this note; the latest run's JavaScript syntax step had passed. Browser tests for two simultaneous accounts, delayed OAuth callbacks, Picker cancellation after sign-out, file-import account switching, and separate IndexedDB caches are NOT RUN. The Emulator suite does not simulate Google OAuth, Picker, Drive, IndexedDB, or browser account switching.
+**Verification status:** GitHub Actions runs `#129` through `#140` completed successfully, each including inline JavaScript syntax validation, dependency installation, `npm audit --audit-level=high`, and Firestore Rules Emulator tests. Run `#141` for the Drive reconnect UI change was in progress at the time of this note; its JavaScript syntax step had passed. Browser tests for two simultaneous accounts, delayed OAuth callbacks, Picker cancellation after sign-out, file-import account switching, and separate IndexedDB caches are NOT RUN. The Emulator suite does not simulate Google OAuth, Picker, Drive, IndexedDB, or browser account switching.
 
 ## Consolidated remediation queue — current audit snapshot
 This is an ordered work queue, not an assertion that every fix has been applied.
@@ -410,7 +411,7 @@ This is an ordered work queue, not an assertion that every fix has been applied.
 
 ### Current verified boundary
 - Latest auth patch commits: `f30148062260e64d75208b16146cc1f28483bbb4` and `dc1808402813f8b14f8e60255f047016c72337f6`.
-- `security-hardening` compares as 39 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
-- Latest `index.html` blob SHA: `5e4adb1df90d98d88759326559b6359af6447d3e`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
+- `security-hardening` compares as 41 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
+- Latest `index.html` blob SHA: `edcd8fe519dd94152db31db7d2e6878a4774ebcc`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
 - No Firestore Rules, package files, Firebase settings, OAuth settings, hosting configuration, live site, `main`, backup branch or PR #56 were changed by these feature-branch remediations.
 - This is a feature-branch implementation only. No merge or deployment was performed.
