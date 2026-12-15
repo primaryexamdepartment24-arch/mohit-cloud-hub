@@ -1645,25 +1645,14 @@ $("loginBtn").addEventListener("click", async () => {
   loginBtn.disabled = true;
 
   try {
-    // Safari/iOS and embedded browsers can block Firebase redirect helper
-    // storage when the app is hosted on GitHub Pages (different authDomain).
-    // Use popup on iOS; keep the existing redirect flow for Android.
-    const ua = navigator.userAgent || "";
-    const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
-      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    const isAndroid = /Android/i.test(ua);
-
-    if (isAndroid) {
-      showMessage("Android par Google sign-in redirect khol rahe hain...");
-      await signInWithRedirect(auth, provider);
-      return;
+    // Use Firebase popup sign-in on every platform.
+    // GitHub Pages + Firebase redirect sign-in can return to the login page
+    // without restoring the Firebase session on some Android browsers.
+    showMessage("Google sign-in khol rahe hain...");
+    const result = await signInWithPopup(auth, provider);
+    if (result?.user) {
+      showMessage("Google sign-in successful. Access request check ho rahi hai...");
     }
-
-    showMessage(isIOS
-      ? "iPhone par Google sign-in window khol rahe hain..."
-      : "Google sign-in khol rahe hain...");
-    await signInWithPopup(auth, provider);
-    showMessage("");
   } catch (error) {
     if (error?.code === "auth/popup-blocked") {
       showMessage(
@@ -1685,10 +1674,7 @@ $("loginBtn").addEventListener("click", async () => {
     loginBtn.disabled = false;
   }
 });
-getRedirectResult(auth).catch(error => {
-  console.error("Google redirect result:", error);
-  showMessage("Google login error (" + (error.code || "unknown") + "): " + error.message, true);
-});
+// Popup sign-in is used on all platforms; no redirect result is required.
 
 $("logoutBtn").addEventListener("click", async () => {
   try {
