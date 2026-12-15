@@ -2543,15 +2543,28 @@ function loadScriptOnce(src, id) {
     document.head.appendChild(script);
   });
 }
+let attendanceDriveTokenExpiresAt = 0;
+let attendanceAutoLoadPromise = null;
 function getAttendanceDriveToken() {
+  // Reuse the still-valid token granted during the current app session. This
+  // avoids asking the teacher to choose their Gmail again on every tab open.
+  if (driveAccessToken && Date.now() < attendanceDriveTokenExpiresAt - 60000) {
+    return Promise.resolve(driveAccessToken);
+  }
   return new Promise((resolve, reject) => {
     if (!window.google?.accounts?.oauth2) return reject(new Error("Google sign-in library is still loading. Try again in a moment."));
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: DRIVE_OAUTH_CLIENT_ID,
       scope: DRIVE_SCOPE,
-      callback: response => response.error || !response.access_token
-        ? reject(new Error(response.error || "Google Drive permission was not returned."))
-        : resolve(response.access_token)
+      callback: response => {
+        if (response.error || !response.access_token) {
+          reject(new Error(response.error || "Google Drive permission was not returned."));
+          return;
+        }
+        driveAccessToken = response.access_token;
+        attendanceDriveTokenExpiresAt = Date.now() + (Number(response.expires_in) || 3600) * 1000;
+        resolve(driveAccessToken);
+      }
     });
     client.requestAccessToken({prompt:""});
   });
@@ -2806,8 +2819,7 @@ $("attClass")?.addEventListener("change", () => {
 async function loadRememberedAttendanceFile() {
   const raw = localStorage.getItem("samadhanAttendanceMasterFile");
   if (!raw) {
-    $("attendanceDriveFileStatus").textContent = "पहली बार master Excel चुनें — Change File पर क्लिक करें।";
-    await openAttendanceDrivePicker();
+    $("attendanceDriveFileStatus").textContent = "इस device पर master Excel अभी link नहीं है। पहली बार केवल Change File से अपनी Student Data Excel चुनें; उसके बाद यह अपने-आप load होगी।";
     return;
   }
   let file;
@@ -2823,6 +2835,17 @@ async function loadRememberedAttendanceFile() {
   driveAccessToken = token;
   await importAttendanceStudentFile(file, token);
 }
+// Automatically load the remembered teacher-owned Excel when the helper opens.
+// Do not launch Google Picker automatically; it is only for the first link/change.
+$("attendanceModule")?.addEventListener("toggle", () => {
+  const module = $("attendanceModule");
+  if (!module.open || !auth.currentUser || attendanceAutoLoadPromise) return;
+  attendanceAutoLoadPromise = loadRememberedAttendanceFile()
+    .catch(error => {
+      $("attendanceDriveFileStatus").textContent = "Auto-load failed: " + error.message + " · जरूरत पड़ने पर Change File दबाएँ।";
+    })
+    .finally(() => { attendanceAutoLoadPromise = null; });
+});
 $("selectAttendanceDriveFile")?.addEventListener("click", async () => {
   const button = $("selectAttendanceDriveFile");
   button.disabled = true;
