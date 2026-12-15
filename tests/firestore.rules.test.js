@@ -389,7 +389,10 @@ describe("Firestore security rules", () => {
           senderName: "School Principal", createdAt: serverTimestamp()
         });
       }));
-      await assertFails(getDoc(doc(db, "publicChat", "state")));
+      const stateAfterRejectedSend = await assertSucceeds(getDoc(doc(db, "publicChat", "state")));
+      if (stateAfterRejectedSend.exists()) {
+        throw new Error("Rejected impersonation transaction must not create the chat state document.");
+      }
     });
 
     it("allows the display name asserted by the verified identity token", async () => {
