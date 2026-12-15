@@ -394,6 +394,16 @@ The following feature-branch commits implement account-bound Attendance Picker, 
 
 **Verification status:** GitHub Actions runs `#129` through `#140` completed successfully, each including inline JavaScript syntax validation, dependency installation, `npm audit --audit-level=high`, and Firestore Rules Emulator tests. Run `#141` for the Drive reconnect UI change was in progress at the time of this note; its JavaScript syntax step had passed. Browser tests for two simultaneous accounts, delayed OAuth callbacks, Picker cancellation after sign-out, file-import account switching, and separate IndexedDB caches are NOT RUN. The Emulator suite does not simulate Google OAuth, Picker, Drive, IndexedDB, or browser account switching.
 
+### F-20 — Service-worker cache isolation implemented (real browser/offline verification pending)
+Commits `11ac09ba263f5e8e1978a2e533ce09675fea2438`, `e9c0f19df74cf12255099fda26beeb9a657e54f2`, `b4daaa3ecade3f2b996c299d2ded1a3dcdcd9a11`, `e12948cf38d944cbd34d3a1f7faca997e7327a53`, and `7e45c95498efa6d4f8804d615458ab5b90dc7d2f` implement:
+- Activation deletes only stale cache names beginning with `mohit-cloud-hub-`; it no longer deletes unrelated CacheStorage entries belonging to other projects on the same origin.
+- Offline fetch fallback opens the app's exact cache and calls `cache.match(event.request)`; it no longer uses origin-wide `caches.match(event.request)`.
+- Cache version is bumped from `mohit-cloud-hub-v81-authfix` to `mohit-cloud-hub-v82-cache-scope`, so the new isolated cache is populated and the old app cache is eligible for cleanup.
+- Added `tests/service-worker.test.js` using Node's test runner and a mocked service-worker environment. It verifies that activation deletes only old KVS Samadhan cache names and that offline fallback reads only the current app cache.
+- CI now runs `node --check sw.js` and `node --test tests/service-worker.test.js` before dependency installation and the existing Firestore Emulator suite.
+
+**Verification:** Run `#146` completed the combined service-worker syntax + cache-isolation test step successfully against the pre-version-bump cache name. Run `#147` is the required rerun against the final `v82` cache name and updated test expectation; it was still in progress at the time of this note. Actual multi-project same-origin browser testing, offline upgrade testing, and verification that another app's cache survives a live service-worker activation are NOT RUN. No live site or production service worker was changed; this is only the `security-hardening` branch.
+
 ## Consolidated remediation queue — current audit snapshot
 This is an ordered work queue, not an assertion that every fix has been applied.
 
@@ -403,7 +413,7 @@ This is an ordered work queue, not an assertion that every fix has been applied.
 | P0 | F-12 / F-18 | Drive connect/create/disconnect operation guards implemented; in-flight Google POST limitation documented | Browser account-switch and real OAuth/Drive tests; no Drive folder deletion |
 | P1 | F-14 / F-19 | Attendance Picker/token/import/cache account binding implemented; browser tests outstanding | Two-account tests; preserve each UID's IndexedDB data |
 | P1 | F-09 / F-12 | Admin request/database permission list async render generations partially guarded by F-17 | Admin sign-out/switch tests; Rules remain authority |
-| P1 | F-16 | Service-worker origin-wide cache deletion/fallback | Multi-project same-origin offline upgrade test |
+| P1 | F-16 / F-20 | Service-worker cache cleanup/fallback isolated and Node regression tests added | Multi-project same-origin browser/offline upgrade test |
 | P1 | P56-10 | Shared chat senderName can be user-supplied despite senderUid binding | Agree trusted display-name source and migration compatibility; separate Rules/app design |
 | P2 | CI | No committed package-lock; workflow still uses npm install | Generate/review lockfile, switch to npm ci, prove clean CI |
 | P2 | P56 tests | Chat rollover, occupied slot, concurrency and tampering coverage gaps | Emulator tests before considering PR #56 |
