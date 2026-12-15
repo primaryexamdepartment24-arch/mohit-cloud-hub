@@ -155,3 +155,19 @@ Do not merge or copy the PR wholesale. The atomicity direction is appropriate an
 ### Evidence boundaries
 
 This review is based on the fetched PR patch and current `security-hardening` source. No PR-head emulator execution was performed as part of this read-only review. The passing CI evidence recorded earlier applies to the current `security-hardening` workflow run #103, not automatically to the PR patch.
+
+#### P56-07 — Admin “Clear entire chat” behavior checked against the actual client
+**Status: NO RESET-BYPASS REQUIREMENT IDENTIFIED.**
+
+The current `index.html` implementation of `clearSharedChat()` reads the message collection and deletes only the message documents in a batch. It does not delete or reset `publicChat/state`. The PR Rules explicitly allow message deletion only for `isAdmin()`, while state deletion remains denied. Therefore the Gemini V4 concern that a strict sequence-increment rule necessarily blocks the existing Admin clear operation is not supported by the inspected client implementation. The clear operation should still receive a direct emulator regression test, but no Admin state-reset exception should be added unless the client behavior is intentionally redesigned.
+
+#### P56-08 — PR-head CI evidence
+**Status: PASS for the submitted PR test run.**
+
+GitHub check-runs for PR head `a8ff1be8adf1e024ccee85b4f731d00d464c02f4` show two completed `firestore-rules` checks, both with conclusion `success` (workflow runs 49594305850 and 49594385555). This confirms the submitted PR's current emulator test suite and dependency-audit workflow passed in CI. It does not close the untested rollover/adversarial cases listed above.
+
+#### P56-09 — Gemini V4 report reconciliation
+The Gemini V4 report's “source diff not accessible” limitation is superseded by this independent authenticated GitHub retrieval. Its rollover, field-integrity, and missing-negative-test concerns remain valid test gaps. Its Admin clear/reset bypass concern is not supported by the actual client code: `clearSharedChat()` deletes message documents only and leaves the state document intact. Its workflow/lockfile caution is directionally correct; the PR workflow uses `npm install`, not `npm ci`, so the no-lockfile issue is not an immediate failure in this exact patch. The branch-filter mismatch remains a real porting regression for `security-hardening`.
+
+**Updated recommendation:** Keep PR #56 open and unmerged. Treat its atomic pairing logic as a viable candidate because it matches the app's two-document `runTransaction()`; add rollover/occupied-slot overwrite and adversarial field tests, add an Admin message-clear test, preserve the target branch's CI filter, then rerun CI on the reconciled target branch. No production or Firebase change is authorized.
+
