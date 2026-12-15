@@ -15,7 +15,8 @@ import {
   where,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  runTransaction
 } from "firebase/firestore";
 import { after, before, beforeEach, describe, it } from "mocha";
 
@@ -370,6 +371,134 @@ describe("Firestore security rules", () => {
       className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
       status: "pending", createdAt: serverTimestamp()
     }));
+  });
+
+
+  describe("Shared chat atomicity and access", () => {
+    it("allows the first message only when initial state and message are created together", async () => {
+      await seedUser(USER_A);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(runTransaction(db, async transaction => {
+        transaction.set(doc(db, "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_00"), {
+          slotId: "slot_00", slotIndex: 0, sequence: 1,
+          text: "First message", senderUid: USER_A, senderName: "Teacher A",
+          createdAt: serverTimestamp()
+        });
+      }));
+      await assertSucceeds(getDoc(doc(db, "publicChatMessages", "slot_00")));
+    });
+
+    it("rejects a chat state sequence advance without its matching message", async () => {
+      await seedUser(USER_A);
+      await testEnv.withSecurityRulesDisabled(async context => {
+        await setDoc(doc(context.firestore(), "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: new Date()
+        });
+      });
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertFails(updateDoc(doc(db, "publicChat", "state"), {
+        lastSequence: 2, nextSlot: 2, updatedAt: serverTimestamp()
+      }));
+    });
+
+    it("rejects a chat message written without the matching state advance", async () => {
+      await seedUser(USER_A);
+      await testEnv.withSecurityRulesDisabled(async context => {
+        await setDoc(doc(context.firestore(), "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: new Date()
+        });
+      });
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertFails(setDoc(doc(db, "publicChatMessages", "slot_01"), {
+        slotId: "slot_01", slotIndex: 1, sequence: 2,
+        text: "Unpaired message", senderUid: USER_A, senderName: "Teacher A",
+        createdAt: serverTimestamp()
+      }));
+    });
+
+    it("allows the next chat message when state and message advance in one transaction", async () => {
+      await seedUser(USER_A);
+      await testEnv.withSecurityRulesDisabled(async context => {
+        await setDoc(doc(context.firestore(), "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: new Date()
+        });
+      });
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(runTransaction(db, async transaction => {
+        transaction.update(doc(db, "publicChat", "state"), {
+          lastSequence: 2, nextSlot: 2, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_01"), {
+          slotId: "slot_01", slotIndex: 1, sequence: 2,
+          text: "Paired message", senderUid: USER_A, senderName: "Teacher A",
+          createdAt: serverTimestamp()
+        });
+      }));
+    });
+
+    it("denies shared chat to pending, unapproved, and unauthenticated users", async () => {
+      await seedUser(USER_A, { approved: false, enabled: true });
+      const pendingDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      const anonymousDb = testEnv.unauthenticatedContext().firestore();
+      await assertFails(getDoc(doc(pendingDb, "publicChat", "state")));
+      await assertFails(getDocs(collection(pendingDb, "publicChatMessages")));
+      await assertFails(getDoc(doc(anonymousDb, "publicChat", "state")));
+    });
+  });
+
+  describe("Samadhan Sandesh permissions and validation", () => {
+    it("allows approved users to read announcements but not pending or anonymous users", async () => {
+      await seedUser(USER_A);
+      await seedUser(USER_B, { approved: false, enabled: true });
+      await testEnv.withSecurityRulesDisabled(async context => {
+        await setDoc(doc(context.firestore(), "samadhanAnnouncements", "notice1"), {
+          text: "School notice", createdAt: new Date(), createdBy: ADMIN_UID
+        });
+      });
+      const approvedDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      const pendingDb = testEnv.authenticatedContext(USER_B, auth(USER_B)).firestore();
+      const anonymousDb = testEnv.unauthenticatedContext().firestore();
+      await assertSucceeds(getDoc(doc(approvedDb, "samadhanAnnouncements", "notice1")));
+      await assertFails(getDoc(doc(pendingDb, "samadhanAnnouncements", "notice1")));
+      await assertFails(getDoc(doc(anonymousDb, "samadhanAnnouncements", "notice1")));
+    });
+
+    it("allows only Admin to publish a valid announcement", async () => {
+      await seedUser(USER_A);
+      const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+      const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(setDoc(doc(adminDb, "samadhanAnnouncements", "notice1"), {
+        text: "Important school notice", createdAt: serverTimestamp(), createdBy: ADMIN_UID
+      }));
+      await assertFails(setDoc(doc(userDb, "samadhanAnnouncements", "notice2"), {
+        text: "Unauthorized notice", createdAt: serverTimestamp(), createdBy: USER_A
+      }));
+      await assertFails(setDoc(doc(adminDb, "samadhanAnnouncements", "bad"), {
+        text: "x".repeat(501), createdAt: serverTimestamp(), createdBy: ADMIN_UID
+      }));
+      await assertFails(setDoc(doc(adminDb, "samadhanAnnouncements", "extra"), {
+        text: "Notice", createdAt: serverTimestamp(), createdBy: ADMIN_UID, extra: true
+      }));
+    });
+
+    it("prevents announcement edits by users and Admin while allowing Admin deletion", async () => {
+      await seedUser(USER_A);
+      await testEnv.withSecurityRulesDisabled(async context => {
+        await setDoc(doc(context.firestore(), "samadhanAnnouncements", "notice1"), {
+          text: "Existing notice", createdAt: new Date(), createdBy: ADMIN_UID
+        });
+      });
+      const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+      const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertFails(updateDoc(doc(adminDb, "samadhanAnnouncements", "notice1"), {
+        text: "Edited notice"
+      }));
+      await assertFails(deleteDoc(doc(userDb, "samadhanAnnouncements", "notice1")));
+      await assertSucceeds(deleteDoc(doc(adminDb, "samadhanAnnouncements", "notice1")));
+    });
   });
 
 });
