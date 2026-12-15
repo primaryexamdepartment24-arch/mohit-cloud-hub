@@ -392,7 +392,7 @@ The following feature-branch commits implement account-bound Attendance Picker, 
 - In-memory student names/preview are cleared at every auth transition; late import callbacks cannot restore prior-session student names. Account-specific IndexedDB data is retained.
 - No student source file, Drive folder, or IndexedDB cache is deleted. No Firebase Rules/schema, OAuth client, Google Picker key, Firebase settings, or production hosting configuration was changed.
 
-**Verification status:** GitHub Actions runs `#129` through `#140` completed successfully, each including inline JavaScript syntax validation, dependency installation, `npm audit --audit-level=high`, and Firestore Rules Emulator tests. Run `#141` for the Drive reconnect UI change was in progress at the time of this note; its JavaScript syntax step had passed. Browser tests for two simultaneous accounts, delayed OAuth callbacks, Picker cancellation after sign-out, file-import account switching, and separate IndexedDB caches are NOT RUN. The Emulator suite does not simulate Google OAuth, Picker, Drive, IndexedDB, or browser account switching.
+**Verification status:** GitHub Actions runs `#129` through `#141` completed successfully, each including inline JavaScript syntax validation, dependency installation, `npm audit --audit-level=high`, and Firestore Rules Emulator tests. Browser tests for two simultaneous accounts, delayed OAuth callbacks, Picker cancellation after sign-out, file-import account switching, and separate IndexedDB caches are NOT RUN. The Emulator suite does not simulate Google OAuth, Picker, Drive, IndexedDB, or browser account switching.
 
 ### F-20 — Service-worker cache isolation implemented (real browser/offline verification pending)
 Commits `11ac09ba263f5e8e1978a2e533ce09675fea2438`, `e9c0f19df74cf12255099fda26beeb9a657e54f2`, `b4daaa3ecade3f2b996c299d2ded1a3dcdcd9a11`, `e12948cf38d944cbd34d3a1f7faca997e7327a53`, and `7e45c95498efa6d4f8804d615458ab5b90dc7d2f` implement:
@@ -402,7 +402,7 @@ Commits `11ac09ba263f5e8e1978a2e533ce09675fea2438`, `e9c0f19df74cf12255099fda26b
 - Added `tests/service-worker.test.js` using Node's test runner and a mocked service-worker environment. It verifies that activation deletes only old KVS Samadhan cache names and that offline fallback reads only the current app cache.
 - CI now runs `node --check sw.js` and `node --test tests/service-worker.test.js` before dependency installation and the existing Firestore Emulator suite.
 
-**Verification:** Run `#146` completed the combined service-worker syntax + cache-isolation test step successfully against the pre-version-bump cache name. Run `#147` is the required rerun against the final `v82` cache name and updated test expectation; it was still in progress at the time of this note. Actual multi-project same-origin browser testing, offline upgrade testing, and verification that another app's cache survives a live service-worker activation are NOT RUN. No live site or production service worker was changed; this is only the `security-hardening` branch.
+**Verification:** Run `#147` failed because the test fixture still expected the old `v81` cache name after the worker had been bumped to `v82`; this was a test expectation mismatch, not a service-worker syntax failure. The expectation was corrected in commit `f6df734f3cbe00b382d952c10411b78fd75725d3`. Run `#148` then completed successfully against the final `v82` cache name: service-worker syntax, both cache-isolation regression tests, dependency installation, high/critical advisory audit, and Firestore Rules Emulator tests all passed. Actual multi-project same-origin browser testing, offline upgrade testing, and verification that another app's cache survives a live service-worker activation are NOT RUN. No live site or production service worker was changed; this is only the `security-hardening` branch.
 
 ## Consolidated remediation queue — current audit snapshot
 This is an ordered work queue, not an assertion that every fix has been applied.
@@ -421,7 +421,7 @@ This is an ordered work queue, not an assertion that every fix has been applied.
 
 ### Current verified boundary
 - Latest auth patch commits: `f30148062260e64d75208b16146cc1f28483bbb4` and `dc1808402813f8b14f8e60255f047016c72337f6`.
-- `security-hardening` compares as 41 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
-- Latest `index.html` blob SHA: `edcd8fe519dd94152db31db7d2e6878a4774ebcc`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
+- `security-hardening` compares as 49 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
+- Latest `index.html` blob SHA: `edcd8fe519dd94152db31db7d2e6878a4774ebcc`. Latest `sw.js` blob SHA: `613307bbb6fe9402ba6f7fd8c4ad3303a6725828`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
 - No Firestore Rules, package files, Firebase settings, OAuth settings, hosting configuration, live site, `main`, backup branch or PR #56 were changed by these feature-branch remediations.
 - This is a feature-branch implementation only. No merge or deployment was performed.
