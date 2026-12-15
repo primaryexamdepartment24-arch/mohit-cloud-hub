@@ -103,3 +103,55 @@ A patch is acceptable only when:
 6. Rollback is documented and the pre-change branch commit remains recoverable.
 
 **Current status:** Audit findings documented; remediation not yet applied. No production changes made.
+
+
+## PR #56 — Read-only patch review (2026-12-16)
+
+**PR status:** Open / not merged at the time of review. No PR files or production configuration were changed.
+
+### Verified patch scope
+
+The PR changes exactly these three files:
+- `.github/workflows/firestore-rules-tests.yml`
+- `firestore.rules`
+- `tests/firestore.rules.test.js`
+
+### Findings
+
+#### P56-01 — Workflow branch-filter regression if copied as-is
+**Status: FAIL for direct port to `security-hardening`.**
+
+The PR workflow changes push branches to `main` and `security/**`. The target working branch is named `security-hardening`, which does not match `security/**`. The current `security-hardening` workflow explicitly includes `security-hardening`; replacing it with the PR workflow would stop push-triggered CI on this branch. Preserve `security-hardening` in the branch filter when reconciling workflow changes.
+
+#### P56-02 — Chat state/message atomic pairing
+**Status: PASS by source logic, subject to emulator verification on the exact PR head.**
+
+The PR adds `existsAfter` / `getAfter` checks in both directions:
+- State create/update requires the corresponding slot message after the atomic operation.
+- Message create/update requires the state-after sequence/slot transition to match the existing state transition (or the initial state-create case).
+
+The current app's `sendSharedChatMessage()` uses one Firestore `runTransaction()` to write both `publicChat/state` and `publicChatMessages/{slotId}`, so the intended write pattern aligns with the proposed rules. This is a source-level assessment, not a claim that every edge case has been tested.
+
+#### P56-03 — Missing circular-buffer rollover coverage
+**Status: NOT VERIFIED / TEST GAP.**
+
+The added tests cover first message, unpaired state update, unpaired message, normal paired next message, and access denial. They do not exercise the 100-slot wrap from `slot_99` to `slot_00`, repeated reuse of an occupied slot, or a state/message sequence after one full cycle. Add emulator tests for rollover and slot overwrite before accepting the patch.
+
+#### P56-04 — Missing adversarial field-validation coverage
+**Status: NOT VERIFIED / TEST GAP.**
+
+The new tests do not directly test forged `senderUid`, mismatched `slotId` / `slotIndex`, incorrect sequence, invalid `createdAt`, blank/overlong text, extra message fields, or a message overwrite without the matching state transition. Existing rule predicates appear to constrain several of these fields, but negative tests should prove the behavior.
+
+#### P56-05 — Samadhan Sandesh tests are useful but incomplete
+**Status: PARTIAL PASS.**
+
+The PR tests approved/pending/anonymous read access, Admin-only creation, invalid text length/extra fields, update denial, user delete denial, and Admin deletion. Add explicit checks for a non-admin attempting to forge `createdBy`, Admin create with wrong timestamp, and unauthenticated list access. Do not change the existing permission model as part of a chat-only patch.
+
+#### P56-06 — Recommendation
+**Status: MODIFY BEFORE PORT.**
+
+Do not merge or copy the PR wholesale. The atomicity direction is appropriate and matches the current transaction shape, but preserve the `security-hardening` push trigger and add rollover/adversarial tests. Re-run the exact emulator suite after any minimal port. This review does not authorize merge, deploy, or production Rules changes.
+
+### Evidence boundaries
+
+This review is based on the fetched PR patch and current `security-hardening` source. No PR-head emulator execution was performed as part of this read-only review. The passing CI evidence recorded earlier applies to the current `security-hardening` workflow run #103, not automatically to the PR patch.
