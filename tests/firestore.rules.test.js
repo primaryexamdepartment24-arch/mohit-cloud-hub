@@ -574,4 +574,90 @@ describe("Firestore security rules", () => {
     });
   });
 
+
+  it("prevents cross-user Drive connection access", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "driveConnections", USER_B), {
+        ownerUid: USER_B, folderId: "folder-b", folderName: "KVS Samadhan",
+        parentId: "parent-b", connected: true, verifiedAt: new Date(), updatedAt: new Date()
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDoc(doc(userDb, "driveConnections", USER_B)));
+  });
+
+  it("prevents one approved user from deleting another user's community submission", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, "communitySharedFiles", "user-b-resource"), {
+        ownerUid: USER_B, ownerName: "Teacher B", title: "Resource", fileType: "PDF",
+        className: "5B", subject: "Maths", description: "",
+        driveUrl: "https://drive.google.com/file/d/example/view",
+        status: "pending", createdAt: new Date()
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(deleteDoc(doc(userDb, "communitySharedFiles", "user-b-resource")));
+  });
+
+  it("rejects malformed community submissions and client-side approval", async () => {
+    await seedUser(USER_A);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "communitySettings", "main"), {
+        enabled: true, updatedAt: new Date(), updatedBy: ADMIN_UID
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const base = {
+      ownerUid: USER_A, ownerName: "Teacher A", title: "Resource", fileType: "PDF",
+      className: "5B", subject: "Maths", description: "",
+      driveUrl: "https://drive.google.com/file/d/example/view",
+      status: "pending", createdAt: serverTimestamp()
+    };
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ...base, driveUrl: "https://drive.google.com.evil.example/file"
+    }));
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ...base, status: "approved"
+    }));
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ...base, unexpectedField: true
+    }));
+  });
+
+  it("keeps Samadhan announcements readable by approved users and writable only by Admin", async () => {
+    await seedUser(USER_A);
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    const announcement = doc(userDb, "samadhanAnnouncements", "notice-1");
+    await assertFails(setDoc(announcement, {
+      text: "Fake notice", createdAt: serverTimestamp(), createdBy: USER_A
+    }));
+    await assertSucceeds(setDoc(doc(adminDb, "samadhanAnnouncements", "notice-1"), {
+      text: "Official notice", createdAt: serverTimestamp(), createdBy: ADMIN_UID
+    }));
+    await assertSucceeds(getDoc(announcement));
+    await assertFails(updateDoc(announcement, { text: "Edited notice" }));
+    await assertFails(deleteDoc(announcement));
+    await assertSucceeds(deleteDoc(doc(adminDb, "samadhanAnnouncements", "notice-1")));
+  });
+
+  it("restricts Admin access-request updates to allowed status fields and values", async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "accessRequests", USER_A), {
+        name: "Teacher A", email: "teacher-a@example.com", status: "pending",
+        databaseStatus: "pending", createdAt: new Date()
+      });
+    });
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    const requestRef = doc(adminDb, "accessRequests", USER_A);
+    await assertFails(updateDoc(requestRef, { name: "Changed name" }));
+    await assertFails(updateDoc(requestRef, { status: "superadmin" }));
+    await assertSucceeds(updateDoc(requestRef, { databaseStatus: "revoked" }));
+  });
+
 });
