@@ -3199,7 +3199,13 @@ function restoreAttendanceRosterState(state) {
   attendanceRows = state.rows;
   try { buildAttendancePreview(); } catch (error) { console.warn("Attendance preview restore failed.", error); }
 }
-async function applyCachedAttendanceRoster(cache) {
+function applyCachedAttendanceRoster(cache, operation, authEpoch, expectedUid) {
+  const assertCurrent = () => {
+    if (isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+      throw new Error("Attendance cache load cancelled because the signed-in account changed.");
+    }
+  };
+  assertCurrent();
   const previousState = {
     sourceStudents:attendanceSourceStudents, sourceFile:attendanceSourceFile,
     sourceSheet:attendanceSourceSheet, importedStudents, rows:attendanceRows
@@ -3215,11 +3221,19 @@ async function applyCachedAttendanceRoster(cache) {
     $("attendanceSummary").textContent = "Saved student list loaded from this device. Attendance preview तैयार है।";
     buildAttendancePreview();
   } catch (error) {
-    restoreAttendanceRosterState(previousState);
+    if (!isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+      restoreAttendanceRosterState(previousState);
+    }
     throw error;
   }
 }
-async function importAttendanceStudentFile(file, token) {
+async function importAttendanceStudentFile(file, token, operation, authEpoch, expectedUid) {
+  const assertCurrent = () => {
+    if (isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+      throw new Error("Attendance import cancelled because the signed-in account changed.");
+    }
+  };
+  assertCurrent();
   // Treat each import as a transaction: a malformed/wrong workbook must not
   // replace the last known-good roster shown in the helper.
   const previousState = {
@@ -3232,15 +3246,21 @@ async function importAttendanceStudentFile(file, token) {
   try {
   const status = $("attendanceDriveFileStatus");
   await loadScriptOnce("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","sheetjs-attendance");
+  assertCurrent();
   const downloadUrl = file.mimeType === "application/vnd.google-apps.spreadsheet"
     ? "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "/export?mimeType=application%2Fvnd.openxmlformats-officedocument.spreadsheetml.sheet"
     : "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media";
   const response = await fetch(downloadUrl, {headers:{Authorization:"Bearer " + token}});
+  assertCurrent();
   if (!response.ok) {
     const error = await response.json().catch(()=>({}));
+    assertCurrent();
     throw new Error(error.error?.message || "Drive file download failed (HTTP " + response.status + ").");
   }
-  const workbook = XLSX.read(await response.arrayBuffer(),{type:"array"});
+  const workbookBytes = await response.arrayBuffer();
+  assertCurrent();
+  const workbook = XLSX.read(workbookBytes,{type:"array"});
+  assertCurrent();
   const normalize = value => String(value ?? "").trim().toLowerCase().replace(/[\s._:/()\-]+/g,"").replace(/[^\p{L}\p{N}]/gu,"");
   const cleanCell = value => String(value ?? "").replace(/\s+/g," ").trim();
   const validRoll = value => /^[A-Za-z0-9/-]{1,18}$/.test(cleanCell(value)) && /\d/.test(cleanCell(value));
@@ -3277,6 +3297,7 @@ async function importAttendanceStudentFile(file, token) {
   if (!chosen) {
     throw new Error("SAMAGAM format में Roll No. और Full Name/First Name headings नहीं मिलीं। सही Student Basic Details Excel चुनें।");
   }
+  assertCurrent();
   const parsed = chosen.rows.slice(chosen.headerIndex+1).map(row => {
     const full = chosen.fullNameCol>=0 ? cleanCell(row[chosen.fullNameCol]) : "";
     const composed = [chosen.firstCol>=0 ? row[chosen.firstCol] : "",
@@ -3286,6 +3307,7 @@ async function importAttendanceStudentFile(file, token) {
       classValue:chosen.classCol>=0 ? cleanCell(row[chosen.classCol]) : "",
       sectionValue:chosen.sectionCol>=0 ? cleanCell(row[chosen.sectionCol]) : ""};
   }).filter(s => s.name && (!s.roll || validRoll(s.roll)) && !rollHeaders.has(normalize(s.roll)));
+  assertCurrent();
   attendanceSourceStudents = parsed;
   attendanceSourceFile = file.name;
   attendanceSourceSheet = chosen.sheetName;
@@ -3298,13 +3320,17 @@ async function importAttendanceStudentFile(file, token) {
   // Cache only a fully parsed and successfully applied roster. Keep the previous
   // IndexedDB copy intact if this write fails or the new workbook is invalid.
   try {
-    if (auth.currentUser?.uid) await saveAttendanceRosterCache(auth.currentUser.uid, file, parsed, chosen.sheetName);
+    assertCurrent();
+    await saveAttendanceRosterCache(expectedUid, file, parsed, chosen.sheetName);
+    assertCurrent();
     status.textContent += " · इस device पर सुरक्षित local copy save हो गई।";
   } catch (cacheError) {
+    assertCurrent();
     console.warn("Attendance roster local cache save failed.", cacheError);
     status.textContent += " · Local copy save नहीं हो पाई; Drive वाली original file सुरक्षित है।";
   }
   } catch (error) {
+    if (isStaleAttendanceOperation(operation, authEpoch, expectedUid)) throw error;
     attendanceSourceStudents = previousState.sourceStudents;
     attendanceSourceFile = previousState.sourceFile;
     attendanceSourceSheet = previousState.sourceSheet;
