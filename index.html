@@ -2937,8 +2937,8 @@ function clearAttendanceRosterForAuthTransition() {
   const status = $("attendanceDriveFileStatus");
   if (status) status.textContent = "Sign in to access this account's attendance file.";
 }
-function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
-  if (!expectedUid || isStaleAuthTransition(authEpoch, expectedUid)) {
+function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid, expectedOperation = attendanceOperationEpoch) {
+  if (!expectedUid || isStaleAttendanceOperation(expectedOperation, authEpoch, expectedUid)) {
     return Promise.reject(new Error("Attendance Drive token request cancelled because the signed-in account changed."));
   }
   if (driveAccessToken && attendanceDriveTokenUid === expectedUid &&
@@ -2948,7 +2948,8 @@ function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = 
   }
   if (attendanceDriveTokenPromise &&
       attendanceDriveTokenPromise.uid === expectedUid &&
-      attendanceDriveTokenPromise.epoch === authEpoch) {
+      attendanceDriveTokenPromise.epoch === authEpoch &&
+      attendanceDriveTokenPromise.operation === expectedOperation) {
     return attendanceDriveTokenPromise.promise;
   }
   const emailHint = auth.currentUser?.email || undefined;
@@ -2961,7 +2962,7 @@ function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = 
       client_id: DRIVE_OAUTH_CLIENT_ID,
       scope: DRIVE_SCOPE,
       callback: response => {
-        if (isStaleAuthTransition(authEpoch, expectedUid)) {
+        if (isStaleAttendanceOperation(expectedOperation, authEpoch, expectedUid)) {
           if (response.access_token && window.google?.accounts?.oauth2) {
             window.google.accounts.oauth2.revoke(response.access_token);
           }
@@ -2985,7 +2986,7 @@ function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = 
       reject(error);
     }
   });
-  const record = {uid:expectedUid, epoch:authEpoch, promise:pending};
+  const record = {uid:expectedUid, epoch:authEpoch, operation:expectedOperation, promise:pending};
   attendanceDriveTokenPromise = record;
   pending.finally(() => {
     if (attendanceDriveTokenPromise === record) attendanceDriveTokenPromise = null;
@@ -3011,7 +3012,7 @@ async function openAttendanceDrivePicker() {
   assertCurrent();
   const folderId = connection.exists() ? connection.data().folderId : null;
   if (!folderId) throw new Error("पहले Save Your Data में अपना Google Drive connect करें।");
-  const token = await getAttendanceDriveToken(authEpoch, expectedUid);
+  const token = await getAttendanceDriveToken(authEpoch, expectedUid, operation);
   assertCurrent();
   // Resolve the app-created Student Data folder so Picker opens there directly.
   // The app-created folder is accessible with drive.file; file contents remain
