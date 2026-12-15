@@ -318,3 +318,23 @@ Cross-check of the current `firestore.rules` confirms:
 No Firestore Rules change is recommended from this cross-check. Client-side Admin predicate consistency is defense-in-depth only. The previously recorded chat `senderName` trust gap remains: Rules bind `senderUid` to auth UID but only validate `senderName` as a non-empty bounded string, so an approved user can choose another display label. Do not expand this into an identity-policy change without a separate approved design.
 
 **Verification:** static source/rules inspection only; no emulator, browser, or adversarial test executed in this pass.
+
+
+### F-14 — Attendance Drive roster operations are not bound to the initiating account (confirmed source review)
+The attendance helper has a second, independent asynchronous account-scope boundary:
+- `openAttendanceDrivePicker()` reads `driveConnections/{auth.currentUser.uid}`, then awaits Drive-token acquisition, a Drive folder query, and Picker library loading. It does not capture/recheck the initiating Samadhan UID after those awaits. Its Picker callback later imports the selected file and writes the remembered file metadata to a single unscoped localStorage key.
+- `getAttendanceDriveToken()` reuses one global `driveAccessToken` and expiry timestamp, without associating the token with the Samadhan UID or Google account that authorized it. The token callback can also resolve after an account transition.
+- `loadRememberedAttendanceFile()` reads the single global `samadhanAttendanceMasterFile` key, then awaits IndexedDB cache read, Drive token acquisition, and file import. Cache entries are UID-keyed, but the remembered file pointer itself is not UID-keyed.
+- `importAttendanceStudentFile()` mutates global attendance roster/preview state after script load, Drive download and workbook parsing awaits. At cache-write time it uses the then-current `auth.currentUser.uid`, not a UID captured when the import began. If accounts switch during import, the roster selected under one session can be rendered in the other session and can be cached under the wrong UID. Its catch path can also restore the previous account's in-memory roster after a transition.
+- Picker callback's `finally` and the select/refresh/change button handlers update shared button/status UI after asynchronous work without checking that the initiating account/session remains current.
+
+**Risk:** cross-account UI/data association and stale token reuse on a shared browser. This is not proof that another account can read the Drive file: Google Drive authorization and Firestore Rules still apply. It is a concrete client-side account-isolation/lifecycle defect and should be prioritized after the auth observer patch.
+
+**Required separate remediation:** capture `uid` and a per-account operation generation at the beginning of each Picker/import/load operation; bind the Drive token and expiry to the authorizing Google account/session; use UID-scoped remembered file metadata (or migrate the existing key safely); after every await and before roster mutation, cache writes, localStorage writes, or UI updates, abort if the operation is stale. On auth transition, invalidate in-flight attendance operations and clear in-memory roster/token state without deleting another user's IndexedDB cache. Do not clear user-selected file/cache data destructively.
+
+### F-15 — Nested access-check helper mutates DOM before caller can guard (confirmed source review)
+`checkUserAccess(user)` awaits `getDoc(accessRequests/{user.uid})` and then directly shows/hides `requestArea`, `approvedArea`, `appsPanel`, and `databaseAccessArea`, and writes request status UI. A guard only after `await checkUserAccess(user)` in the auth observer is too late: if the account changes during the internal read, the helper can render the previous user's approval state into the new session. The manual `requestBtn` handler has the same pattern: it captures `user`, awaits get/set, then mutates status and calls `checkUserAccess(user)` without confirming that the initiating UID is still current.
+
+**Required separate remediation:** pass an expected UID/operation token into the helper and check it immediately after its Firestore read before any DOM mutation. Add the same check after each awaited operation in the manual request handler. Preserve the existing request document schema and Rules contract. This does not justify replacing the existing auth observer flow.
+
+**Verification:** findings are based on static inspection of current `index.html` SHA `64a3f52d87f7dfd71e2d15c1a49ec4b1000ec531`; no browser race simulation or emulator tests executed.
