@@ -238,3 +238,30 @@ The source contains UID-only Admin checks in the auth callback and in separate A
 
 ### Verified boundaries
 No source application code, package manifest, workflow, Firestore Rules, Firebase settings, OAuth configuration, hosting, main branch, backup branch, PR #56, or production deployment was changed in this follow-up.
+
+
+### F-10 — User-scoped Drive and database helpers need account-transition guards
+**Status: CONFIRMED source-level race exposure; runtime reproduction NOT RUN.**
+
+Additional exact-source review found:
+- `refreshOwnDatabaseAccess()` captures `auth.currentUser.uid`, awaits parallel Firestore reads, and then updates shared dashboard DOM and may call `loadPermanentRecords()` without confirming that the same user is still current.
+- `createOrReuseSamadhanDriveFolder()` captures a UID and connection reference, awaits multiple Firestore operations, then opens a Google OAuth token flow. Its async token callback can continue through Drive fetches, Firestore writes, and DOM updates after the initiating account has changed. The Firestore writes are scoped to the captured UID, but shared UI/token state can become stale.
+- The Drive disconnect handler creates `connectionRef` from `auth.currentUser.uid`, awaits `getDoc(connectionRef)`, then uses `auth.currentUser.uid` again in the subsequent `setDoc`. If the account changes during that await, the old user's document can be written with the new user's `ownerUid` value. This is a concrete cross-account consistency risk from source structure; exploitability depends on timing and Rules, and runtime reproduction is NOT RUN.
+
+**Required remediation:** capture the initiating user and UID once per operation; after every asynchronous boundary, abort UI changes and follow-up work if `auth.currentUser?.uid` no longer matches. In the disconnect handler, always use the captured UID consistently for both the document reference and `ownerUid`. Ensure an old operation cannot overwrite shared `driveAccessToken`, Drive button state, or status text belonging to a newer account. Do not revoke or delete another user's Drive data. Add deterministic account-switch tests/mocks before integration.
+
+### F-11 — Announcement rotation timer is not cleared by auth panel reset
+**Status: CONFIRMED source-level lifecycle gap; impact low; runtime reproduction NOT RUN.**
+
+`loadSamadhanAnnouncements()` creates `samadhanAnnouncementTimer` when multiple announcements exist. `hideAllPanels()` resets the visible panels and chat but does not clear this timer. A timer started for a previous session can continue updating the announcement display after sign-out or account switching, and repeated reloads depend on the next successful announcement load to replace the previous timer.
+
+**Required remediation:** clear the timer at the start of a new auth transition or when unloading announcement display, then only start a new timer for the current transition. Keep the announcement display and rotation behavior unchanged for an authenticated user. Include a fake-timer or equivalent deterministic regression test. Do not introduce dependencies.
+
+### Follow-up priority
+1. Auth transition generation guard across the auth observer.
+2. Account-bound guards for Drive connect/disconnect and database refresh helpers.
+3. Independent request-list render generation guard for `loadAdminRequests()`.
+4. Announcement timer cleanup on auth transition.
+5. Full Admin client-side predicate coverage only after exact call-site inventory and review.
+
+All findings above are read-only source observations. No application code, Firebase Rules/configuration, workflow, packages, production, main, backup, or PR #56 were modified.
