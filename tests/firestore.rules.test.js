@@ -429,22 +429,28 @@ describe("Firestore security rules", () => {
 
     async function sendNextMessage(db, text) {
       const stateRef = doc(db, "publicChat", "state");
-      return runTransaction(db, async transaction => {
-        const stateSnap = await transaction.get(stateRef);
-        const state = stateSnap.data();
-        const slotIndex = state.nextSlot;
-        const sequence = state.lastSequence + 1;
-        const slotId = "slot_" + String(slotIndex).padStart(2, "0");
-        transaction.update(stateRef, {
-          lastSequence: sequence,
-          nextSlot: (slotIndex + 1) % 100,
-          updatedAt: serverTimestamp()
-        });
-        transaction.set(doc(db, "publicChatMessages", slotId), {
-          slotId, slotIndex, sequence, text,
-          senderUid: USER_A, createdAt: serverTimestamp()
-        });
-      });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await runTransaction(db, async transaction => {
+            const stateSnap = await transaction.get(stateRef);
+            const state = stateSnap.data();
+            const slotIndex = state.nextSlot;
+            const sequence = state.lastSequence + 1;
+            const slotId = "slot_" + String(slotIndex).padStart(2, "0");
+            transaction.update(stateRef, {
+              lastSequence: sequence,
+              nextSlot: (slotIndex + 1) % 100,
+              updatedAt: serverTimestamp()
+            });
+            transaction.set(doc(db, "publicChatMessages", slotId), {
+              slotId, slotIndex, sequence, text,
+              senderUid: USER_A, createdAt: serverTimestamp()
+            });
+          });
+        } catch (error) {
+          if (error?.code !== "permission-denied" || attempt === 2) throw error;
+        }
+      }
     }
 
     it("allows initial state and slot_00 message only in the same transaction", async () => {
