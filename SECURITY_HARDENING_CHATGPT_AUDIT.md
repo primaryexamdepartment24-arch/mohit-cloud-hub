@@ -233,8 +233,17 @@ There is no visible monotonically increasing auth-transition generation or curre
 ### F-08 — Admin client-side privilege checks are distributed
 The source contains UID-only Admin checks in the auth callback and in separate Admin actions, including `setDatabasePermission`, `loadCommunityAdmin`, `toggleCommunitySharing`, `moderateCommunityFile`, `removeCommunityFile`, `clearSharedChat`, `publishAnnouncementBtn`, and `changeRequestStatus`. Admin request cards also attach action handlers which call these functions. A shared client predicate requiring Admin UID, exact normalized email, and `emailVerified === true` must be applied consistently to every Admin-only entry point if adopted. Do not apply it to teacher-facing `communityShareForm` or `refreshCommunityBtn`. This is defense-in-depth only; Firestore Rules remain the authorization boundary and are not changed by this audit.
 
-### F-09 — Admin request list rendering has its own async interleaving risk
-`loadAdminRequests()` awaits a database permission read for each visible request while incrementally constructing the list. Repeated filter clicks, refreshes, or snapshot callbacks can allow an older invocation to append stale results after a newer invocation. Consider a separate render-generation guard for this loader; do not conflate it with auth transition generation. Runtime reproduction and tests are NOT RUN.
+### F-09 — Admin request list rendering (separate render-generation guard implemented)
+
+`loadAdminRequests()` previously awaited one database-permission read per visible request while incrementally constructing the list. Repeated filter clicks, refreshes or live snapshot callbacks could allow an older same-session invocation to append stale results after a newer invocation.
+
+Remediation on `security-hardening`:
+- Commit `76d77531aa77435bfbbd50e153a403bdeb35ce39` adds a dedicated `adminRequestRenderEpoch` so a newer Admin request-list render invalidates older in-flight renders independently of the Firebase auth-transition epoch.
+- Commit `2f69d60c8e919d54e4b588af236be8b9b2c74987` corrects the render guard so it checks session validity before incrementing the generation.
+- Commit `64cfb6cb2546004efe5204ba9dafd3878687ba80` prevents a stale callback from another auth generation from incrementing the render generation and cancelling the current Admin's list.
+- The Admin status-change action captures the initiating Admin UID/epoch, suppresses stale post-await UI/error handling, and reloads the list with that same captured session.
+
+**Verification:** Run `#170` succeeded: 6 inline JS blocks parsed, service-worker syntax and 2 cache-isolation tests passed, dependency installation and high-severity audit step passed, and 29 Firestore Rules Emulator tests passed. This CI does not execute a DOM/browser interleaving test; rapid filter/snapshot race reproduction remains NOT RUN.
 
 ### Verified boundaries
 No source application code, package manifest, workflow, Firestore Rules, Firebase settings, OAuth configuration, hosting, main branch, backup branch, PR #56, or production deployment was changed in this follow-up.
@@ -353,7 +362,7 @@ Current `sw.js` uses cache name `mohit-cloud-hub-v81-authfix`. During activation
 Two commits on `security-hardening` implement the first isolated auth/session remediation:
 - Commit `f30148062260e64d75208b16146cc1f28483bbb4`: adds `authTransitionEpoch` and `isStaleAuthTransition(epoch, expectedUid)`; captures an epoch/UID at each auth observer callback; guards post-await paths in Admin and non-Admin auth flows; guards snapshot success/error callbacks; passes the captured UID/epoch into Drive, database, announcement, community and Admin request loaders.
 - Commit `dc1808402813f8b14f8e60255f047016c72337f6`: adds stale-session checks to the manual access-request handler and binds permanent-record edit/delete operations to the UID/epoch that rendered the record list.
-- `checkUserAccess` now checks staleness immediately after its Firestore read, before it mutates approval UI. `refreshOwnDatabaseAccess`, `loadPermanentRecords`, `loadDriveConnection`, `loadCommunitySharing`, `loadCommunityAdmin`, `loadSamadhanAnnouncements`, `loadAdminAnnouncements`, and `loadAdminRequests` guard their post-await DOM writes and stale error paths. The announcement rotation interval is cleared at each auth transition and checks its captured epoch before rendering.
+- `checkUserAccess` now checks staleness immediately after its Firestore read, before it mutates approval UI. `refreshOwnDatabaseAccess`, `loadPermanentRecords`, `loadDriveConnection`, `loadCommunitySharing`, `loadCommunityAdmin`, `loadSamadhanAnnouncements`, `loadAdminAnnouncements`, and `loadAdminRequests` guard their post-await DOM writes and stale error paths. `loadAdminRequests` additionally uses the separate render-generation guard documented under F-09. The announcement rotation interval is cleared at each auth transition and checks its captured epoch before rendering.
 - The original auth branch order, access request document schema, Admin UID policy, Firestore Rules, Google sign-in flow, and existing `hideAllPanels()` / `stopChatListener()` cleanup were preserved. No new collection, field, permission rule, or approval flow was introduced.
 
 **Limitations / remaining work:** this patch does not yet guard every nested operation identified in F-12/F-14. In particular, Drive connect/create/disconnect operations and the Samagam Attendance Picker/token/import/cache lifecycle remain separate priorities. Firestore writes already started before an account transition cannot be cancelled by a client-side epoch guard; the patch prevents stale continuation and UI mutation, while Firestore Rules remain the authorization boundary.
@@ -440,7 +449,7 @@ This is an ordered work queue, not an assertion that every fix has been applied.
 | P0 | F-07 / F-12 / F-15 | Auth epoch, nested loader guards, Drive UID binding and best-effort token revocation implemented | Browser two-account, sign-out and real Drive lifecycle tests; app JS syntax validation |
 | P0 | F-12 / F-18 | Drive connect/create/disconnect operation guards and stale-token cleanup implemented; in-flight Google POST limitation documented | Browser account-switch and real OAuth/Drive tests; no Drive folder deletion |
 | P1 | F-14 / F-19 | Attendance Picker/token/import/cache account binding implemented; no cross-account cache deletion | Two-account tests; preserve each UID's IndexedDB/localStorage data |
-| P1 | F-09 / F-12 | Admin request/database permission list async render generations partially guarded by F-17 | Admin sign-out/switch tests; Rules remain authority |
+| P1 | F-09 / F-12 | Admin request list has a separate render-generation guard; dead-code database permission helper still needs call-site review | Browser rapid-filter/snapshot and Admin sign-out/switch tests; Rules remain authority |
 | P1 | F-16 / F-20 | Service-worker cache cleanup/fallback isolated and Node regression tests added | Multi-project same-origin browser/offline upgrade test |
 | P1 | F-21 / F-22 | Shared Chat now uses UID-only sender identity and atomic state/message transactions with bounded collision retry | Real two-account browser send/clear tests; admin-managed public display-name design remains future work |
 | P2 | CI | No committed package-lock; workflow uses npm install despite a misleading “locked dependencies” step label | Generate/review lockfile, switch to npm ci, prove clean CI |
