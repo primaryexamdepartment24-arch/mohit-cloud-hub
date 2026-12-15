@@ -171,3 +171,13 @@ The Gemini V4 report's “source diff not accessible” limitation is superseded
 
 **Updated recommendation:** Keep PR #56 open and unmerged. Treat its atomic pairing logic as a viable candidate because it matches the app's two-document `runTransaction()`; add rollover/occupied-slot overwrite and adversarial field tests, add an Admin message-clear test, preserve the target branch's CI filter, then rerun CI on the reconciled target branch. No production or Firebase change is authorized.
 
+#### P56-10 — Chat display-name impersonation remains possible
+**Status: SECURITY GAP IN THE PROPOSED RULES (also present in the baseline rule shape).**
+
+The PR validates `senderUid == request.auth.uid` and constrains `senderName` to a non-empty string of at most 254 characters, but it does not bind `senderName` to a trusted identity claim or profile. Since the UI renders `senderName` as the visible author label, an approved user can submit another person's display name while retaining their own UID. Add a test demonstrating this behavior and decide on a safe identity source (for example, a trusted profile document or a verified token claim supported by the actual Firebase provider). Do not guess that every provider supplies the same token field. Until the trusted source is selected and tested, label this as an unresolved identity-spoofing risk rather than claiming sender identity is fully protected.
+
+#### P56-11 — Admin verified-email claim is not enforced by Firestore Rules
+**Status: EXISTING AUTHORIZATION MODEL; NOT A PR #56 CHANGE.**
+
+The inspected `isAdmin()` predicate checks the configured Admin UID only; it does not check `request.auth.token.email_verified` or an exact email claim. The PR's Admin test uses the default verified test token, so it does not prove behavior for the same UID with an unverified email claim. Gemini V4's statement that Firestore Rules require both Admin UID and verified email is therefore inaccurate. Keep the existing UID-based Rules model unchanged for this review (the Admin UID is a protected project setting); if an email-verification requirement is desired, treat it as a separate, explicitly approved Rules change with positive and negative tests.
+
