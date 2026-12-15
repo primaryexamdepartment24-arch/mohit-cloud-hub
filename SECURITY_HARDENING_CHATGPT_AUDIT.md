@@ -361,14 +361,27 @@ Two commits on `security-hardening` implement the first isolated auth/session re
 
 **Verification status:** static source review and GitHub commit diffs only. Browser race simulations (EPOCH-01 through EPOCH-05), two-account tests, attendance tests, and app-level runtime tests are NOT RUN. GitHub Actions run #119 completed successfully: dependency install, high/critical advisory audit, and Firestore Rules Emulator tests passed for the auth patch source. A new run #123 also completed the added inline JavaScript syntax-validation step successfully; at the time of this note, its dependency-install / remaining test steps were still in progress. The browser race simulations (EPOCH-01 through EPOCH-05) remain NOT RUN. The Rules Emulator test is not a browser test.
 
+### F-18 — Drive connect/create/disconnect account binding implemented (runtime verification pending)
+Commits `112e2a5de98f48346dfd25fb53b75e533229aeda`, `e4a0197b1a5656cf87a15fc3ccdfe06bb865bb9f`, and `8855cf2a545af83faf7a1623b8b2eff6f274239b` on `security-hardening` implement:
+- A Drive-operation epoch layered over the Auth Epoch. A new auth transition or a competing disconnect invalidates any older connect operation.
+- Immutable Firebase UID / Auth Epoch capture for website approval, database permission, saved Drive connection reads, Firestore writes, and disconnect. The disconnect write now uses the captured UID for both the document path and `ownerUid`; it no longer re-reads `auth.currentUser.uid` after an await.
+- Stale OAuth callbacks are ignored; a late token returned to an obsolete operation is revoked instead of being installed into the shared in-memory token variable.
+- Folder verification, folder creation, subfolder listing/creation, and their JSON response awaits are guarded before continuing. The connect operation now remains pending until the OAuth callback finishes, and stale click-handler catch/finally blocks cannot overwrite a newer user's UI.
+- Auth transition clears the in-memory Drive token/attendance expiry and resets visible Drive controls so a previous user's folder URL or connection button state is not carried into the next account.
+- No Drive folder/file is deleted, moved, or renamed. No Firestore Rules, collections, document schema, OAuth client configuration, or Firebase settings changed.
+
+**Important residual limitation:** a Google Drive API POST already dispatched before an account transition cannot be retroactively cancelled; it may finish creating a folder/subfolder in the Google account that authorized that request. After the transition, the old operation cannot continue to later requests, write the new user's Firestore record, or mutate the new user's UI. Firestore writes already sent remain bound to the captured old UID and are still subject to the existing Rules. The Attendance Picker/token/import/cache workflow is not covered by F-18 and remains the next separate patch.
+
+**Verification:** GitHub Actions run #127 for commit `8855cf2` has completed the inline JavaScript syntax step successfully; dependency install and the remaining security/Rules steps were still in progress at the time of this note. Do not call CI fully green until the run completes. No browser two-account Drive race simulation, real Google OAuth callback test, or live Drive folder/subfolder test has been run.
+
 ## Consolidated remediation queue — current audit snapshot
 This is an ordered work queue, not an assertion that every fix has been applied.
 
 | Priority | Finding | Scope | Required gate |
 |---|---|---|---|
 | P0 | F-07 / F-12 / F-15 | Auth observer epoch and nested helper guards implemented; runtime race tests outstanding | Browser two-account and sign-out tests; app JS syntax validation |
-| P0 | F-12 | Drive connect/create/disconnect and account-scoped token/write guards | Account-switch tests; no Drive folder deletion |
-| P1 | F-14 | Attendance Picker/token/import/cache operations account binding | Two-account tests; preserve each UID's IndexedDB data |
+| P0 | F-12 / F-18 | Drive connect/create/disconnect operation guards implemented; in-flight Google POST limitation documented | Browser account-switch and real OAuth/Drive tests; no Drive folder deletion |
+| P1 | F-14 | Attendance Picker/token/import/cache operations account binding — not yet patched | Two-account tests; preserve each UID's IndexedDB data |
 | P1 | F-09 / F-12 | Admin request/database permission list async render generations partially guarded by F-17 | Admin sign-out/switch tests; Rules remain authority |
 | P1 | F-16 | Service-worker origin-wide cache deletion/fallback | Multi-project same-origin offline upgrade test |
 | P1 | P56-10 | Shared chat senderName can be user-supplied despite senderUid binding | Agree trusted display-name source and migration compatibility; separate Rules/app design |
