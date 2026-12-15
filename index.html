@@ -1428,6 +1428,7 @@ async function createOrReuseSamadhanDriveFolder() {
             driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(verified.id);
             driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
             driveDisconnectBtn.hidden = false;
+            resolve();
             return;
           }
         }
@@ -1438,6 +1439,7 @@ async function createOrReuseSamadhanDriveFolder() {
         assertCurrent();
         if (!accepted) {
           driveStatus.textContent = "Folder नहीं बनाया गया। आपकी Drive में कोई बदलाव नहीं किया गया।";
+          resolve();
           return;
         }
 
@@ -1487,6 +1489,7 @@ async function createOrReuseSamadhanDriveFolder() {
         driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(created.id);
         driveConnectBtn.textContent = "Open KVS Samadhan Folder ↗";
         driveDisconnectBtn.hidden = false;
+        resolve();
         } catch (e) {
           if (isStaleDriveOperation(operation, authEpoch, uid)) {
             resolve();
@@ -2660,6 +2663,12 @@ onAuthStateChanged(auth, async user => {
   ++driveOperationEpoch;
   driveAccessToken = null;
   if (typeof attendanceDriveTokenExpiresAt !== "undefined") attendanceDriveTokenExpiresAt = 0;
+  if (driveConnectBtn) {
+    driveConnectBtn.disabled = false;
+    driveConnectBtn.dataset.folderUrl = "";
+    driveConnectBtn.textContent = "Connect Google Drive";
+  }
+  if (driveDisconnectBtn) driveDisconnectBtn.hidden = true;
   if (samadhanAnnouncementTimer) {
     clearInterval(samadhanAnnouncementTimer);
     samadhanAnnouncementTimer = null;
