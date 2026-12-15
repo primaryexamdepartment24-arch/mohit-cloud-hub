@@ -1481,10 +1481,11 @@ if (driveDisconnectBtn) driveDisconnectBtn.addEventListener("click", async () =>
   }
 });
 
-async function loadDriveConnection() {
-  if (!auth.currentUser || !driveStatus) return;
+async function loadDriveConnection(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
+  if (!auth.currentUser || !driveStatus || isStaleAuthTransition(epoch, expectedUid)) return;
   try {
-    const snap = await getDoc(doc(db, "driveConnections", auth.currentUser.uid));
+    const snap = await getDoc(doc(db, "driveConnections", expectedUid));
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     if (snap.exists() && snap.data().folderId && snap.data().folderName === "KVS Samadhan") {
       driveStatus.textContent = "Saved KVS Samadhan folder is ready. Click Open KVS Samadhan Folder to open it in Google Drive.";
       driveConnectBtn.dataset.folderUrl = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(snap.data().folderId);
@@ -1497,6 +1498,7 @@ async function loadDriveConnection() {
       driveDisconnectBtn.hidden = true;
     }
   } catch (e) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     driveStatus.textContent = "Drive connection status needs Firestore rules setup.";
   }
 }
@@ -1557,18 +1559,20 @@ function communityFileCard(item, own = false) {
   }
   return card;
 }
-async function loadCommunitySharing() {
+async function loadCommunitySharing(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const status = $("communitySharingStatus"), list = $("communitySharedList"), form = $("communityShareForm");
-  if (!status || !list || !auth.currentUser) return;
+  if (!status || !list || !expectedUid || isStaleAuthTransition(epoch, expectedUid)) return;
   try {
     const enabled = await getCommunityEnabled();
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     form.hidden = !enabled;
     if (!enabled) {
       status.textContent = "Community Sharing abhi Admin ne OFF rakhi hai. Public directory aur naye submissions band hain.";
       const ownSnap = await getDocs(query(
         collection(db,"communitySharedFiles"),
-        where("ownerUid","==",auth.currentUser.uid)
+        where("ownerUid","==",expectedUid)
       ));
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
       const ownItems = ownSnap.docs.map(d=>({id:d.id,...d.data()}));
       list.replaceChildren();
       if (!ownItems.length) {
@@ -1584,8 +1588,9 @@ async function loadCommunitySharing() {
     status.textContent = "Community Sharing ON · Sirf Admin-approved resources yahan directory mein dikhte hain.";
     const [publicSnap, ownSnap] = await Promise.all([
       getDocs(query(collection(db,"communitySharedFiles"),where("status","==","approved"))),
-      getDocs(query(collection(db,"communitySharedFiles"),where("ownerUid","==",auth.currentUser.uid)))
+      getDocs(query(collection(db,"communitySharedFiles"),where("ownerUid","==",expectedUid)))
     ]);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     const ownIds = new Set(ownSnap.docs.map(d=>d.id));
     const publicItems = publicSnap.docs.map(d=>({id:d.id,...d.data()}));
     const ownItems = ownSnap.docs.map(d=>({id:d.id,...d.data()}));
@@ -1595,6 +1600,7 @@ async function loadCommunitySharing() {
     ownItems.forEach(x=>list.appendChild(communityFileCard(x,true)));
     $("communityShareMyStatus").textContent = ownItems.length ? "Aapki submissions neeche status ke saath dikh rahi hain. Admin approval ke baad sabhi approved users ko dikhegi." : "";
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     status.textContent = "Community resources load nahi ho paaye: " + error.message;
     list.innerHTML = '<p class="muted">Please refresh karein. Agar error continue ho to Admin ko batayein.</p>';
   }
@@ -1621,15 +1627,17 @@ async function submitCommunityResource(event) {
   } catch (error) { alert("Submission failed: " + error.message); }
   finally { button.disabled=false; }
 }
-async function loadCommunityAdmin() {
+async function loadCommunityAdmin(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const status=$("communityGlobalStatus"), button=$("communityGlobalToggleBtn"), list=$("communityAdminList");
-  if (!status || auth.currentUser?.uid !== ADMIN_UID) return;
+  if (!status || expectedUid !== ADMIN_UID || isStaleAuthTransition(epoch, expectedUid)) return;
   try {
     const enabled=await getCommunityEnabled();
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     status.textContent="Community Sharing: " + (enabled ? "ON" : "OFF");
     button.textContent=enabled ? "Turn OFF" : "Turn ON";
     button.className=enabled ? "red small" : "green small";
     const snap=await getDocs(collection(db,"communitySharedFiles"));
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     const items=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
     list.replaceChildren();
     if (!items.length) list.innerHTML='<p class="muted">Abhi koi contribution submit nahi hua.</p>';
@@ -1641,7 +1649,10 @@ async function loadCommunityAdmin() {
       const remove=document.createElement("button"); remove.type="button"; remove.className="red small"; remove.textContent="Remove permanently"; remove.addEventListener("click",()=>removeCommunityFile(item.id)); actions.appendChild(remove);
       card.appendChild(actions); list.appendChild(card);
     });
-  } catch(error) { status.textContent="Admin sharing controls unavailable: "+error.message; }
+  } catch(error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    status.textContent="Admin sharing controls unavailable: "+error.message;
+  }
 }
 async function toggleCommunitySharing() {
   if (auth.currentUser?.uid !== ADMIN_UID) return alert("Administrator access required.");
@@ -1878,9 +1889,10 @@ $("sharedChatInput").addEventListener("keydown",event => {
 });
 $("chatClearAllBtn").addEventListener("click",clearSharedChat);
 
-async function checkUserAccess(user) {
-  const requestRef = doc(db, "accessRequests", user.uid);
+async function checkUserAccess(user, epoch = authTransitionEpoch, expectedUid = user.uid) {
+  const requestRef = doc(db, "accessRequests", expectedUid);
   const requestSnap = await getDoc(requestRef);
+  if (isStaleAuthTransition(epoch, expectedUid)) return;
 
   if (!requestSnap.exists()) {
     $("requestArea").classList.remove("hidden");
@@ -1985,13 +1997,14 @@ async function setDatabasePermission(userId, userName, enabled) {
 }
 
 
-async function loadPermanentRecords() {
+async function loadPermanentRecords(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const list = $("permanentRecordsList");
-  if (!list || !auth.currentUser) return;
+  if (!list || !expectedUid || isStaleAuthTransition(epoch, expectedUid)) return;
   list.innerHTML = '<p class="muted">Loading saved records...</p>';
   try {
-    const recordsRef = collection(db, "userStorage", auth.currentUser.uid, "records");
+    const recordsRef = collection(db, "userStorage", expectedUid, "records");
     const snapshot = await getDocs(recordsRef);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     if (snapshot.empty) {
       list.innerHTML = '<p class="muted">No records saved yet. Add your first record above.</p>';
       return;
@@ -2042,7 +2055,10 @@ async function loadPermanentRecords() {
       card.append(heading,body,date,actions);
       list.appendChild(card);
     });
-  } catch (error) { list.textContent = "Could not load records: " + error.message; }
+  } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    list.textContent = "Could not load records: " + error.message;
+  }
 }
 $("permanentRecordForm")?.addEventListener("submit", async event => {
   event.preventDefault();
@@ -2200,25 +2216,27 @@ if (privateRestoreButton && privateRestoreInput) {
 }
 
 
-async function refreshOwnDatabaseAccess() {
+async function refreshOwnDatabaseAccess(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const area = $("databaseAccessArea");
   const status = $("databaseAccessStatus");
-  if (!auth.currentUser || !area || !status) return false;
+  if (!expectedUid || !area || !status || isStaleAuthTransition(epoch, expectedUid)) return false;
   area.classList.remove("hidden");
   try {
-    const uid = auth.currentUser.uid;
+    const uid = expectedUid;
     const isAdmin = uid === ADMIN_UID;
     const [requestSnap, permissionSnap] = await Promise.all([
       isAdmin ? Promise.resolve(null) : getDoc(doc(db, "accessRequests", uid)),
       getDoc(doc(db, "databaseAccess", uid))
     ]);
+    if (isStaleAuthTransition(epoch, expectedUid)) return false;
     const websiteApproved = isAdmin || (requestSnap?.exists() && requestSnap.data().status === "approved");
     const databaseEnabled = permissionSnap.exists() && permissionSnap.data().enabled === true;
     if (websiteApproved && databaseEnabled) {
       status.textContent = "Database permission: ENABLED · Your private storage is available.";
       status.style.color = "#8af0c9";
       $("permanentDatabaseManager").hidden = false;
-      await loadPermanentRecords();
+      await loadPermanentRecords(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return false;
       return true;
     } else {
       status.textContent = !websiteApproved
@@ -2229,6 +2247,7 @@ async function refreshOwnDatabaseAccess() {
       return false;
     }
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return false;
     status.textContent = "Database permission status unavailable: " + error.message;
     status.style.color = "#ff8295";
     $("permanentDatabaseManager").hidden = true;
@@ -2297,28 +2316,35 @@ function renderSamadhanAnnouncement() {
   });
 }
 
-async function loadSamadhanAnnouncements() {
+async function loadSamadhanAnnouncements(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   try {
     const snap = await getDocs(query(collection(db, "samadhanAnnouncements"), orderBy("createdAt", "desc"), limit(5)));
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     samadhanAnnouncementItems = snap.docs.map(item => ({id:item.id, ...item.data()}))
       .filter(item => typeof item.text === "string" && item.text.trim());
     samadhanAnnouncementIndex = 0;
     renderSamadhanAnnouncement();
     if (samadhanAnnouncementTimer) clearInterval(samadhanAnnouncementTimer);
     samadhanAnnouncementTimer = samadhanAnnouncementItems.length > 1
-      ? setInterval(() => { samadhanAnnouncementIndex = (samadhanAnnouncementIndex + 1) % samadhanAnnouncementItems.length; renderSamadhanAnnouncement(); }, 7000)
+      ? setInterval(() => {
+          if (isStaleAuthTransition(epoch, expectedUid)) return;
+          samadhanAnnouncementIndex = (samadhanAnnouncementIndex + 1) % samadhanAnnouncementItems.length;
+          renderSamadhanAnnouncement();
+        }, 7000)
       : null;
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     console.error("Could not load Samadhan announcements:", error);
     $("announcementDisplay").textContent = "संदेश अभी लोड नहीं हो पाए। कृपया बाद में पुनः प्रयास करें।";
   }
 }
 
-async function loadAdminAnnouncements() {
+async function loadAdminAnnouncements(epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const list = $("announcementAdminList");
-  if (!list) return;
+  if (!list || expectedUid !== ADMIN_UID || isStaleAuthTransition(epoch, expectedUid)) return;
   try {
     const snap = await getDocs(query(collection(db, "samadhanAnnouncements"), orderBy("createdAt", "desc"), limit(5)));
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     list.replaceChildren();
     if (snap.empty) {
       const p = document.createElement("p"); p.className = "muted"; p.textContent = "अभी कोई संदेश प्रकाशित नहीं है।"; list.appendChild(p); return;
@@ -2337,6 +2363,7 @@ async function loadAdminAnnouncements() {
       card.append(text, remove); list.appendChild(card);
     });
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     list.textContent = "संदेश सूची लोड नहीं हुई: " + error.message;
   }
 }
@@ -2368,13 +2395,14 @@ $("publishAnnouncementBtn")?.addEventListener("click", async () => {
 let adminRequestFilter = "active";
 let unsubscribeAdminRequests = null;
 
-async function loadAdminRequests(snapshotOverride = null) {
+async function loadAdminRequests(snapshotOverride = null, epoch = authTransitionEpoch, expectedUid = auth.currentUser?.uid) {
   const list = $("requestList");
-  if (!list) return;
+  if (!list || expectedUid !== ADMIN_UID || isStaleAuthTransition(epoch, expectedUid)) return;
   list.innerHTML = '<p class="muted">Loading requests...</p>';
 
   try {
     const snapshot = snapshotOverride || await getDocs(collection(db, "accessRequests"));
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     const requests = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
     requests.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
 
@@ -2413,10 +2441,13 @@ async function loadAdminRequests(snapshotOverride = null) {
       let dbEnabled = false;
       try {
         const permission = await getDoc(doc(db, "databaseAccess", data.id));
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
         dbEnabled = permission.exists() && permission.data().enabled === true;
       } catch (error) {
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
         console.warn("Could not read database permission for", data.id, error);
       }
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
 
       const websiteEnabled = websiteStatus === "approved";
       const websiteState = websiteEnabled ? "Active / Approved" : (websiteStatus === "rejected" ? "Revoked / Rejected" : "Pending");
@@ -2490,6 +2521,7 @@ async function loadAdminRequests(snapshotOverride = null) {
       list.appendChild(card);
     }
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     console.error(error);
     list.textContent = "Could not load requests: " + error.message;
   }
@@ -2522,7 +2554,19 @@ $("communityShareForm")?.addEventListener("submit",submitCommunityResource);
 $("refreshCommunityBtn")?.addEventListener("click",loadCommunitySharing);
 $("communityGlobalToggleBtn")?.addEventListener("click",toggleCommunitySharing);
 
+let authTransitionEpoch = 0;
+function isStaleAuthTransition(epoch, expectedUid) {
+  if (epoch !== authTransitionEpoch) return true;
+  return (auth.currentUser?.uid ?? null) !== expectedUid;
+}
+
 onAuthStateChanged(auth, async user => {
+  const epoch = ++authTransitionEpoch;
+  const expectedUid = user?.uid ?? null;
+  if (samadhanAnnouncementTimer) {
+    clearInterval(samadhanAnnouncementTimer);
+    samadhanAnnouncementTimer = null;
+  }
   if (unsubscribeAdminRequests) {
     unsubscribeAdminRequests();
     unsubscribeAdminRequests = null;
@@ -2557,6 +2601,7 @@ onAuthStateChanged(auth, async user => {
     try {
       const ownPermissionRef = doc(db, "databaseAccess", user.uid);
       const ownPermission = await getDoc(ownPermissionRef);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
       if (!ownPermission.exists()) {
         await setDoc(ownPermissionRef, {
           ownerUid: user.uid,
@@ -2564,10 +2609,14 @@ onAuthStateChanged(auth, async user => {
           grantedBy: ADMIN_UID,
           grantedAt: serverTimestamp()
         });
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
       }
-      const databaseReady = await refreshOwnDatabaseAccess();
-      if (databaseReady) await loadDriveConnection();
+      const databaseReady = await refreshOwnDatabaseAccess(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
+      if (databaseReady) await loadDriveConnection(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
     } catch (error) {
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
       const status = $("databaseAccessStatus");
       if (status) {
         status.textContent = "Your private database could not be opened: " + error.message;
@@ -2576,20 +2625,28 @@ onAuthStateChanged(auth, async user => {
     }
     $("sharedChatPanel").classList.remove("hidden");
     $("chatAdminTools").classList.remove("hidden");
-    await loadSamadhanAnnouncements();
-    await loadAdminAnnouncements();
+    await loadSamadhanAnnouncements(epoch, expectedUid);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    await loadAdminAnnouncements(epoch, expectedUid);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     // Keep approval requests live while the administrator dashboard is open.
     unsubscribeAdminRequests = onSnapshot(
       collection(db, "accessRequests"),
-      snapshot => { loadAdminRequests(snapshot); },
+      snapshot => {
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
+        loadAdminRequests(snapshot, epoch, expectedUid);
+      },
       error => {
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
         console.error("Live access-request listener failed:", error);
         const requestList = $("requestList");
         if (requestList) requestList.textContent = "Live request updates unavailable: " + error.message;
       }
     );
-    await loadCommunityAdmin();
-    await loadCommunitySharing();
+    await loadCommunityAdmin(epoch, expectedUid);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
+    await loadCommunitySharing(epoch, expectedUid);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     return;
   }
 
@@ -2599,6 +2656,7 @@ onAuthStateChanged(auth, async user => {
     if (!isAdmin) {
       const requestRef = doc(db, "accessRequests", user.uid);
       const existingRequest = await getDoc(requestRef);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
       if (!existingRequest.exists()) {
         await setDoc(requestRef, {
           name: user.displayName || "Google User",
@@ -2607,20 +2665,27 @@ onAuthStateChanged(auth, async user => {
           databaseStatus: "pending",
           createdAt: serverTimestamp()
         });
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
       }
     }
-    await checkUserAccess(user);
+    await checkUserAccess(user, epoch, expectedUid);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     if (user && $("approvedArea").classList.contains("hidden") === false) {
       $("sharedChatPanel").classList.remove("hidden");
       $("chatAdminTools").classList.add("hidden");
-        await loadSamadhanAnnouncements();
-      await loadCommunitySharing();
+        await loadSamadhanAnnouncements(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
+      await loadCommunitySharing(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
     }
     if (user) {
-      const databaseReady = await refreshOwnDatabaseAccess();
-      if (databaseReady) await loadDriveConnection();
+      const databaseReady = await refreshOwnDatabaseAccess(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
+      if (databaseReady) await loadDriveConnection(epoch, expectedUid);
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
     }
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     console.error(error);
     $("requestArea").classList.remove("hidden");
     $("requestStatus").textContent =
