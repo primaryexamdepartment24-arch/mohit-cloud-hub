@@ -2986,15 +2986,27 @@ function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = 
   }).catch(() => {});
   return pending;
 }
+function attendanceFileStorageKey(uid) {
+  return "samadhanAttendanceMasterFile:" + uid;
+}
 async function openAttendanceDrivePicker() {
   const status = $("attendanceDriveFileStatus");
   const button = $("selectAttendanceDriveFile");
-  if (!auth.currentUser) throw new Error("पहले Samadhan में sign in करें।");
-  const connection = await getDoc(doc(db, "driveConnections", auth.currentUser.uid));
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
+  if (!expectedUid) throw new Error("पहले Samadhan में sign in करें।");
+  const operation = ++attendanceOperationEpoch;
+  const assertCurrent = () => {
+    if (isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+      throw new Error("Attendance operation cancelled because the signed-in account changed.");
+    }
+  };
+  const connection = await getDoc(doc(db, "driveConnections", expectedUid));
+  assertCurrent();
   const folderId = connection.exists() ? connection.data().folderId : null;
   if (!folderId) throw new Error("पहले Save Your Data में अपना Google Drive connect करें।");
-  const token = await getAttendanceDriveToken();
-  driveAccessToken = token;
+  const token = await getAttendanceDriveToken(authEpoch, expectedUid);
+  assertCurrent();
   // Resolve the app-created Student Data folder so Picker opens there directly.
   // The app-created folder is accessible with drive.file; file contents remain
   // selected through Picker so manually uploaded spreadsheets are still supported.
@@ -3004,13 +3016,16 @@ async function openAttendanceDrivePicker() {
     const folderUrl = "https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(folderQuery) +
       "&fields=files(id%2Cname%2CmimeType)&pageSize=10";
     const folderResponse = await fetch(folderUrl, {headers:{Authorization:"Bearer " + token}});
+    assertCurrent();
     const folderResult = await folderResponse.json();
+    assertCurrent();
     if (folderResponse.ok) {
       const match = (folderResult.files || []).find(item =>
         item.name === "Student Data" && item.mimeType === "application/vnd.google-apps.folder");
       if (match) studentDataFolderId = match.id;
     }
   } catch (error) {
+    assertCurrent();
     console.warn("Student Data folder shortcut unavailable; opening KVS Samadhan folder.", error);
   }
   await new Promise((resolve,reject) => {
@@ -3018,6 +3033,7 @@ async function openAttendanceDrivePicker() {
     if (!window.gapi?.load) return reject(new Error("Google Picker library उपलब्ध नहीं है।"));
     window.gapi.load("picker", {callback:resolve, onerror:()=>reject(new Error("Google Picker load नहीं हुआ।"))});
   });
+  assertCurrent();
   const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
     .setIncludeFolders(!studentDataFolderId)
     .setSelectFolderEnabled(false)
@@ -3069,7 +3085,9 @@ async function openAttendanceDrivePicker() {
   const closePickerOverlay = () => {
     if (picker) picker.setVisible(false);
     restoreAttendancePickerLayer();
+    if (activeAttendancePickerClose === closePickerOverlay) activeAttendancePickerClose = null;
   };
+  activeAttendancePickerClose = closePickerOverlay;
   picker = new google.picker.PickerBuilder()
     .setAppId(firebaseConfig.messagingSenderId)
     .setDeveloperKey("AIzaSyCqWNDhZm69MlOHj3c-e6F_fOj0wZU7KVc")
@@ -3078,13 +3096,19 @@ async function openAttendanceDrivePicker() {
     .addView(view)
     .setTitle("KVS Samadhan · Student Data")
     .setCallback(async data => {
+      if (isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+        closePickerOverlay();
+        return;
+      }
       if (data.action === google.picker.Action.CANCEL) {
         closePickerOverlay();
         status.textContent = "File selection cancelled. कोई data import नहीं हुआ।";
         return;
       }
       if (data.action !== google.picker.Action.PICKED || !data.docs?.length) {
-        status.textContent = "Google Picker response: " + String(data.action || "unknown") + ".";
+        if (!isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+          status.textContent = "Google Picker response: " + String(data.action || "unknown") + ".";
+        }
         return;
       }
       closePickerOverlay();
@@ -3092,11 +3116,12 @@ async function openAttendanceDrivePicker() {
       status.textContent = "Reading " + file.name + "…";
       button.disabled = true;
       try {
-        await importAttendanceStudentFile(file, token);
+        await importAttendanceStudentFile(file, token, operation, authEpoch, expectedUid);
+        assertCurrent();
         // Zero-loss: only replace the remembered file after its data has parsed
         // and the selected class has loaded successfully.
         try {
-          localStorage.setItem("samadhanAttendanceMasterFile", JSON.stringify({
+          localStorage.setItem(attendanceFileStorageKey(expectedUid), JSON.stringify({
             id:file.id, name:file.name, mimeType:file.mimeType
           }));
         } catch (storageError) {
@@ -3104,8 +3129,12 @@ async function openAttendanceDrivePicker() {
           status.textContent += " · Excel load हो गई, लेकिन इस device पर link save नहीं हो पाया।";
         }
       } catch (error) {
-        status.textContent = "Import failed: " + error.message + " · पिछला saved Excel link सुरक्षित है।";
-      } finally { button.disabled = false; }
+        if (!isStaleAttendanceOperation(operation, authEpoch, expectedUid)) {
+          status.textContent = "Import failed: " + error.message + " · पिछला saved Excel link सुरक्षित है।";
+        }
+      } finally {
+        if (!isStaleAttendanceOperation(operation, authEpoch, expectedUid)) button.disabled = false;
+      }
     })
     .build();
 
@@ -3113,10 +3142,13 @@ async function openAttendanceDrivePicker() {
   activateAttendancePickerLayer();
   try {
     picker.setVisible(true);
+    assertCurrent();
   } catch (error) {
     restoreAttendancePickerLayer();
+    if (activeAttendancePickerClose === closePickerOverlay) activeAttendancePickerClose = null;
     throw error;
   }
+  assertCurrent();
   status.textContent = studentDataFolderId ? "Student Data folder खुल रहा है… अपनी class Excel file चुनें।" : "KVS Samadhan folder खुल रहा है… Student Data folder खोलकर class Excel चुनें।";
 }
 const ATTENDANCE_CACHE_DB = "samadhan-attendance-local-v1";
