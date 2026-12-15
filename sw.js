@@ -1,6 +1,6 @@
 
 const CACHE_PREFIX = "mohit-cloud-hub-";
-const CACHE_NAME = "mohit-cloud-hub-v81-authfix";
+const CACHE_NAME = "mohit-cloud-hub-v82-cache-scope";
 
 const FILES = [
   "./",
