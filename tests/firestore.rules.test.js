@@ -27,8 +27,8 @@ const USER_B = "teacher-b";
 
 let testEnv;
 
-const auth = (uid, email = `${uid}@example.com`, email_verified = true, name = `Teacher ${uid}`) => ({
-  sub: uid, email, email_verified, name
+const auth = (uid, email = `${uid}@example.com`, email_verified = true) => ({
+  sub: uid, email, email_verified
 });
 
 async function seedUser(uid, { approved = true, enabled = true } = {}) {
@@ -374,10 +374,10 @@ describe("Firestore security rules", () => {
   });
 
   describe("Shared chat sender identity", () => {
-    it("rejects a browser-supplied sender name that differs from the verified token name", async () => {
+    it("rejects any client-supplied senderName field", async () => {
       await seedUser(USER_A);
       const db = testEnv.authenticatedContext(
-        USER_A, auth(USER_A, "teacher-a@example.com", true, "Verified Teacher A")
+        USER_A, auth(USER_A)
       ).firestore();
       await assertFails(runTransaction(db, async transaction => {
         transaction.set(doc(db, "publicChat", "state"), {
@@ -395,10 +395,10 @@ describe("Firestore security rules", () => {
       }
     });
 
-    it("allows the display name asserted by the verified identity token", async () => {
+    it("allows chat messages identified only by the authenticated UID", async () => {
       await seedUser(USER_A);
       const db = testEnv.authenticatedContext(
-        USER_A, auth(USER_A, "teacher-a@example.com", true, "Verified Teacher A")
+        USER_A, auth(USER_A)
       ).firestore();
       await assertSucceeds(runTransaction(db, async transaction => {
         transaction.set(doc(db, "publicChat", "state"), {
@@ -406,8 +406,8 @@ describe("Firestore security rules", () => {
         });
         transaction.set(doc(db, "publicChatMessages", "slot_00"), {
           slotId: "slot_00", slotIndex: 0, sequence: 1,
-          text: "Verified identity message", senderUid: USER_A,
-          senderName: "Verified Teacher A", createdAt: serverTimestamp()
+          text: "UID-bound identity message", senderUid: USER_A,
+          createdAt: serverTimestamp()
         });
       }));
     });
