@@ -629,7 +629,19 @@ body:has(.utility-panel[open]){overflow:hidden}
               <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
               <button type="button" id="disconnectDriveBtn" class="secondary small" hidden>Disconnect this Drive</button>
             </div>
-            <div id="permanentDatabaseManager" hidden></div>
+            <div id="permanentDatabaseManager" hidden>
+              <section class="request" style="margin-top:14px">
+                <strong>🛡️ Personal Backup &amp; Restore</strong>
+                <p class="muted" style="margin:7px 0">यह सुविधा केवल आपके अपने Permanent Database के records का backup बनाती है। Backup file अपने निजी फोन/कंप्यूटर में सुरक्षित रखें; इसे GitHub या किसी सार्वजनिक जगह पर upload न करें।</p>
+                <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" id="downloadPrivateBackupBtn">⬇️ Download My Backup</button>
+                  <button type="button" class="secondary" id="choosePrivateRestoreBtn">↥ Restore Backup</button>
+                  <input type="file" id="privateRestoreFile" accept=".json,application/json" hidden>
+                </div>
+                <p id="privateBackupStatus" class="muted" role="status" aria-live="polite" style="margin:9px 0 0">Backup अभी नहीं बनाया गया है।</p>
+                <p class="muted" style="font-size:12px;margin:8px 0 0">Restore केवल इसी Google/Firebase खाते में होगा। पहले से मौजूद record IDs skip होंगे; पुराने records overwrite या delete नहीं होंगे। यह Firestore का पूर्ण project backup नहीं है।</p>
+              </section>
+            </div>
         </div>
         <p id="databaseSignInHint" class="muted" style="margin:0">Sign in to open your private permanent database.</p>
       </div>
@@ -2020,7 +2032,144 @@ $("permanentRecordForm")?.addEventListener("submit", async event => {
   } catch(error) { status.textContent="Save failed: "+error.message; status.style.color="#ff8295"; }
   finally { button.disabled=false; }
 });
+
 $("refreshPermanentRecordsBtn")?.addEventListener("click",loadPermanentRecords);
+
+// Personal JSON backup: only the signed-in user's private userStorage records.
+// This is deliberately not a project-wide Firestore export.
+const privateBackupButton = $("downloadPrivateBackupBtn");
+const privateRestoreButton = $("choosePrivateRestoreBtn");
+const privateRestoreInput = $("privateRestoreFile");
+const privateBackupStatus = $("privateBackupStatus");
+
+function privateBackupDate(value) {
+  if (value && typeof value.toDate === "function") return value.toDate().toISOString();
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "string" && !Number.isNaN(Date.parse(value))) return new Date(value).toISOString();
+  return null;
+}
+
+if (privateBackupButton) privateBackupButton.addEventListener("click", async () => {
+  const user = auth.currentUser;
+  if (!user || user.uid !== auth.currentUser?.uid) return;
+  privateBackupButton.disabled = true;
+  privateBackupStatus.textContent = "आपके निजी records सुरक्षित रूप से पढ़े जा रहे हैं...";
+  try {
+    const snap = await getDocs(collection(db, "userStorage", user.uid, "records"));
+    if (snap.size > 200) throw new Error("इस backup सुविधा की सुरक्षित सीमा 200 records है। आपके खाते में " + snap.size + " records हैं; कोई partial backup डाउनलोड नहीं किया गया।");
+    const records = snap.docs.map(item => {
+      const data = item.data();
+      return {
+        id: item.id,
+        title: data.title,
+        content: data.content,
+        createdAt: privateBackupDate(data.createdAt),
+        updatedAt: privateBackupDate(data.updatedAt)
+      };
+    });
+    const backup = {
+      format: "kvs-samadhan-private-records",
+      formatVersion: 1,
+      scope: "userStorage/records",
+      ownerUid: user.uid,
+      ownerEmail: user.email || "",
+      exportedAt: new Date().toISOString(),
+      recordCount: records.length,
+      records
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
+    if (blob.size > 5 * 1024 * 1024) throw new Error("Backup file 5 MB से बड़ी है; कोई partial backup डाउनलोड नहीं किया गया।");
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    const date = new Date().toISOString().slice(0,10);
+    link.href = url;
+    link.download = "KVS-Samadhan-Private-Backup-" + date + ".json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    privateBackupStatus.textContent = "Backup file तैयार है: " + records.length + " निजी records export हुए। इसे सुरक्षित स्थान पर रखें।";
+  } catch (error) {
+    privateBackupStatus.textContent = "Backup नहीं बन पाया: " + error.message;
+  } finally {
+    privateBackupButton.disabled = false;
+  }
+});
+
+if (privateRestoreButton && privateRestoreInput) {
+  privateRestoreButton.addEventListener("click", () => {
+    if (!auth.currentUser) return;
+    privateRestoreInput.click();
+  });
+  privateRestoreInput.addEventListener("change", async () => {
+    const file = privateRestoreInput.files?.[0];
+    const user = auth.currentUser;
+    if (!file || !user) return;
+    privateRestoreButton.disabled = true;
+    let restored = 0;
+    let skipped = 0;
+    try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("Backup file 5 MB से बड़ी है।");
+      const backup = JSON.parse(await file.text());
+      if (!backup || backup.format !== "kvs-samadhan-private-records" ||
+          backup.formatVersion !== 1 || backup.scope !== "userStorage/records") {
+        throw new Error("यह KVS Samadhan का supported private-record backup नहीं है।");
+      }
+      if (backup.ownerUid !== user.uid) {
+        throw new Error("यह backup किसी दूसरे account का है। सुरक्षा के लिए Restore रोक दिया गया।");
+      }
+      if (!Array.isArray(backup.records) || backup.records.length !== backup.recordCount ||
+          backup.records.length > 200) {
+        throw new Error("Backup record count अमान्य है या 200 से अधिक है।");
+      }
+      const cleanRecords = backup.records.map((record, index) => {
+        if (!record || typeof record.id !== "string" || !record.id ||
+            record.id.length > 150 || record.id.includes("/") ||
+            typeof record.title !== "string" || !record.title.trim() ||
+            record.title.length > 200 ||
+            typeof record.content !== "string" || !record.content.trim() ||
+            record.content.length > 20000) {
+          throw new Error("Record " + (index + 1) + " में invalid data है। Restore नहीं किया गया।");
+        }
+        return {id:record.id,title:record.title.trim(),content:record.content.trim()};
+      });
+      if (!window.confirm(
+        "इस backup में " + cleanRecords.length + " records हैं।\n\n" +
+        "Restore केवल आपके अपने खाते में होगा। पहले से मौजूद record IDs skip होंगे; कोई मौजूदा record overwrite या delete नहीं होगा।\n\nआगे बढ़ें?"
+      )) return;
+      privateBackupStatus.textContent = "Restore चल रहा है... कृपया पेज बंद न करें।";
+      for (const record of cleanRecords) {
+        const recordRef = doc(db, "userStorage", user.uid, "records", record.id);
+        const wasCreated = await runTransaction(db, async transaction => {
+          const existing = await transaction.get(recordRef);
+          if (existing.exists()) return false;
+          transaction.set(recordRef, {
+            ownerUid: user.uid,
+            title: record.title,
+            content: record.content,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          });
+          return true;
+        });
+        if (wasCreated) restored++;
+        else skipped++;
+      }
+      privateBackupStatus.textContent =
+        "Restore पूरा हुआ। नए records: " + restored + " · पहले से मौजूद और सुरक्षित रखे गए: " + skipped +
+        ". Restore किए गए records की तारीख वर्तमान Restore समय से शुरू होगी।";
+      await loadPermanentRecords();
+    } catch (error) {
+      privateBackupStatus.textContent =
+        "Restore रुक गया। नए records जोड़े गए: " + restored + " · पहले से मौजूद सुरक्षित रहे: " + skipped +
+        ". दोबारा वही backup चुनने पर जो records पहले जुड़ चुके हैं वे skip हो जाएँगे। कारण: " + error.message;
+    } finally {
+      privateRestoreButton.disabled = false;
+      privateRestoreInput.value = "";
+    }
+  });
+}
+
 
 async function refreshOwnDatabaseAccess() {
   const area = $("databaseAccessArea");
