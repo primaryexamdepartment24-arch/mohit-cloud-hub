@@ -1943,20 +1943,32 @@ async function sendSharedChatMessage() {
   const button = $("sharedChatSendBtn"); button.disabled = true;
   $("sharedChatStatus").textContent = "Sending...";
   try {
-    await runTransaction(db, async transaction => {
-      const stateSnap = await transaction.get(CHAT_STATE_REF);
-      const state = stateSnap.exists() ? stateSnap.data() : {lastSequence:0,nextSlot:0};
-      const sequence = Number(state.lastSequence || 0) + 1;
-      const slot = Number.isInteger(state.nextSlot) ? state.nextSlot : 0;
-      const nextSlot = (slot + 1) % CHAT_SLOT_COUNT;
-      const slotId = chatSlotId(slot);
-      transaction.set(CHAT_STATE_REF,{lastSequence:sequence,nextSlot,updatedAt:serverTimestamp()});
-      transaction.set(doc(db,"publicChatMessages",slotId),{
-        slotId,slotIndex:slot,sequence,text,
-        senderUid:user.uid,
-        createdAt:serverTimestamp()
-      });
-    });
+    let sent = false;
+    for (let attempt = 0; attempt < 3 && !sent; attempt++) {
+      try {
+        await runTransaction(db, async transaction => {
+          const stateSnap = await transaction.get(CHAT_STATE_REF);
+          const state = stateSnap.exists() ? stateSnap.data() : {lastSequence:0,nextSlot:0};
+          const sequence = Number(state.lastSequence || 0) + 1;
+          const slot = Number.isInteger(state.nextSlot) ? state.nextSlot : 0;
+          const nextSlot = (slot + 1) % CHAT_SLOT_COUNT;
+          const slotId = chatSlotId(slot);
+          transaction.set(CHAT_STATE_REF,{lastSequence:sequence,nextSlot,updatedAt:serverTimestamp()});
+          transaction.set(doc(db,"publicChatMessages",slotId),{
+            slotId,slotIndex:slot,sequence,text,
+            senderUid:user.uid,
+            createdAt:serverTimestamp()
+          });
+        });
+        sent = true;
+      } catch (transactionError) {
+        // Two valid teachers can read the same next slot at once. A stale
+        // sequence may be rejected by Rules; retry with a fresh state read.
+        if (transactionError?.code !== "permission-denied" || attempt === 2) throw transactionError;
+        await new Promise(resolve => setTimeout(resolve, 40 * (attempt + 1)));
+      }
+    }
+    if (!sent) throw new Error("Chat transaction could not be committed after retry.");
     $("sharedChatInput").value = "";
     $("sharedChatStatus").textContent = "Message sent.";
   } catch(error) {
