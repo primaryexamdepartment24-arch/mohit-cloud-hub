@@ -3129,7 +3129,7 @@ $("downloadAttendance")?.addEventListener("click", async () => {
   try {
     const canvas = document.createElement("canvas");
     const logicalWidth = 1200;
-    const outputScale = 0.85; // ~28% fewer pixels while keeping text readable on phones.
+    const outputScale = 0.75; // Smaller JPG: ~44% fewer pixels than the original export.
     const width = Math.round(logicalWidth * outputScale);
     const padding = 60;
     const cols = 4;
@@ -3205,7 +3205,7 @@ $("downloadAttendance")?.addEventListener("click", async () => {
     ctx.fillText("SAMADHAN  •  Your Digital Solution Hub  |  Powered by Mohit Sharma", logicalWidth / 2, logicalHeight - 38);
     ctx.textAlign = "left";
 
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.84));
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", 0.78));
     if (!blob) throw new Error("इस browser में JPG image नहीं बन पाई।");
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
