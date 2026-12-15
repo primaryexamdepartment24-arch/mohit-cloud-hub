@@ -405,6 +405,8 @@ body:has(.utility-panel[open]){overflow:hidden}
 .request-removed{border-color:#80515d;background:linear-gradient(145deg,#241d2a,#111d30);opacity:.94}
 .request-archived-label{display:inline-block;margin-top:7px;padding:4px 7px;border:1px solid #80515d;border-radius:6px;color:#ffb3c0;font-size:10px;font-weight:800;letter-spacing:.04em}
 .request-menu-note{max-width:230px;margin:7px 9px 3px;color:#a9b7cb;font-size:11px;line-height:1.45;white-space:normal}
+#smartLoginPreferences input{box-sizing:border-box;width:100%;min-width:0;margin-top:5px;padding:10px;border:1px solid #405a7b;border-radius:9px;background:#0d192b;color:#f4f7ff;font:14px Arial}
+.smart-site-id-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border:1px solid #34475f;border-radius:8px;margin-top:6px;overflow-wrap:anywhere}
 </style>
 </head>
 
@@ -449,6 +451,31 @@ body:has(.utility-panel[open]){overflow:hidden}
     <div id="approvedArea" class="hidden">
       <span class="status approved">Access approved</span>
       <p class="muted">You can now use the available applications.</p>
+      <details id="smartLoginPreferences" class="dashboard-dropdown" style="margin-top:12px;border:1px solid #40536b;border-radius:12px;padding:10px;background:#101d30">
+        <summary class="dashboard-summary"><span><strong>🔐 Smart Login Preferences</strong><small>Apne email, mobile aur website-specific ID yahan rakhein</small></span></summary>
+        <div class="dashboard-dropdown-content" style="display:grid;gap:10px">
+          <p class="muted">Yeh details sirf isi browser/device par aapke Samadhan profile mein rahengi. Password yahan kabhi save nahi hota. Website security ke kaaran Samadhan doosri website ke login box mein direct auto-fill nahi kar sakta; zarurat par details copy karein.</p>
+          <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:9px">
+            <label class="muted">Email 1<input id="smartEmail1" type="email" autocomplete="email" maxlength="254" placeholder="Primary email"></label>
+            <label class="muted">Email 2<input id="smartEmail2" type="email" autocomplete="email" maxlength="254" placeholder="Alternate email"></label>
+            <label class="muted">Mobile 1<input id="smartPhone1" type="tel" autocomplete="tel" maxlength="20" placeholder="Primary mobile"></label>
+            <label class="muted">Mobile 2<input id="smartPhone2" type="tel" autocomplete="tel" maxlength="20" placeholder="Alternate mobile"></label>
+          </div>
+          <div style="border-top:1px solid #34475f;padding-top:10px;display:grid;gap:8px">
+            <strong>Website-specific User ID (optional)</strong>
+            <input id="smartSiteDomain" type="text" maxlength="120" placeholder="Website domain, e.g. portal.example.gov.in">
+            <input id="smartSiteId" type="text" maxlength="254" autocomplete="off" placeholder="Is website ka User ID / email / mobile">
+            <button type="button" class="secondary small" id="smartAddSiteIdBtn">＋ Save website ID</button>
+            <div id="smartSiteIdList" class="muted" aria-live="polite"></div>
+          </div>
+          <div class="topline" style="flex-wrap:wrap">
+            <button type="button" id="smartSaveProfileBtn">Save preferences</button>
+            <button type="button" class="secondary small" id="smartClearProfileBtn">Clear my saved details</button>
+          </div>
+          <p id="smartLoginStatus" class="muted" role="status"></p>
+          <small class="muted">Google Password Manager ko priority dein. Chrome ka Save Password / Autofill Samadhan se alag hai. OTP, CAPTCHA aur Passkey aap khud complete karenge.</small>
+        </div>
+      </details>
     </div>
 
     <section id="sharedChatPanel" class="hidden">
@@ -1636,6 +1663,7 @@ async function removeCommunityFile(fileId) {
 }
 
 function hideAllPanels() {
+  smartLoginUid = null;
   stopChatListener();
   $("sharedChatPanel").classList.remove("chat-overlay-open");
   document.body.classList.remove("chat-overlay-active");
@@ -2507,6 +2535,7 @@ onAuthStateChanged(auth, async user => {
   }
 
   $("userPanel").classList.remove("hidden");
+  initSmartLoginProfile(user.uid);
   $("databaseSignInHint").hidden = true;
   $("welcomeText").textContent =
     "Welcome, " + (user.displayName || "User");
@@ -3435,6 +3464,70 @@ document.addEventListener("click", event => {
 
 
 
+
+// Smart Login Preferences: non-secret details only, stored locally per signed-in UID.
+const SMART_LOGIN_CONSENT_KEY = "samadhanSmartLoginConsent_v1";
+let smartLoginUid = null;
+let smartSiteIds = [];
+const smartProfileKey = () => smartLoginUid ? "samadhanSmartLoginProfile_v1_" + smartLoginUid : null;
+const smartStatus = (message,error=false) => { const el=document.getElementById("smartLoginStatus"); if(el){el.textContent=message;el.style.color=error?"#ff8295":"";} };
+function readSmartProfile(){
+  try{const d=JSON.parse(localStorage.getItem(smartProfileKey())||"{}");return {emails:Array.isArray(d.emails)?[String(d.emails[0]||""),String(d.emails[1]||"")]:["",""],phones:Array.isArray(d.phones)?[String(d.phones[0]||""),String(d.phones[1]||"")]:["",""],siteIds:Array.isArray(d.siteIds)?d.siteIds.filter(x=>x&&typeof x.domain==="string"&&typeof x.userId==="string").slice(0,100):[]};}
+  catch(_){return {emails:["",""],phones:["",""],siteIds:[]};}
+}
+function renderSmartSiteIds(){
+  const list=document.getElementById("smartSiteIdList");if(!list)return;list.replaceChildren();
+  if(!smartSiteIds.length){list.textContent="Abhi koi website-specific ID save nahi hai.";return;}
+  smartSiteIds.forEach((item,index)=>{
+    const row=document.createElement("div");row.className="smart-site-id-row";
+    const label=document.createElement("span");label.textContent=item.domain+" · "+item.userId;
+    const actions=document.createElement("span");
+    const copy=document.createElement("button");copy.type="button";copy.className="secondary small";copy.textContent="Copy ID";
+    copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(item.userId);smartStatus("Website ID copied.");}catch(_){smartStatus("Copy unavailable; ID ko manually select karein.",true);}});
+    const remove=document.createElement("button");remove.type="button";remove.className="red small";remove.textContent="×";remove.setAttribute("aria-label","Remove "+item.domain);
+    remove.addEventListener("click",()=>{smartSiteIds.splice(index,1);saveSmartProfile();renderSmartSiteIds();});
+    actions.append(copy,remove);row.append(label,actions);list.append(row);
+  });
+}
+function loadSmartProfile(){
+  if(!smartLoginUid)return;const d=readSmartProfile();
+  ["smartEmail1","smartEmail2"].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.value=d.emails[i];});
+  ["smartPhone1","smartPhone2"].forEach((id,i)=>{const e=document.getElementById(id);if(e)e.value=d.phones[i];});
+  smartSiteIds=d.siteIds;renderSmartSiteIds();
+}
+function saveSmartProfile(){
+  const key=smartProfileKey();if(!key){smartStatus("Please sign in again.",true);return false;}
+  const emails=["smartEmail1","smartEmail2"].map(id=>document.getElementById(id)?.value.trim()||"");
+  const phones=["smartPhone1","smartPhone2"].map(id=>document.getElementById(id)?.value.trim()||"");
+  if(emails.some(v=>v&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))){smartStatus("Email address check karein.",true);return false;}
+  if(phones.some(v=>v&&!/^[+\d()\s-]{7,20}$/.test(v))){smartStatus("Mobile number check karein.",true);return false;}
+  try{localStorage.setItem(key,JSON.stringify({version:1,emails,phones,siteIds:smartSiteIds.slice(0,100),updatedAt:new Date().toISOString()}));smartStatus("Preferences isi browser/device par save ho gayi hain. Password Samadhan mein save nahi hua.");return true;}
+  catch(_){smartStatus("Browser storage full ya unavailable hai. Save nahi hua.",true);return false;}
+}
+function initSmartLoginProfile(uid){smartLoginUid=uid;loadSmartProfile();}
+document.getElementById("smartSaveProfileBtn")?.addEventListener("click",saveSmartProfile);
+document.getElementById("smartAddSiteIdBtn")?.addEventListener("click",()=>{
+  const domain=(document.getElementById("smartSiteDomain")?.value||"").trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/$/,"");
+  const userId=(document.getElementById("smartSiteId")?.value||"").trim();
+  if(!domain||!userId||/[\s/?#]/.test(domain)){smartStatus("Website domain aur User ID dono sahi bharein.",true);return;}
+  const previous=smartSiteIds;smartSiteIds=smartSiteIds.filter(x=>x.domain!==domain);smartSiteIds.push({domain,userId});
+  if(!saveSmartProfile()){smartSiteIds=previous;return;}
+  document.getElementById("smartSiteDomain").value="";document.getElementById("smartSiteId").value="";renderSmartSiteIds();
+});
+document.getElementById("smartClearProfileBtn")?.addEventListener("click",()=>{
+  if(!smartProfileKey()||!window.confirm("Kya aap isi browser mein apni Smart Login Preferences poori tarah clear karna chahte hain?"))return;
+  localStorage.removeItem(smartProfileKey());loadSmartProfile();smartStatus("Aapki Smart Login Preferences is browser se clear kar di gayi hain.");
+});
+// One-time first-use explanation for current and future website shortcut anchors.
+document.addEventListener("click",event=>{
+  const link=event.target.closest("#appsPanel a.app, #dailySamagamLaunch a.app");
+  if(!link||!smartLoginUid)return;
+  const consentKey=SMART_LOGIN_CONSENT_KEY+"_"+smartLoginUid;
+  if(localStorage.getItem(consentKey))return;
+  const accepted=window.confirm("Samadhan Smart Login Preferences\n\nDashboard mein apne 2 email, 2 mobile aur optional website-specific User ID rakh sakte hain. Yeh details sirf isi browser mein save hongi aur aap copy kar sakenge.\n\nWebsite security ke kaaran Samadhan doosri website ke login box mein khud auto-fill nahi kar sakta. Chrome/Google Password Manager ka autofill pehli priority rahega. Password Samadhan kabhi save nahi karta.\n\nKya aap preferences setup karna chahenge?");
+  try{localStorage.setItem(consentKey,accepted?"accepted":"declined");}catch(_){}
+  if(accepted){const panel=document.getElementById("smartLoginPreferences");if(panel){panel.open=true;panel.scrollIntoView({behavior:"smooth",block:"center"});}}
+},true);
 
 // PWA service worker
 if ("serviceWorker" in navigator) {
