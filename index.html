@@ -2566,7 +2566,7 @@ function getAttendanceDriveToken() {
         resolve(driveAccessToken);
       }
     });
-    client.requestAccessToken({prompt:""});
+    client.requestAccessToken({prompt:"", hint: auth.currentUser?.email || undefined});
   });
 }
 async function openAttendanceDrivePicker() {
@@ -2672,19 +2672,22 @@ async function openAttendanceDrivePicker() {
       }
       closePickerOverlay();
       const file = data.docs[0];
-      try {
-        localStorage.setItem("samadhanAttendanceMasterFile", JSON.stringify({
-          id:file.id, name:file.name, mimeType:file.mimeType
-        }));
-      } catch (storageError) {
-        console.warn("Attendance master file could not be remembered on this device.", storageError);
-      }
       status.textContent = "Reading " + file.name + "…";
       button.disabled = true;
       try {
         await importAttendanceStudentFile(file, token);
+        // Zero-loss: only replace the remembered file after its data has parsed
+        // and the selected class has loaded successfully.
+        try {
+          localStorage.setItem("samadhanAttendanceMasterFile", JSON.stringify({
+            id:file.id, name:file.name, mimeType:file.mimeType
+          }));
+        } catch (storageError) {
+          console.warn("Attendance master file could not be remembered on this device.", storageError);
+          status.textContent += " · Excel load हो गई, लेकिन इस device पर link save नहीं हो पाया।";
+        }
       } catch (error) {
-        status.textContent = "Import failed: " + error.message;
+        status.textContent = "Import failed: " + error.message + " · पिछला saved Excel link सुरक्षित है।";
       } finally { button.disabled = false; }
     })
     .build();
@@ -2700,6 +2703,16 @@ async function openAttendanceDrivePicker() {
   status.textContent = studentDataFolderId ? "Student Data folder खुल रहा है… अपनी class Excel file चुनें।" : "KVS Samadhan folder खुल रहा है… Student Data folder खोलकर class Excel चुनें।";
 }
 async function importAttendanceStudentFile(file, token) {
+  // Treat each import as a transaction: a malformed/wrong workbook must not
+  // replace the last known-good roster shown in the helper.
+  const previousState = {
+    sourceStudents: attendanceSourceStudents,
+    sourceFile: attendanceSourceFile,
+    sourceSheet: attendanceSourceSheet,
+    importedStudents,
+    rows: attendanceRows
+  };
+  try {
   const status = $("attendanceDriveFileStatus");
   await loadScriptOnce("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js","sheetjs-attendance");
   const downloadUrl = file.mimeType === "application/vnd.google-apps.spreadsheet"
@@ -2765,6 +2778,17 @@ async function importAttendanceStudentFile(file, token) {
     (filterInfo.missingRollCount ? " Warning: " + filterInfo.missingRollCount + " student(s) have Roll No. 0/blank in the master file." : "");
   $("attendanceSummary").textContent = "SAMAGAM student list loaded successfully. Attendance preview तैयार है।";
   buildAttendancePreview();
+  } catch (error) {
+    attendanceSourceStudents = previousState.sourceStudents;
+    attendanceSourceFile = previousState.sourceFile;
+    attendanceSourceSheet = previousState.sourceSheet;
+    importedStudents = previousState.importedStudents;
+    attendanceRows = previousState.rows;
+    try { buildAttendancePreview(); } catch (restoreError) {
+      console.warn("Could not redraw the previous attendance preview.", restoreError);
+    }
+    throw error;
+  }
 }
 function applyAttendanceClassFilter() {
   const classText = String($("attClass").value || "").trim().toUpperCase().replace(/\s+/g,"");
@@ -2825,8 +2849,8 @@ async function loadRememberedAttendanceFile() {
   let file;
   try { file = JSON.parse(raw); } catch (_) { file = null; }
   if (!file?.id || !file?.name || !file?.mimeType) {
-    localStorage.removeItem("samadhanAttendanceMasterFile");
-    $("attendanceDriveFileStatus").textContent = "Saved file details नहीं मिले। Change File से दोबारा चुनें।";
+    // Zero-loss: keep the original stored value for recovery/inspection.
+    $("attendanceDriveFileStatus").textContent = "Saved file details पढ़े नहीं जा सके। पुराना saved record सुरक्षित रखा है; जरूरत हो तो Change File से सही Excel link करें।";
     return;
   }
   if (!auth.currentUser) throw new Error("पहले Samadhan में sign in करें।");
