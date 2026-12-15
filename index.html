@@ -396,6 +396,15 @@ body:has(.utility-panel[open]){overflow:hidden}
 @media(max-width:480px){#requestList .permission-row{gap:13px}#requestList .request{padding:10px}}
 
 
+
+/* Free-tier access archive: revocation without deleting accounts or records */
+.request-filter-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 8px}
+.request-filter-btn{flex:1 1 150px;padding:10px 12px;border:1px solid #40536b;border-radius:11px;background:#17263b;color:#dce8ff;font-size:13px}
+.request-filter-btn.active{background:#315b96;border-color:#80b1ff;box-shadow:0 0 0 1px #80b1ff inset}
+.request-filter-hint{margin:6px 0 12px;padding:9px 11px;border-left:3px solid #e0ad52;background:#292638;border-radius:7px}
+.request-removed{border-color:#80515d;background:linear-gradient(145deg,#241d2a,#111d30);opacity:.94}
+.request-archived-label{display:inline-block;margin-top:7px;padding:4px 7px;border:1px solid #80515d;border-radius:6px;color:#ffb3c0;font-size:10px;font-weight:800;letter-spacing:.04em}
+.request-menu-note{max-width:230px;margin:7px 9px 3px;color:#a9b7cb;font-size:11px;line-height:1.45;white-space:normal}
 </style>
 </head>
 
@@ -474,6 +483,11 @@ body:has(.utility-panel[open]){overflow:hidden}
                 <div class="actions"><button class="secondary small" id="refreshBtn">↻ Refresh</button></div>
               </div>
               <p class="muted">Har user ki Website Access aur Database Save Access ki permission yahin alag-alag approve karein.</p>
+              <div class="request-filter-tabs" role="group" aria-label="Filter access requests">
+                <button type="button" class="request-filter-btn active" id="requestFilterActive">Active Users</button>
+                <button type="button" class="request-filter-btn" id="requestFilterRemoved">Removed / Revoked</button>
+              </div>
+              <p class="muted request-filter-hint" id="requestFilterHint">Removed users keep their account and records; only Samadhan permissions are revoked. You can restore access using the switches.</p>
               <div id="requestList"><p class="muted">Loading requests...</p></div>
             </div>
           </details>
@@ -2165,24 +2179,49 @@ $("publishAnnouncementBtn")?.addEventListener("click", async () => {
   }
 });
 
+let adminRequestFilter = "active";
+
 async function loadAdminRequests() {
   const list = $("requestList");
+  if (!list) return;
   list.innerHTML = '<p class="muted">Loading requests...</p>';
 
   try {
     const snapshot = await getDocs(collection(db, "accessRequests"));
-    if (snapshot.empty) {
-      list.innerHTML = '<p class="muted">No access requests yet.</p>';
+    const requests = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+    requests.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+
+    const removedRequests = requests.filter(item =>
+      item.status === "rejected" && item.databaseStatus === "revoked"
+    );
+    const activeRequests = requests.filter(item =>
+      !(item.status === "rejected" && item.databaseStatus === "revoked")
+    );
+    const activeButton = $("requestFilterActive");
+    const removedButton = $("requestFilterRemoved");
+    if (activeButton) {
+      activeButton.textContent = "Active Users (" + activeRequests.length + ")";
+      activeButton.classList.toggle("active", adminRequestFilter === "active");
+      activeButton.setAttribute("aria-pressed", String(adminRequestFilter === "active"));
+    }
+    if (removedButton) {
+      removedButton.textContent = "Removed / Revoked (" + removedRequests.length + ")";
+      removedButton.classList.toggle("active", adminRequestFilter === "removed");
+      removedButton.setAttribute("aria-pressed", String(adminRequestFilter === "removed"));
+    }
+    const visibleRequests = adminRequestFilter === "removed" ? removedRequests : activeRequests;
+    if (!visibleRequests.length) {
+      list.innerHTML = adminRequestFilter === "removed"
+        ? '<p class="muted">No users have been moved to Removed / Revoked.</p>'
+        : '<p class="muted">No active access requests yet.</p>';
       return;
     }
 
-    const requests = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
-    requests.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     list.innerHTML = "";
-
-    for (const data of requests) {
+    for (const data of visibleRequests) {
       const card = document.createElement("article");
-      card.className = "request";
+      const isRemoved = data.status === "rejected" && data.databaseStatus === "revoked";
+      card.className = "request" + (isRemoved ? " request-removed" : "");
       const websiteStatus = ["pending","approved","rejected"].includes(data.status) ? data.status : "pending";
       let dbEnabled = false;
       try {
@@ -2194,7 +2233,7 @@ async function loadAdminRequests() {
 
       const websiteEnabled = websiteStatus === "approved";
       const websiteState = websiteEnabled ? "Active / Approved" : (websiteStatus === "rejected" ? "Revoked / Rejected" : "Pending");
-      const databaseState = dbEnabled ? "Active / Approved" : (data.databaseStatus === "revoked" ? "Revoked / Pending" : "Revoked / Pending");
+      const databaseState = dbEnabled ? "Active / Approved" : (data.databaseStatus === "revoked" ? "Revoked" : "Pending / Off");
 
       card.innerHTML = `
         <div class="request-head">
@@ -2203,16 +2242,15 @@ async function loadAdminRequests() {
             <p class="request-meta">✉ ${escapeHTML(data.email || "No email")}</p>
             <p class="request-meta">📅 ${escapeHTML(formatDate(data.createdAt))}</p>
             <p class="request-meta">User ID: ${escapeHTML(data.id)}</p>
+            ${isRemoved ? '<span class="request-archived-label">REMOVED FROM ACTIVE USERS · ACCESS REVOKED</span>' : ''}
           </div>
           <div class="request-menu-wrap">
             <button type="button" class="request-menu-trigger" aria-label="User actions" aria-expanded="false">⋮</button>
             <div class="request-menu hidden">
-              <button type="button" class="revoke-all-action">⛔ Revoke All Permissions
-                <small>Turns off Website and Database access.</small>
+              <button type="button" class="revoke-all-action">${isRemoved ? '✓ Already Removed / Revoked' : '⛔ Remove from Active List'}
+                <small>${isRemoved ? 'Both Samadhan permissions are already off.' : 'Revokes Website and Database access; retains account and data.'}</small>
               </button>
-              <button type="button" class="disabled-action" disabled>🗑 Permanent Remove
-                <small>Requires a secured server-side account deletion workflow; unavailable from this browser.</small>
-              </button>
+              <p class="request-menu-note">Permanent Google account deletion is not available in the free browser-only setup.</p>
             </div>
           </div>
         </div>
@@ -2253,8 +2291,9 @@ async function loadAdminRequests() {
         menuButton.setAttribute("aria-expanded", String(willOpen));
       });
       card.querySelector(".revoke-all-action").addEventListener("click", async () => {
+        if (isRemoved) return;
         const label = data.name || data.email || "this user";
-        if (!confirm("Revoke all Samadhan permissions for " + label + "?\n\nWebsite and Database access will both be turned off.")) return;
+        if (!confirm("Move " + label + " to Removed / Revoked?\n\nWebsite and Database access will both be turned off. Their Google account and saved records will NOT be deleted.")) return;
         await changeRequestStatus(data.id, "rejected");
         await setDatabasePermission(data.id, label, false);
       });
@@ -2268,7 +2307,6 @@ async function loadAdminRequests() {
     list.textContent = "Could not load requests: " + error.message;
   }
 }
-
 async function changeRequestStatus(userId, status) {
   if (auth.currentUser?.uid !== ADMIN_UID) {
     alert("Administrator access required.");
@@ -2284,6 +2322,14 @@ async function changeRequestStatus(userId, status) {
   }
 }
 
+$("requestFilterActive")?.addEventListener("click", () => {
+  adminRequestFilter = "active";
+  loadAdminRequests();
+});
+$("requestFilterRemoved")?.addEventListener("click", () => {
+  adminRequestFilter = "removed";
+  loadAdminRequests();
+});
 $("refreshBtn").addEventListener("click", loadAdminRequests);
 $("communityShareForm")?.addEventListener("submit",submitCommunityResource);
 $("refreshCommunityBtn")?.addEventListener("click",loadCommunitySharing);
