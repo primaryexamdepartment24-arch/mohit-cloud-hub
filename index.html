@@ -1892,7 +1892,9 @@ function renderChatMessages() {
   chatCache.forEach(message => {
     const item = document.createElement("article"); item.className = "chat-message";
     const meta = document.createElement("div"); meta.className = "chat-meta";
-    const sender = document.createElement("strong"); sender.textContent = message.senderName || "Samadhan User";
+    const sender = document.createElement("strong");
+    const senderUid = typeof message.senderUid === "string" ? message.senderUid : "";
+    sender.textContent = senderUid ? "Teacher · " + senderUid.slice(-6).toUpperCase() : "Samadhan User";
     const time = document.createElement("span");
     time.textContent = message.createdAt?.toDate ? message.createdAt.toDate().toLocaleString("en-IN",{dateStyle:"short",timeStyle:"short"}) : "Just now";
     meta.append(sender,time); item.appendChild(meta);
@@ -1951,7 +1953,7 @@ async function sendSharedChatMessage() {
       transaction.set(CHAT_STATE_REF,{lastSequence:sequence,nextSlot,updatedAt:serverTimestamp()});
       transaction.set(doc(db,"publicChatMessages",slotId),{
         slotId,slotIndex:slot,sequence,text,
-        senderUid:user.uid,senderName:user.displayName || user.email || "Samadhan User",
+        senderUid:user.uid,
         createdAt:serverTimestamp()
       });
     });
