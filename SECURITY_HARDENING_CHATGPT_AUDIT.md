@@ -181,3 +181,24 @@ The PR validates `senderUid == request.auth.uid` and constrains `senderName` to 
 
 The inspected `isAdmin()` predicate checks the configured Admin UID only; it does not check `request.auth.token.email_verified` or an exact email claim. The PR's Admin test uses the default verified test token, so it does not prove behavior for the same UID with an unverified email claim. Gemini V4's statement that Firestore Rules require both Admin UID and verified email is therefore inaccurate. Keep the existing UID-based Rules model unchanged for this review (the Admin UID is a protected project setting); if an email-verification requirement is desired, treat it as a separate, explicitly approved Rules change with positive and negative tests.
 
+## Additional source review — DOM injection and browser storage (2026-12-16)
+
+### DOM injection sinks
+A source-wide scan of the current `index.html` found 25 `innerHTML` assignments, no `insertAdjacentHTML`, no `document.write`, no `eval(`, and no `new Function`.
+
+The inspected database/community/Admin card templates escape Firestore-derived text with the local `escapeHTML()` helper before interpolation. The private-record list uses `textContent` for record title/content. The Samadhan Sandesh display uses `textContent`. The dynamic teacher task-field template is built from a hard-coded in-file configuration object, not remote Firestore content. The lesson-plan preview escapes user-entered values before placing them in its generated HTML.
+
+**Result: No confirmed stored/reflected DOM-XSS path identified in the inspected sinks.** This is a manual source review, not a browser-based penetration test. Keep the escape-before-interpolation rule; prefer DOM node creation plus `textContent` for future user-controlled values. Add tests if the application later accepts rich HTML or remote templates.
+
+### Browser storage
+The inspected `localStorage` writes store:
+- the selected attendance master Drive file's ID/name/MIME type;
+- app favourites;
+- Smart Login preference email/phone/site-ID values after an explicit user choice;
+- the Smart Login consent decision;
+- screen-protection preference.
+
+The source explicitly states that passwords are not stored. No Firebase ID token, OAuth access token, refresh token, service-account key, or password write was found in the inspected `localStorage.setItem` matches. Treat Smart Login contact details and Drive file metadata as personal/device-local information: do not export them into public backups or logs, and clear them on shared/public devices when appropriate.
+
+**Evidence boundary:** This was a source-string review of current `index.html`, not a runtime browser-storage inspection. No user browser data was accessed or modified.
+
