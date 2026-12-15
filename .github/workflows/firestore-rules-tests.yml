@@ -46,6 +46,8 @@ jobs:
               raise SystemExit("No inline JavaScript blocks were found to validate.")
           print(f"JavaScript syntax validated in {checked} inline script blocks.")
           PY
+      - name: Validate service worker JavaScript syntax
+        run: node --check sw.js
       - name: Install locked test dependencies
         run: npm install --no-audit --no-fund
       - name: Check high and critical dependency advisories
