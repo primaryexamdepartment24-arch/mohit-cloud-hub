@@ -2139,64 +2139,96 @@ async function loadAdminRequests() {
 
   try {
     const snapshot = await getDocs(collection(db, "accessRequests"));
-
     if (snapshot.empty) {
       list.innerHTML = '<p class="muted">No access requests yet.</p>';
       return;
     }
 
-    const requests = snapshot.docs.map(item => ({
-      id: item.id,
-      ...item.data()
-    }));
-
-    requests.sort((a,b) => {
-      const ta = a.createdAt?.toMillis?.() || 0;
-      const tb = b.createdAt?.toMillis?.() || 0;
-      return tb - ta;
-    });
-
+    const requests = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+    requests.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
     list.innerHTML = "";
 
     for (const data of requests) {
-      const card = document.createElement("div");
+      const card = document.createElement("article");
       card.className = "request";
-      let dbEnabled = data.databaseStatus === "approved";
+      const websiteStatus = ["pending","approved","rejected"].includes(data.status) ? data.status : "pending";
+      let dbEnabled = false;
       try {
         const permission = await getDoc(doc(db, "databaseAccess", data.id));
         dbEnabled = permission.exists() && permission.data().enabled === true;
       } catch (error) {
         console.warn("Could not read database permission for", data.id, error);
       }
-      const websiteStatus = data.status || "pending";
-      const safeWebsite = ["pending","approved","rejected"].includes(websiteStatus) ? websiteStatus : "pending";
-      const dbStatus = dbEnabled ? "approved" : (data.databaseStatus || "pending");
-      const safeDb = ["pending","approved","revoked","rejected"].includes(dbStatus) ? dbStatus : "pending";
+
+      const websiteEnabled = websiteStatus === "approved";
+      const websiteState = websiteEnabled ? "Active / Approved" : (websiteStatus === "rejected" ? "Revoked / Rejected" : "Pending");
+      const databaseState = dbEnabled ? "Active / Approved" : (data.databaseStatus === "revoked" ? "Revoked / Pending" : "Revoked / Pending");
 
       card.innerHTML = `
-        <div class="topline">
-          <strong>${escapeHTML(data.name || "No name")}</strong>
-          <span class="status ${safeWebsite}">Website: ${escapeHTML(safeWebsite.toUpperCase())}</span>
+        <div class="request-head">
+          <div>
+            <div class="request-name">${escapeHTML(data.name || "No name")}</div>
+            <p class="request-meta">✉ ${escapeHTML(data.email || "No email")}</p>
+            <p class="request-meta">📅 ${escapeHTML(formatDate(data.createdAt))}</p>
+            <p class="request-meta">User ID: ${escapeHTML(data.id)}</p>
+          </div>
+          <div class="request-menu-wrap">
+            <button type="button" class="request-menu-trigger" aria-label="User actions" aria-expanded="false">⋮</button>
+            <div class="request-menu hidden">
+              <button type="button" class="revoke-all-action">⛔ Revoke All Permissions
+                <small>Turns off Website and Database access.</small>
+              </button>
+              <button type="button" class="disabled-action" disabled>🗑 Permanent Remove
+                <small>Requires a secured server-side account deletion workflow; unavailable from this browser.</small>
+              </button>
+            </div>
+          </div>
         </div>
-        <p>📧 ${escapeHTML(data.email || "No email")}</p>
-        <p>📅 ${escapeHTML(formatDate(data.createdAt))}</p>
-        <p class="muted">User ID: ${escapeHTML(data.id)}</p>
-        <div class="topline" style="margin-top:10px">
-          <span class="status ${dbEnabled ? "approved" : "pending"}">Database: ${escapeHTML(safeDb.toUpperCase())}</span>
-        </div>
-        <div class="actions" style="margin-top:10px">
-          <button class="green small approveWebsiteBtn">${websiteStatus === "approved" ? "✓ Website Approved" : "Approve Website"}</button>
-          <button class="secondary small rejectWebsiteBtn">Reject Website</button>
-          <button class="${dbEnabled ? "red" : "green"} small approveDatabaseBtn">${dbEnabled ? "Revoke Database" : "Approve Database"}</button>
+        <div class="permission-row">
+          <div class="permission-control">
+            <span class="permission-state"><i class="permission-led ${websiteEnabled ? "is-on" : "is-off"}"></i>${websiteState}</span>
+            <label class="permission-switch" title="Website access">
+              <input class="website-permission-toggle" type="checkbox" ${websiteEnabled ? "checked" : ""} aria-label="Website access for ${escapeHTML(data.name || data.email || data.id)}">
+              <span class="switch-track"></span>
+            </label>
+            <span class="permission-label">Website</span>
+          </div>
+          <div class="permission-control">
+            <span class="permission-state"><i class="permission-led ${dbEnabled ? "is-on" : "is-off"}"></i>${databaseState}</span>
+            <label class="permission-switch" title="Database access">
+              <input class="database-permission-toggle" type="checkbox" ${dbEnabled ? "checked" : ""} aria-label="Database access for ${escapeHTML(data.name || data.email || data.id)}">
+              <span class="switch-track"></span>
+            </label>
+            <span class="permission-label">Database</span>
+          </div>
+          <button type="button" class="add-permission-btn">＋ Add Permission</button>
         </div>
       `;
 
-      card.querySelector(".approveWebsiteBtn").disabled = websiteStatus === "approved";
-      card.querySelector(".approveWebsiteBtn").addEventListener("click", () => changeRequestStatus(data.id, "approved"));
-      card.querySelector(".rejectWebsiteBtn").addEventListener("click", () => changeRequestStatus(data.id, "rejected"));
-      card.querySelector(".approveDatabaseBtn").addEventListener("click", () =>
-        setDatabasePermission(data.id, data.name || "User", !dbEnabled)
-      );
+      card.querySelector(".website-permission-toggle").addEventListener("change", event => {
+        changeRequestStatus(data.id, event.target.checked ? "approved" : "rejected");
+      });
+      card.querySelector(".database-permission-toggle").addEventListener("change", event => {
+        setDatabasePermission(data.id, data.name || "User", event.target.checked);
+      });
+      const menuButton = card.querySelector(".request-menu-trigger");
+      const menu = card.querySelector(".request-menu");
+      menuButton.addEventListener("click", () => {
+        const willOpen = menu.classList.contains("hidden");
+        list.querySelectorAll(".request-menu").forEach(item => item.classList.add("hidden"));
+        list.querySelectorAll(".request-menu-trigger").forEach(item => item.setAttribute("aria-expanded","false"));
+        menu.classList.toggle("hidden", !willOpen);
+        menuButton.setAttribute("aria-expanded", String(willOpen));
+      });
+      card.querySelector(".revoke-all-action").addEventListener("click", async () => {
+        const label = data.name || data.email || "this user";
+        if (!confirm("Revoke all Samadhan permissions for " + label + "?\n\nWebsite and Database access will both be turned off.")) return;
+        await changeRequestStatus(data.id, "rejected");
+        await setDatabasePermission(data.id, label, false);
+      });
+      card.querySelector(".add-permission-btn").addEventListener("click", () => {
+        alert("Current Firebase security model supports two permissions only: Website and Database. Custom permissions need a separately designed Firestore schema and Security Rules update.");
+      });
       list.appendChild(card);
     }
   } catch (error) {
@@ -3090,7 +3122,40 @@ if ("serviceWorker" in navigator) {
     const blank="................................................................................................";
     const cell=(label,value="",cls="")=>'<div class="cell '+cls+'"><div class="label">'+label+'</div><div class="value">'+(value?esc(value):blank)+'</div></div>';
     const checks=["Were all students engaged in all activities?","Were the questions posed to test students’ understanding appropriate?","Was I able to move through the various stages successfully?","Was I able to keep time?","How satisfactory has been the implementation of the plan?","Do I need any modifications in the plan?"];
-    return '<!doctype html><html><head><meta charset="utf-8"><title>KVS Lesson Plan</title><style>*{box-sizing:border-box}body{font:11px Arial,"Nirmala UI",sans-serif;color:#111;margin:0;background:#eee}.sheet{width:210mm;min-height:297mm;margin:12px auto;padding:12mm 13mm;background:#fff;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}.heading{text-align:center;font-weight:bold;font-size:17px;margin:0 0 8px}.serial{float:left;font-size:11px}.grid{display:grid;border-top:1px solid #333;border-left:1px solid #333}.cell{border-right:1px solid #333;border-bottom:1px solid #333;padding:5px;min-width:0}.label{font-size:10px;line-height:1.25}.value{min-height:18px;margin-top:5px;line-height:1.35;overflow-wrap:anywhere}.top{grid-template-columns:1fr 1.25fr 1fr}.top .cell{min-height:39px}.main{grid-template-columns:1fr 1.25fr 1fr;margin-top:0}.main .cell{min-height:86mm}.main .stack{display:grid;grid-template-rows:1fr 1fr;padding:0}.stack .cell{min-height:43mm;border-right:0}.band{border:1px solid #333;border-top:0;padding:5px;min-height:11mm}.reflection{border:1px solid #333;border-top:0;padding:7px;min-height:28mm}.second .source{border:1px solid #333;padding:7px;line-height:2}.second .developer{border:1px solid #333;border-top:0;padding:6px}.work{display:grid;grid-template-columns:1.2fr .8fr .8fr;border-left:1px solid #333;border-top:1px solid #333;margin-top:6px}.work .cell{min-height:88mm}.work .middle,.work .right{display:grid;grid-template-rows:1fr 30mm;padding:0}.work .middle .cell,.work .right .cell{border-right:0}.selftitle{text-align:center;border:1px solid #333;border-top:0;padding:5px;font-weight:bold}.self{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #333}.self .cell{min-height:15mm}.sign{display:flex;justify-content:space-between;padding:10px 4px;border:1px solid #333;border-top:0;min-height:18mm;align-items:end}.tiny{font-size:9px}.checks{min-height:0!important}.toolbar{width:210mm;margin:12px auto;display:flex;gap:8px} .toolbar button{padding:10px 14px;border:0;border-radius:5px;background:#245ca6;color:white;font-weight:bold}.brand-footer{margin-top:7mm;padding-top:3mm;border-top:1.5px solid #9aa9bd;text-align:center;font: bold 9pt Arial,sans-serif;color:#142b4b;letter-spacing:.25px}.brand-footer span{font-weight:normal;color:#334155}.brand-footer .brand-powered{font-weight:bold;color:#245ca6}@media print{body{background:#fff}.sheet{margin:0;box-shadow:none}.toolbar{display:none}}@page{size:A4 portrait;margin:0}</style></head><body><div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button></div><section class="sheet"><div class="serial">33.</div><h1 class="heading">मेरी पाठ योजना / LESSON PLAN ORGANISER</h1><div class="grid top">'+cell("वर्ग / Class",v.grade)+cell("पाठ / Chapter",v.chapter)+cell("No. of periods required",v.periods)+'</div><div class="grid top" style="border-top:0">'+cell("विषय / Subject",v.subject+" · "+v.book)+cell("समयावधि / Estimated time period<br>From: __________ to: __________","")+cell("विद्यार्थियों की संख्या / No. of students in the class","")+'</div><div class="grid main"><div class="cell">'+cell("अवधारणाएँ / Concepts / Curricular goals (CG1–13)","")+'</div><div class="cell">'+cell("क्षमताएँ / दक्षता के परिणाम / Competencies / Learning Outcomes (NCERT)","")+'</div><div class="stack">'+cell("अन्य विषयों के साथ एकीकरण / Integration with other subjects","")+cell("वास्तविक जीवन में अनुप्रयोग / Real life applications / Joyful learning","")+'</div></div><div class="band">21वीं सदी के कौशल / 21st Century Skills / मूल्य शिक्षा / Value Education / व्यावसायिक कौशल / Vocational skills</div><div class="reflection"><b>Post Teaching Reflection</b><br><br>उपचारात्मक शिक्षण की योजना / Planning for remedial teaching: '+blank+'<br><br>Concepts for which remedial classes are required: '+blank+'<br><br>उपचारात्मक शिक्षण हेतु अवधि / No. of periods: '+blank+'</div><div class="brand-footer"><b>SAMADHAN</b> · Your Digital Solution Hub <span> | Powered by Mohit Sharma</span></div></section><section class="sheet second"><h1 class="heading">LESSON PLAN — IMPLEMENTATION</h1><div class="source"><b>पाठ योजना स्रोत / Source of the LP:</b><br>Concept 1: &nbsp; Set □ &nbsp; Resource Pool □ &nbsp;&nbsp; Concept 2: &nbsp; Set □ &nbsp; Resource Pool □ &nbsp;&nbsp; Concept 3: &nbsp; Set □ &nbsp; Resource Pool □</div><div class="developer"><b>Lesson Plan Developer (विकासक):</b> &nbsp; Concept 1: _____________ &nbsp; Concept 2: _____________ &nbsp; Concept 3: _____________</div><div class="work"><div class="cell">'+cell("Pedagogical Strategies प्रयुक्त शैक्षणिक रणनीतियाँ<br>(Story telling, Theatre, Toy based, Experiential)","")+'</div><div class="middle">'+cell("Assessment मूल्यांकन (Item format)","")+cell("Competency based / योग्यता आधारित","")+'</div><div class="right">'+cell("Resources / संसाधन<br>(Digital / Physical)","")+cell("Homework / गृहकार्य","")+'</div></div><div class="selftitle">शिक्षक द्वारा आत्म मूल्यांकन / Self-assessment by the teacher</div><div class="self">'+checks.map(q=>'<div class="cell checks">'+esc(q)+' &nbsp; YES / NO</div>').join("")+'</div><div class="sign"><span>Signature of Teacher</span><span>Signature of Principal</span></div><div class="brand-footer"><b>SAMADHAN</b> · Your Digital Solution Hub <span> | Powered by Mohit Sharma</span></div></section><script>function downloadWord(){const source="<!doctype html>"+document.documentElement.outerHTML;const blob=new Blob([source],{type:"application/msword"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="KVS_Lesson_Plan.doc";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}<\/script></body></html>';
+    return '<!doctype html><html><head><meta charset="utf-8"><title>KVS Lesson Plan</title><style>*{box-sizing:border-box}body{font:11px Arial,"Nirmala UI",sans-serif;color:#111;margin:0;background:#eee}.sheet{width:210mm;min-height:297mm;margin:12px auto;padding:12mm 13mm;background:#fff;page-break-after:always;break-after:page}.sheet:last-child{page-break-after:auto}.heading{text-align:center;font-weight:bold;font-size:17px;margin:0 0 8px}.serial{float:left;font-size:11px}.grid{display:grid;border-top:1px solid #333;border-left:1px solid #333}.cell{border-right:1px solid #333;border-bottom:1px solid #333;padding:5px;min-width:0}.label{font-size:10px;line-height:1.25}.value{min-height:18px;margin-top:5px;line-height:1.35;overflow-wrap:anywhere}.top{grid-template-columns:1fr 1.25fr 1fr}.top .cell{min-height:39px}.main{grid-template-columns:1fr 1.25fr 1fr;margin-top:0}.main .cell{min-height:86mm}.main .stack{display:grid;grid-template-rows:1fr 1fr;padding:0}.stack .cell{min-height:43mm;border-right:0}.band{border:1px solid #333;border-top:0;padding:5px;min-height:11mm}.reflection{border:1px solid #333;border-top:0;padding:7px;min-height:28mm}.second .source{border:1px solid #333;padding:7px;line-height:2}.second .developer{border:1px solid #333;border-top:0;padding:6px}.work{display:grid;grid-template-columns:1.2fr .8fr .8fr;border-left:1px solid #333;border-top:1px solid #333;margin-top:6px}.work .cell{min-height:88mm}.work .middle,.work .right{display:grid;grid-template-rows:1fr 30mm;padding:0}.work .middle .cell,.work .right .cell{border-right:0}.selftitle{text-align:center;border:1px solid #333;border-top:0;padding:5px;font-weight:bold}.self{display:grid;grid-template-columns:1fr 1fr;border-left:1px solid #333}.self .cell{min-height:15mm}.sign{display:flex;justify-content:space-between;padding:10px 4px;border:1px solid #333;border-top:0;min-height:18mm;align-items:end}.tiny{font-size:9px}.checks{min-height:0!important}.toolbar{width:210mm;margin:12px auto;display:flex;gap:8px} .toolbar button{padding:10px 14px;border:0;border-radius:5px;background:#245ca6;color:white;font-weight:bold}.brand-footer{margin-top:7mm;padding-top:3mm;border-top:1.5px solid #9aa9bd;text-align:center;font: bold 9pt Arial,sans-serif;color:#142b4b;letter-spacing:.25px}.brand-footer span{font-weight:normal;color:#334155}.brand-footer .brand-powered{font-weight:bold;color:#245ca6}@media print{body{background:#fff}.sheet{margin:0;box-shadow:none}.toolbar{display:none}}@page{size:A4 portrait;margin:0}
+
+/* Admin Access Requests: compact permission cards with explicit LED states */
+#requestList{display:grid;gap:10px}
+#requestList .request{position:relative;margin:0;padding:12px;border:1px solid #344a68;border-radius:13px;background:linear-gradient(145deg,#13243a,#0d192b);box-shadow:0 5px 16px #0002}
+#requestList .request-head{display:flex;align-items:flex-start;justify-content:space-between;gap:30px}
+#requestList .request-name{font-size:13px;color:#f3f7ff;font-weight:700;line-height:1.35}
+#requestList .request-meta{font-size:10px!important;color:#a9b8cd!important;line-height:1.5;margin:5px 0!important;overflow-wrap:anywhere}
+#requestList .request-menu-wrap{position:absolute;right:9px;top:8px}
+#requestList .request-menu-trigger{width:29px;height:27px;padding:0;background:#1b2b42;border:1px solid #405675;border-radius:7px;color:#dce9ff;font-size:17px;line-height:1}
+#requestList .request-menu{position:absolute;right:0;top:32px;z-index:5;width:205px;padding:8px;border:1px solid #405675;border-radius:10px;background:#18283f;box-shadow:0 12px 28px #0009}
+#requestList .request-menu button{display:block;width:100%;padding:9px;text-align:left;background:transparent;color:#ffd0d7;font-size:11px}
+#requestList .request-menu small{display:block;margin-top:4px;color:#a9b8cd;font-size:9px;font-weight:400;line-height:1.4}
+#requestList .permission-row{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;margin-top:12px}
+#requestList .permission-control{display:flex;min-width:76px;flex-direction:column;align-items:center;gap:5px}
+#requestList .permission-state{display:flex;align-items:center;gap:5px;min-height:13px;font-size:9px;color:#a9b8cd;white-space:nowrap}
+#requestList .permission-led{width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#64748b}
+#requestList .permission-led.is-on{background:#22c55e;box-shadow:0 0 5px #22c55e,0 0 10px #22c55e88}
+#requestList .permission-led.is-off{background:#ef4444;box-shadow:0 0 5px #ef444488}
+#requestList .permission-switch{position:relative;display:inline-block;width:34px;height:19px}
+#requestList .permission-switch input{position:absolute;width:1px;height:1px;opacity:0}
+#requestList .permission-switch .switch-track{position:absolute;inset:0;border-radius:20px;background:#475569;cursor:pointer;transition:background .18s}
+#requestList .permission-switch .switch-track:before{content:"";position:absolute;left:3px;top:3px;width:13px;height:13px;border-radius:50%;background:#f8fafc;transition:transform .18s}
+#requestList .permission-switch input:checked+.switch-track{background:#0e9f6e}
+#requestList .permission-switch input:checked+.switch-track:before{transform:translateX(15px)}
+#requestList .permission-switch input:focus-visible+.switch-track{outline:2px solid #80b4ff;outline-offset:3px}
+#requestList .permission-label{font-size:9px;color:#c1cee0}
+#requestList .add-permission-btn{margin-left:auto;padding:8px 10px;border:1px dashed #607795;border-radius:8px;background:#101e31;color:#cbd9ed;font-size:10px}
+#requestList .add-permission-btn:hover{background:#1b304b}
+#requestList .request-menu .danger-action{color:#ffc1ca}
+#requestList .request-menu .disabled-action{opacity:.55;cursor:not-allowed}
+@media(max-width:480px){#requestList .permission-row{gap:13px}#requestList .request{padding:10px}}
+
+</style></head><body><div class="toolbar"><button onclick="window.print()">Print / Save as PDF</button><button onclick="downloadWord()">Download Word (.doc)</button></div><section class="sheet"><div class="serial">33.</div><h1 class="heading">मेरी पाठ योजना / LESSON PLAN ORGANISER</h1><div class="grid top">'+cell("वर्ग / Class",v.grade)+cell("पाठ / Chapter",v.chapter)+cell("No. of periods required",v.periods)+'</div><div class="grid top" style="border-top:0">'+cell("विषय / Subject",v.subject+" · "+v.book)+cell("समयावधि / Estimated time period<br>From: __________ to: __________","")+cell("विद्यार्थियों की संख्या / No. of students in the class","")+'</div><div class="grid main"><div class="cell">'+cell("अवधारणाएँ / Concepts / Curricular goals (CG1–13)","")+'</div><div class="cell">'+cell("क्षमताएँ / दक्षता के परिणाम / Competencies / Learning Outcomes (NCERT)","")+'</div><div class="stack">'+cell("अन्य विषयों के साथ एकीकरण / Integration with other subjects","")+cell("वास्तविक जीवन में अनुप्रयोग / Real life applications / Joyful learning","")+'</div></div><div class="band">21वीं सदी के कौशल / 21st Century Skills / मूल्य शिक्षा / Value Education / व्यावसायिक कौशल / Vocational skills</div><div class="reflection"><b>Post Teaching Reflection</b><br><br>उपचारात्मक शिक्षण की योजना / Planning for remedial teaching: '+blank+'<br><br>Concepts for which remedial classes are required: '+blank+'<br><br>उपचारात्मक शिक्षण हेतु अवधि / No. of periods: '+blank+'</div><div class="brand-footer"><b>SAMADHAN</b> · Your Digital Solution Hub <span> | Powered by Mohit Sharma</span></div></section><section class="sheet second"><h1 class="heading">LESSON PLAN — IMPLEMENTATION</h1><div class="source"><b>पाठ योजना स्रोत / Source of the LP:</b><br>Concept 1: &nbsp; Set □ &nbsp; Resource Pool □ &nbsp;&nbsp; Concept 2: &nbsp; Set □ &nbsp; Resource Pool □ &nbsp;&nbsp; Concept 3: &nbsp; Set □ &nbsp; Resource Pool □</div><div class="developer"><b>Lesson Plan Developer (विकासक):</b> &nbsp; Concept 1: _____________ &nbsp; Concept 2: _____________ &nbsp; Concept 3: _____________</div><div class="work"><div class="cell">'+cell("Pedagogical Strategies प्रयुक्त शैक्षणिक रणनीतियाँ<br>(Story telling, Theatre, Toy based, Experiential)","")+'</div><div class="middle">'+cell("Assessment मूल्यांकन (Item format)","")+cell("Competency based / योग्यता आधारित","")+'</div><div class="right">'+cell("Resources / संसाधन<br>(Digital / Physical)","")+cell("Homework / गृहकार्य","")+'</div></div><div class="selftitle">शिक्षक द्वारा आत्म मूल्यांकन / Self-assessment by the teacher</div><div class="self">'+checks.map(q=>'<div class="cell checks">'+esc(q)+' &nbsp; YES / NO</div>').join("")+'</div><div class="sign"><span>Signature of Teacher</span><span>Signature of Principal</span></div><div class="brand-footer"><b>SAMADHAN</b> · Your Digital Solution Hub <span> | Powered by Mohit Sharma</span></div></section><script>function downloadWord(){const source="<!doctype html>"+document.documentElement.outerHTML;const blob=new Blob([source],{type:"application/msword"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="KVS_Lesson_Plan.doc";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}<\/script></body></html>';
   }
   const previewPanel=document.createElement("section");
   previewPanel.id="teacherLessonPreview";
