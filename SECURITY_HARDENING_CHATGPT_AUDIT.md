@@ -1,0 +1,105 @@
+# Security Hardening — ChatGPT Source Audit
+
+**Date:** 2026-12-16  
+**Repository:** `primaryexamdepartment24-arch/mohit-cloud-hub`  
+**Audited branch:** `security-hardening`  
+**Scope:** Read-only source audit. This document does not authorize production changes.
+
+## Safety boundary
+
+- This audit was performed against the `security-hardening` branch only.
+- No changes were made to `main`, PR #56, Firebase project settings, deployed Firestore Rules, OAuth settings, GitHub Pages, or Cloudflare.
+- No production deploy, merge, data export, or account/permission change was performed.
+- Firebase Spark Free remains the constraint.
+- The existing UI and all user-facing workflows must be preserved.
+
+## Verified CI evidence
+
+GitHub Actions run **49622789482** (run #103) on `security-hardening` completed with conclusion **success**. Its single `firestore-rules` job completed all steps, including:
+1. Dependency installation
+2. `npm audit --audit-level=high`
+3. Firestore Rules Emulator test command: `npx firebase emulators:exec --only firestore --project demo-mohit-cloud-hub "npm test"`
+
+This is evidence for the current test suite and audit threshold only. It is not proof of complete application security, production data integrity, restore readiness, or Cloudflare header deployment.
+
+## Source facts verified
+
+- `index.html` is a single-page application of approximately 3,865 lines.
+- `package.json` is ESM (`"type": "module"`) and currently defines only the Firestore Rules Mocha test command.
+- There is no `package-lock.json`, `jsdom`, `src/`, `dist/`, or build script in the audited branch tree.
+- The PWA manifest, service worker, and icons are at repository root. A future build must preserve their existing paths and behavior.
+- Admin dashboard markup is currently embedded in `index.html`; it is not currently a separately mounted module.
+- Existing Admin DOM IDs include: `adminPanel`, `adminAccessRequestsDropdown`, `refreshBtn`, `requestFilterActive`, `requestFilterRemoved`, `requestList`, `announcementInput`, `publishAnnouncementBtn`, `announcementAdminList`, `communityGlobalStatus`, `communityGlobalToggleBtn`, `communityAdminList`, `communityShareForm`, `refreshCommunityBtn`, `dbApprovalsQuickBtn`, `screenProtectionToggleBtn`, and `chatAdminTools`.
+
+## Findings requiring controlled remediation
+
+### F-01 — Client-side Admin identity check is UID-only
+**Evidence:** The `onAuthStateChanged` handler sets `const isAdmin = user.uid === ADMIN_UID;`. Several client-side privileged handlers (including announcement publishing, chat clearing, and access-request changes) also check only the UID.
+
+**Risk:** The UI does not independently require the expected normalized Admin email and `emailVerified === true`. Firestore Rules remain the real authorization boundary; a client-side check is defense-in-depth and must not be represented as a replacement for Rules.
+
+**Required change:** Introduce one shared predicate requiring the configured Admin UID, exact normalized Admin email, and verified email. Use it consistently in all client-side Admin-only paths. Keep the existing UID-based Firestore Rules Admin check unless a separately reviewed Rules change is approved; do not change the Admin UID.
+
+### F-02 — Admin listeners and handlers are not mounted/unmounted as a unit
+**Evidence:** Static event listeners are registered at top level around the announcement, access-request, community, and chat controls. The Admin access-request snapshot listener is stored in `unsubscribeAdminRequests`; chat has a separate `chatUnsubscribe`.
+
+**Risk:** Moving or replacing Admin DOM without coordinating listeners can leave stale subscriptions, duplicate handlers, or null-element exceptions. The existing `refreshBtn` and chat controls use non-optional element access in some registrations.
+
+**Required change:** Preserve the existing DOM and behavior while introducing explicit, idempotent Admin mount/unmount lifecycle. Register each Admin listener once per mount and remove it on unmount. Unsubscribe Admin Firestore listeners on sign-out and before switching users. Do not clear a host container unless it is proven dedicated to Admin-only content.
+
+### F-03 — Chat listener cleanup on auth transition needs explicit handling
+**Evidence:** `stopChatListener()` unsubscribes the chat snapshot listener and resets `chatIsOpen`, but the auth-state callback shown in the audited source explicitly cleans up `unsubscribeAdminRequests` and does not explicitly call `stopChatListener()` before handling sign-out/user changes.
+
+**Risk:** A chat subscription can outlive the UI state transition until Firestore rejects it or the panel is closed.
+
+**Required change:** Call the shared chat cleanup during auth transition/sign-out and clear chat-only transient state. Confirm this does not interrupt the chat for a still-authenticated user during normal UI rendering.
+
+### F-04 — Auth callback is asynchronous and needs stale-user protection
+**Evidence:** The auth-state callback performs awaited Firestore reads/writes and Drive setup. The visible implementation does not show a monotonically increasing auth-transition token guarding post-await UI mutations.
+
+**Risk:** Rapid sign-out/sign-in or account switching can allow a slower prior callback to update UI after a newer auth state has arrived.
+
+**Required change:** Add a transition-generation/current-UID guard after awaited operations before mutating UI or starting user-scoped listeners. Do not alter the existing access approval workflow or create duplicate access requests.
+
+### F-05 — Chat atomicity Rules need reconciliation with PR #56, not blind overwrite
+**Evidence:** The current `security-hardening` branch Rules use `getAfter(...publicChat/state)` in `validChatMessage`, but the currently audited version does not contain the PR #56 `existsAfter` atomicity guard.
+
+**Risk:** Rules and client transaction assumptions may diverge. PR #56 is separate and must not be merged or copied blindly.
+
+**Required change:** Compare PR #56's exact Rules and emulator tests against this branch; determine whether a message write is forced to accompany a valid state update in the same atomic operation. Port only the reviewed minimal delta to this branch and add negative emulator tests. Keep PR #56 open/unmerged unless the owner separately approves.
+
+### F-06 — Header file is staging configuration, not proof of active headers
+**Evidence:** Root `_headers` contains X-Frame-Options, CSP `frame-ancestors`, X-Content-Type-Options, and Referrer-Policy.
+
+**Risk:** The file only takes effect on a hosting platform that reads this convention (such as Cloudflare Pages); it does not by itself prove that GitHub Pages is serving these headers.
+
+**Required change:** Verify response headers on a non-production Cloudflare preview deployment before claiming they are active. Test Google Sign-In, Google Picker, Firebase Auth redirect/popup flows, and PWA behavior before expanding CSP. Do not change production hosting.
+
+## Required regression coverage before accepting an Admin lifecycle patch
+
+- Admin UID + exact email + verified email: allow.
+- Correct UID but wrong email: deny Admin UI and all client Admin handlers.
+- Correct UID/email but unverified email: deny Admin UI and all client Admin handlers.
+- Non-admin approved user: existing teacher/app/chat flows remain available exactly as before.
+- Sign-out while Admin requests listener is active: unsubscribe.
+- Sign-out while chat listener is active: unsubscribe and close transient chat UI.
+- Repeated auth callbacks: no duplicate listeners or event handlers.
+- Account switch during delayed Firestore/Drive work: stale callback cannot mutate the new user's UI.
+- Admin publish/delete/approve/revoke/community controls: existing workflows still work for verified Admin.
+- Existing PWA manifest, service worker, icons, Drive Picker, Google Sign-In, and dashboard alignment remain intact.
+
+## Do not integrate Gemini V2 as-is
+
+The supplied V2 response used generic demo DOM IDs, introduced a `jsdom` dependency not present in this project, did not wire the actual auth callback or existing handlers, and did not provide a complete unified patch against the actual source. Its generic unmount helper clears the host's children, which is unsafe unless a dedicated Admin-only host is established. Require a line-accurate unified diff against the audited branch.
+
+## Acceptance criteria
+
+A patch is acceptable only when:
+1. It is based on the current `security-hardening` branch and exact source.
+2. It includes complete code changes and tests, not illustrative snippets.
+3. All current user-facing features and dashboard layout are preserved.
+4. The test suite and relevant new tests pass in CI.
+5. No production, Firebase Console, OAuth, hosting, merge, or deploy action occurs without explicit owner approval.
+6. Rollback is documented and the pre-change branch commit remains recoverable.
+
+**Current status:** Audit findings documented; remediation not yet applied. No production changes made.
