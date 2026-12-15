@@ -209,3 +209,32 @@ The audited branch tree has no `package-lock.json`. The workflow step is named �
 
 **Required change:** Generate and review a `package-lock.json` from the approved `package.json`, commit it on `security-hardening`, and change the CI install step to `npm ci --no-audit --no-fund`. Verify the lockfile is consistent and the complete Firestore emulator suite plus `npm audit --audit-level=high` passes. Do not run `npm audit fix` or change package versions automatically. This is a branch-only reproducibility improvement; no production dependency installation is involved.
 
+
+
+## Auth transition and Admin handler follow-up — 2026-12-16
+
+**Source rechecked:** `index.html` blob SHA `64a3f52d87f7dfd71e2d15c1a49ec4b1000ec531`. Read-only source review; no application code changed.
+
+### Correction to F-03 — chat cleanup is already called
+The earlier statement that the auth callback does not explicitly clean up chat was incomplete. `hideAllPanels()` calls `stopChatListener()` (around line 1667), and the auth-state callback calls `hideAllPanels()` at its beginning (around line 2532). Therefore chat listener cleanup is already reached for sign-out and account transitions. Do not add a duplicate call solely to address F-03. The function resets `chatUnsubscribe` and `chatIsOpen`; chat cache is not cleared.
+
+### F-07 — stale asynchronous auth callbacks can race
+**Status: CONFIRMED by source structure; runtime reproduction NOT RUN.**
+
+The auth observer callback is asynchronous and performs awaited work before completing:
+- Admin branch: read/create the Admin's own `databaseAccess` record, refresh database access, possibly load Drive connection, load announcements, load Admin announcements, create the Admin access-request snapshot listener, and load Community admin/shared content.
+- Non-admin branch: read/create the access request, check website access, load announcements/community content for approved users, refresh database access, and possibly load Drive connection.
+- The catch branch can also update request UI after an awaited failure.
+
+There is no visible monotonically increasing auth-transition generation or current-user guard after these awaits. A prior callback can therefore continue after a later auth event has hidden panels or switched accounts. This is a race risk, not proof of an observed exploit.
+
+**Minimal remediation direction:** introduce a generation counter captured at callback entry and a small predicate that confirms both the captured generation and current auth UID still match. Re-check after each await and before any subsequent DOM mutation, access-request write, listener subscription, or user-scoped Drive/database operation. Do not add duplicate chat cleanup. Preserve the current approval request schema and normal Admin/teacher flows. Exact unified diff and regression tests are still required before integration.
+
+### F-08 — Admin client-side privilege checks are distributed
+The source contains UID-only Admin checks in the auth callback and in separate Admin actions, including `setDatabasePermission`, `loadCommunityAdmin`, `toggleCommunitySharing`, `moderateCommunityFile`, `removeCommunityFile`, `clearSharedChat`, `publishAnnouncementBtn`, and `changeRequestStatus`. Admin request cards also attach action handlers which call these functions. A shared client predicate requiring Admin UID, exact normalized email, and `emailVerified === true` must be applied consistently to every Admin-only entry point if adopted. Do not apply it to teacher-facing `communityShareForm` or `refreshCommunityBtn`. This is defense-in-depth only; Firestore Rules remain the authorization boundary and are not changed by this audit.
+
+### F-09 — Admin request list rendering has its own async interleaving risk
+`loadAdminRequests()` awaits a database permission read for each visible request while incrementally constructing the list. Repeated filter clicks, refreshes, or snapshot callbacks can allow an older invocation to append stale results after a newer invocation. Consider a separate render-generation guard for this loader; do not conflate it with auth transition generation. Runtime reproduction and tests are NOT RUN.
+
+### Verified boundaries
+No source application code, package manifest, workflow, Firestore Rules, Firebase settings, OAuth configuration, hosting, main branch, backup branch, PR #56, or production deployment was changed in this follow-up.
