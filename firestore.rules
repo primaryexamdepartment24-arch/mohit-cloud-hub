@@ -264,7 +264,7 @@ service cloud.firestore {
       let stateAfter = getAfter(/databases/$(database)/documents/publicChat/state).data;
       return canUseSharedChat()
         && request.resource.data.keys().hasOnly([
-          "slotId", "slotIndex", "sequence", "text", "senderUid", "senderName", "createdAt"
+          "slotId", "slotIndex", "sequence", "text", "senderUid", "createdAt"
         ])
         && request.resource.data.slotId == slotId
         && request.resource.data.slotIndex is int
@@ -277,13 +277,9 @@ service cloud.firestore {
         && request.resource.data.text.size() > 0
         && request.resource.data.text.size() <= 500
         && request.resource.data.senderUid == request.auth.uid
-        && request.resource.data.senderName is string
-        && request.resource.data.senderName.size() > 0
-        && request.resource.data.senderName.size() <= 254
-        // Display name must come from the verified identity-provider token,
-        // not an arbitrary value supplied by the browser.
-        && request.auth.token.name is string
-        && request.resource.data.senderName == request.auth.token.name
+        // Sender identity is the authenticated Firebase UID only. A public
+        // display name is deliberately not accepted because profile names can
+        // be changed by the client and are not a trusted identity assertion.
         && request.resource.data.createdAt == request.time;
     }
 
