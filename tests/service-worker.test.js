@@ -64,7 +64,7 @@ test("activation deletes only older KVS Samadhan cache names", async () => {
     cacheKeys: [
       "another-project-cache",
       "mohit-cloud-hub-v80-old",
-      "mohit-cloud-hub-v81-authfix",
+      "mohit-cloud-hub-v82-cache-scope",
       "mohit-cloud-hub2-unrelated"
     ]
   });
@@ -90,7 +90,7 @@ test("offline fallback looks only inside the current KVS Samadhan cache", async 
 
   const response = await responsePromise;
   assert.equal(response, harness.cachedResponse);
-  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v81-authfix"]);
+  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v82-cache-scope"]);
   assert.deepEqual(harness.appCacheMatches, ["https://samadhan.example/mohit-cloud-hub/index.html"]);
   assert.deepEqual(harness.globalCacheMatches, []);
 });
