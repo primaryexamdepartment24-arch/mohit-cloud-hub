@@ -1245,6 +1245,12 @@ let attendanceDriveTokenEpoch = 0;
 let attendanceDriveTokenPromise = null;
 let attendanceOperationEpoch = 0;
 let activeAttendancePickerClose = null;
+let attendanceAutoLoadPromise = null;
+let attendanceRows = [];
+let importedStudents = [];
+let attendanceSourceStudents = [];
+let attendanceSourceFile = "";
+let attendanceSourceSheet = "";
 let driveOperationEpoch = 0;
 function isStaleDriveOperation(operation, authEpoch, expectedUid) {
   return operation !== driveOperationEpoch || isStaleAuthTransition(authEpoch, expectedUid);
@@ -2832,11 +2838,6 @@ if (attendanceDateInput) {
   const now = new Date();
   attendanceDateInput.value = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0,10);
 }
-let attendanceRows = [];
-let importedStudents = [];
-let attendanceSourceStudents = [];
-let attendanceSourceFile = "";
-let attendanceSourceSheet = "";
 const attendanceStatuses = ["Present","Absent","Leave","Medical Leave","O/D","Late"];
 function parseAttendanceRolls(value) {
   return [...new Set((value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 500))];
@@ -2919,7 +2920,6 @@ function loadScriptOnce(src, id) {
     document.head.appendChild(script);
   });
 }
-let attendanceAutoLoadPromise = null;
 function clearAttendanceRosterForAuthTransition() {
   attendanceRows = [];
   importedStudents = [];
