@@ -2823,6 +2823,8 @@ function applyAttendanceClassFilter() {
 $("attClass")?.addEventListener("change", () => {
   if (!attendanceSourceStudents.length) return;
   const status = $("attendanceDriveFileStatus");
+  const previousStudents = importedStudents;
+  const previousRows = attendanceRows;
   try {
     const filterInfo = applyAttendanceClassFilter();
     status.textContent = "Class " + $("attClass").value.trim().toUpperCase() + " refreshed from " +
@@ -2831,13 +2833,14 @@ $("attClass")?.addEventListener("change", () => {
     $("attendanceSummary").textContent = "Class " + $("attClass").value.trim().toUpperCase() + " की student list refresh हो गई।";
     buildAttendancePreview();
   } catch (error) {
-    importedStudents = [];
-    attendanceRows = [];
-    status.textContent = error.message;
+    // An unavailable class must not erase the last successfully loaded class.
+    importedStudents = previousStudents;
+    attendanceRows = previousRows;
+    status.textContent = error.message + " · पिछली सफल student list सुरक्षित रखी है।";
     $("attendanceSummary").textContent = error.message;
-    $("attendancePreview").innerHTML = "";
-    $("copyAttendance").disabled = true;
-    $("downloadAttendance").disabled = true;
+    try { buildAttendancePreview(); } catch (restoreError) {
+      console.warn("Could not redraw the previous attendance preview.", restoreError);
+    }
   }
 });
 async function loadRememberedAttendanceFile() {
