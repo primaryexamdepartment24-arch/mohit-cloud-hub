@@ -338,3 +338,13 @@ The attendance helper has a second, independent asynchronous account-scope bound
 **Required separate remediation:** pass an expected UID/operation token into the helper and check it immediately after its Firestore read before any DOM mutation. Add the same check after each awaited operation in the manual request handler. Preserve the existing request document schema and Rules contract. This does not justify replacing the existing auth observer flow.
 
 **Verification:** findings are based on static inspection of current `index.html` SHA `64a3f52d87f7dfd71e2d15c1a49ec4b1000ec531`; no browser race simulation or emulator tests executed.
+
+
+### F-16 — Service-worker cache cleanup and fallback are origin-wide (confirmed source review)
+Current `sw.js` uses cache name `mohit-cloud-hub-v81-authfix`. During activation it deletes every CacheStorage entry whose name is not exactly this cache name. CacheStorage is origin-scoped, not service-worker-scope-scoped; on a shared origin such as `primaryexamdepartment24-arch.github.io`, this can delete caches belonging to other project sites/apps on the same origin. The fetch fallback uses global `caches.match(event.request)`, which can also match a same-URL entry from another cache rather than only this app's cache.
+
+**Impact:** local offline caches for unrelated apps under the same origin can be removed or incorrectly used as fallback. This is a client-side availability/isolation concern, not a server-side data disclosure finding.
+
+**Recommended isolated fix (separate patch):** delete only old cache names with this app's explicit prefix (for example `mohit-cloud-hub-`) and use `caches.open(CACHE_NAME).then(cache => cache.match(event.request))` for fallback. Before changing, inventory any historical app cache prefixes and test upgrade/offline behavior on a staging origin. Preserve the current network-first behavior and static asset list. Do not clear all origin caches.
+
+**Verification:** static inspection only; no multi-app origin or offline upgrade test executed.
