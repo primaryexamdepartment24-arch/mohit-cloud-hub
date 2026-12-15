@@ -348,3 +348,27 @@ Current `sw.js` uses cache name `mohit-cloud-hub-v81-authfix`. During activation
 **Recommended isolated fix (separate patch):** delete only old cache names with this app's explicit prefix (for example `mohit-cloud-hub-`) and use `caches.open(CACHE_NAME).then(cache => cache.match(event.request))` for fallback. Before changing, inventory any historical app cache prefixes and test upgrade/offline behavior on a staging origin. Preserve the current network-first behavior and static asset list. Do not clear all origin caches.
 
 **Verification:** static inspection only; no multi-app origin or offline upgrade test executed.
+
+
+## Consolidated remediation queue — current audit snapshot
+This is an ordered work queue, not an assertion that any fix has been applied.
+
+| Priority | Finding | Scope | Required gate |
+|---|---|---|---|
+| P0 | F-07 / F-12 / F-15 | Auth observer epoch plus nested `checkUserAccess` and account-scoped helper guards | Exact source diff; preserve existing flow; race tests |
+| P0 | F-12 | Drive connect/disconnect and `loadDriveConnection` UID capture; prevent old connection doc being written with new UID | Account-switch tests; no Drive folder deletion |
+| P1 | F-14 | Attendance Picker/token/import/cache operations account binding | Two-account tests; preserve each UID's IndexedDB data |
+| P1 | F-09 / F-12 | Admin request/database permission list async render generations | Admin sign-out/switch tests; Rules remain authority |
+| P1 | F-16 | Service-worker origin-wide cache deletion/fallback | Multi-project same-origin offline upgrade test |
+| P1 | P56-10 | Shared chat senderName can be user-supplied despite senderUid binding | Agree trusted display-name source and migration compatibility; separate Rules/app design |
+| P2 | F-11 | Announcement timer lifecycle on auth transition | Sign-out/switch timer test |
+| P2 | CI | No committed package-lock; workflow label says locked install but executes npm install | Generate/review lockfile, switch to npm ci, prove clean CI |
+| P2 | P56 tests | Chat rollover, occupied slot, concurrency and tampering coverage gaps | Emulator tests before considering PR #56 |
+| P3 | F-08 / F-13 | Consistent Admin-only client handler UX guards | Full call-site map; do not confuse with Rules enforcement |
+
+### Current verified boundary
+- Latest documented audit commit: `9ab42dc5283e0402126e2a062b16c0618f5b5840`.
+- `security-hardening` compares as 16 commits ahead of `main`, 0 behind; the compared file summary shows only the workflow, audit document and `_headers` changed relative to main.
+- `index.html` remains baseline SHA `64a3f52d87f7dfd71e2d15c1a49ec4b1000ec531`; `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
+- Recent doc-only commit `9ab42dc` has no workflow run/status returned by the connected GitHub status queries; do not infer a green CI result for it. The earlier successful run #103 validates the then-current test suite, not later audit-document commits or any application patch.
+- No app code, rules, package files, Firebase settings, OAuth settings, hosting config, live site, `main`, backup branch or PR #56 has been changed by this audit sequence.
