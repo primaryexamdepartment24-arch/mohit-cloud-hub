@@ -359,7 +359,7 @@ Two commits on `security-hardening` implement the first isolated auth/session re
 
 **Limitations / remaining work:** this patch does not yet guard every nested operation identified in F-12/F-14. In particular, Drive connect/create/disconnect operations and the Samagam Attendance Picker/token/import/cache lifecycle remain separate priorities. Firestore writes already started before an account transition cannot be cancelled by a client-side epoch guard; the patch prevents stale continuation and UI mutation, while Firestore Rules remain the authorization boundary.
 
-**Verification status:** static source review and GitHub commit diffs only. Browser race simulations (EPOCH-01 through EPOCH-05), two-account tests, attendance tests, and app-level runtime tests are NOT RUN. GitHub Actions run #119 was observed in progress at the time of this audit update; its final result must be checked before calling CI verified. Do not interpret the existing Firestore Rules test workflow as a browser test of the new JavaScript.
+**Verification status:** static source review and GitHub commit diffs only. Browser race simulations (EPOCH-01 through EPOCH-05), two-account tests, attendance tests, and app-level runtime tests are NOT RUN. GitHub Actions run #119 completed successfully: dependency install, high/critical advisory audit, and Firestore Rules Emulator tests passed for the auth patch source. A new run #123 also completed the added inline JavaScript syntax-validation step successfully; at the time of this note, its dependency-install / remaining test steps were still in progress. The browser race simulations (EPOCH-01 through EPOCH-05) remain NOT RUN. The Rules Emulator test is not a browser test.
 
 ## Consolidated remediation queue — current audit snapshot
 This is an ordered work queue, not an assertion that every fix has been applied.
@@ -378,7 +378,7 @@ This is an ordered work queue, not an assertion that every fix has been applied.
 
 ### Current verified boundary
 - Latest auth patch commits: `f30148062260e64d75208b16146cc1f28483bbb4` and `dc1808402813f8b14f8e60255f047016c72337f6`.
-- `security-hardening` compares as 19 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
-- Latest `index.html` blob SHA: `450b139ac62eb778391852093678c8ddbcbae1b2`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
+- `security-hardening` compares as 23 commits ahead of `main`, 0 behind. The compare shows only the workflow, audit document, `_headers`, and `index.html` changed relative to main.
+- Latest `index.html` blob SHA: `4c1c17cef58df437c8078f1cec8f23f2204ee0f2`. `firestore.rules` remains baseline SHA `3690fd08df241df7d914acf9c9ad087680d18874`.
 - No Firestore Rules, package files, Firebase settings, OAuth settings, hosting configuration, live site, `main`, backup branch or PR #56 were changed by this auth patch.
 - This is a feature-branch implementation only. No merge or deployment was performed.
