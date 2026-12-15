@@ -3090,9 +3090,12 @@ async function openAttendanceDrivePicker() {
     });
   };
   const closePickerOverlay = () => {
-    if (picker) picker.setVisible(false);
-    restoreAttendancePickerLayer();
-    if (activeAttendancePickerClose === closePickerOverlay) activeAttendancePickerClose = null;
+    try {
+      if (picker) picker.setVisible(false);
+    } finally {
+      restoreAttendancePickerLayer();
+      if (activeAttendancePickerClose === closePickerOverlay) activeAttendancePickerClose = null;
+    }
   };
   activeAttendancePickerClose = closePickerOverlay;
   picker = new google.picker.PickerBuilder()
