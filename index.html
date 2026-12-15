@@ -2056,6 +2056,7 @@ if (privateBackupButton) privateBackupButton.addEventListener("click", async () 
   privateBackupStatus.textContent = "आपके निजी records सुरक्षित रूप से पढ़े जा रहे हैं...";
   try {
     const snap = await getDocs(collection(db, "userStorage", user.uid, "records"));
+    if (snap.size > 200) throw new Error("इस backup सुविधा की सुरक्षित सीमा 200 records है। आपके खाते में " + snap.size + " records हैं; कोई partial backup डाउनलोड नहीं किया गया।");
     const records = snap.docs.map(item => {
       const data = item.data();
       return {
@@ -2077,6 +2078,7 @@ if (privateBackupButton) privateBackupButton.addEventListener("click", async () 
       records
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], {type:"application/json"});
+    if (blob.size > 5 * 1024 * 1024) throw new Error("Backup file 5 MB से बड़ी है; कोई partial backup डाउनलोड नहीं किया गया।");
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     const date = new Date().toISOString().slice(0,10);
@@ -2085,7 +2087,7 @@ if (privateBackupButton) privateBackupButton.addEventListener("click", async () 
     document.body.appendChild(link);
     link.click();
     link.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     privateBackupStatus.textContent = "Backup file तैयार है: " + records.length + " निजी records export हुए। इसे सुरक्षित स्थान पर रखें।";
   } catch (error) {
     privateBackupStatus.textContent = "Backup नहीं बन पाया: " + error.message;
