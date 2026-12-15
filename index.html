@@ -1928,6 +1928,8 @@ async function checkUserAccess(user, epoch = authTransitionEpoch, expectedUid = 
 $("requestBtn").addEventListener("click", async () => {
   const user = auth.currentUser;
   if (!user) return;
+  const epoch = authTransitionEpoch;
+  const expectedUid = user.uid;
 
   const button = $("requestBtn");
   button.disabled = true;
@@ -1935,6 +1937,7 @@ $("requestBtn").addEventListener("click", async () => {
   try {
     const requestRef = doc(db, "accessRequests", user.uid);
     const existing = await getDoc(requestRef);
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
 
     if (existing.exists()) {
       $("requestStatus").textContent =
@@ -1948,13 +1951,15 @@ $("requestBtn").addEventListener("click", async () => {
         databaseStatus: "pending",
         createdAt: serverTimestamp()
       });
+      if (isStaleAuthTransition(epoch, expectedUid)) return;
 
       $("requestStatus").textContent =
         "Your access request has been submitted successfully!";
     }
 
-    await checkUserAccess(user);
+    await checkUserAccess(user, epoch, expectedUid);
   } catch (error) {
+    if (isStaleAuthTransition(epoch, expectedUid)) return;
     console.error(error);
     $("requestStatus").textContent =
       "Could not submit request: " + error.message;
@@ -2035,10 +2040,15 @@ async function loadPermanentRecords(epoch = authTransitionEpoch, expectedUid = a
         const content = prompt("Record details:", data.content || "");
         if (content === null) return;
         if (!title.trim() || !content.trim()) { alert("Title and details cannot be empty."); return; }
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
         try {
-          await updateDoc(doc(db, "userStorage", auth.currentUser.uid, "records", recordDoc.id), {title:title.trim(),content:content.trim(),updatedAt:serverTimestamp()});
-          await loadPermanentRecords();
-        } catch (error) { alert("Update failed: " + error.message); }
+          await updateDoc(doc(db, "userStorage", expectedUid, "records", recordDoc.id), {title:title.trim(),content:content.trim(),updatedAt:serverTimestamp()});
+          if (isStaleAuthTransition(epoch, expectedUid)) return;
+          await loadPermanentRecords(epoch, expectedUid);
+        } catch (error) {
+          if (isStaleAuthTransition(epoch, expectedUid)) return;
+          alert("Update failed: " + error.message);
+        }
       });
       const remove = document.createElement("button");
       remove.type = "button";
@@ -2046,10 +2056,15 @@ async function loadPermanentRecords(epoch = authTransitionEpoch, expectedUid = a
       remove.textContent = "Delete";
       remove.addEventListener("click", async () => {
         if (!confirm("Permanently delete this record? This cannot be undone.")) return;
+        if (isStaleAuthTransition(epoch, expectedUid)) return;
         try {
-          await deleteDoc(doc(db, "userStorage", auth.currentUser.uid, "records", recordDoc.id));
-          await loadPermanentRecords();
-        } catch (error) { alert("Delete failed: " + error.message); }
+          await deleteDoc(doc(db, "userStorage", expectedUid, "records", recordDoc.id));
+          if (isStaleAuthTransition(epoch, expectedUid)) return;
+          await loadPermanentRecords(epoch, expectedUid);
+        } catch (error) {
+          if (isStaleAuthTransition(epoch, expectedUid)) return;
+          alert("Delete failed: " + error.message);
+        }
       });
       actions.append(edit,remove);
       card.append(heading,body,date,actions);
