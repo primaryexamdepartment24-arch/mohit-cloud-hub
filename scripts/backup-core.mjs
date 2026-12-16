@@ -52,6 +52,10 @@ export function serializeFirestore(value) {
     return value;
   }
   if (value instanceof Date) return { __finalBackupType: 'date', value: value.toISOString() };
+  // Firebase Admin SDK returns Firestore byte fields as Node.js Buffer values.
+  if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
+    return { __finalBackupType: 'bytes', base64: Buffer.from(value).toString('base64') };
+  }
   if (value && typeof value.toMillis === 'function' && typeof value.toDate === 'function') {
     return { __finalBackupType: 'timestamp', seconds: value.seconds, nanoseconds: value.nanoseconds };
   }
@@ -81,7 +85,7 @@ export function deserializeFirestore(value, db, firestoreTypes) {
     case 'timestamp': return new firestoreTypes.Timestamp(value.seconds, value.nanoseconds);
     case 'geopoint': return new firestoreTypes.GeoPoint(value.latitude, value.longitude);
     case 'reference': return db.doc(value.path);
-    case 'bytes': return firestoreTypes.Blob.fromBase64(value.base64);
+    case 'bytes': return Buffer.from(value.base64, 'base64');
     case 'bigint': return BigInt(value.value);
     case 'number':
       if (value.value === 'NaN') return NaN;
