@@ -20,12 +20,11 @@ try {
   } else {
     const app = initializeApp({ credential: applicationDefault(), projectId: targetProjectId });
     const db = getFirestore(app);
-    const firestore = { ...firestoreTypes, db };
-    const batchLimit = 400;
+        const batchLimit = 400;
     for (let offset = 0; offset < records.length; offset += batchLimit) {
       const batch = db.batch();
       for (const record of records.slice(offset, offset + batchLimit)) {
-        batch.set(db.doc(record.path), deserializeFirestore(record.data, firestore));
+        batch.set(db.doc(record.path), deserializeFirestore(record.data, db, firestoreTypes));
       }
       await batch.commit();
     }
