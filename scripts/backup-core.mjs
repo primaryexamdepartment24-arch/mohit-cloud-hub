@@ -23,9 +23,6 @@ export function enforceRestoreSafety({ dryRun, sourceProjectId, targetProjectId,
   if (targetProjectId === PRODUCTION_PROJECT_ID || targetProjectId === PRODUCTION_PROJECT_NUMBER || targetProjectId === sourceProjectId) {
     throw new Error('[FINAL_BACKUP] Production/source restore target is blocked. Restore only to a separate non-production project.');
   }
-  if (env.CONFIRM_LIVE_PROD_RESTORE !== 'RESTORE_LIVE_PROD_CONFIRMED') {
-    throw new Error('[FINAL_BACKUP] Live restore blocked. Use --dry-run to validate backup integrity.');
-  }
   if (env.CONFIRM_NON_PROD_RESTORE !== 'I_UNDERSTAND_NON_PROD_RESTORE') {
     throw new Error('[FINAL_BACKUP] Non-production restore requires CONFIRM_NON_PROD_RESTORE=I_UNDERSTAND_NON_PROD_RESTORE.');
   }
