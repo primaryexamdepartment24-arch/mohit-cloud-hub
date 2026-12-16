@@ -31,7 +31,11 @@ export function enforceRestoreSafety({ dryRun, sourceProjectId, targetProjectId,
 }
 
 export function stableStringify(value) {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (value === null || typeof value !== 'object') {
+    const encoded = JSON.stringify(value);
+    if (encoded === undefined) throw new Error('Value is not JSON serializable.');
+    return encoded;
+  }
   if (Array.isArray(value)) return '[' + value.map(stableStringify).join(',') + ']';
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
 }
@@ -41,6 +45,9 @@ export function serializeFirestore(value) {
     if (typeof value === 'bigint') return { __finalBackupType: 'bigint', value: value.toString() };
     if (typeof value === 'undefined' || typeof value === 'function' || typeof value === 'symbol') {
       throw new Error('Unsupported Firestore value type: ' + typeof value);
+    }
+    if (typeof value === 'number' && !Number.isFinite(value)) {
+      return { __finalBackupType: 'number', value: String(value) };
     }
     return value;
   }
@@ -58,9 +65,12 @@ export function serializeFirestore(value) {
     return { __finalBackupType: 'bytes', base64: value.toBase64() };
   }
   if (Array.isArray(value)) return value.map(serializeFirestore);
-  const out = {};
-  for (const [key, child] of Object.entries(value)) out[key] = serializeFirestore(child);
-  return out;
+  const entries = Object.entries(value).map(([key, child]) => [key, serializeFirestore(child)]);
+  // Escape user data that uses our reserved type marker so it cannot be mistaken for a tagged value.
+  if (Object.prototype.hasOwnProperty.call(value, '__finalBackupType')) {
+    return { __finalBackupType: 'map', entries };
+  }
+  return Object.fromEntries(entries);
 }
 
 export function deserializeFirestore(value, db, firestoreTypes) {
@@ -73,6 +83,15 @@ export function deserializeFirestore(value, db, firestoreTypes) {
     case 'reference': return db.doc(value.path);
     case 'bytes': return firestoreTypes.Blob.fromBase64(value.base64);
     case 'bigint': return BigInt(value.value);
+    case 'number':
+      if (value.value === 'NaN') return NaN;
+      if (value.value === 'Infinity') return Infinity;
+      if (value.value === '-Infinity') return -Infinity;
+      throw new Error('Invalid tagged number value.');
+    case 'map': {
+      if (!Array.isArray(value.entries)) throw new Error('Invalid escaped map value.');
+      return Object.fromEntries(value.entries.map(([key, child]) => [key, deserializeFirestore(child, db, firestoreTypes)]));
+    }
     default: {
       const out = {};
       for (const [key, child] of Object.entries(value)) out[key] = deserializeFirestore(child, db, firestoreTypes);
@@ -85,8 +104,18 @@ function encryptionKey(env = process.env) {
   const raw = env.BACKUP_ENCRYPTION_KEY;
   if (!raw) throw new Error('[FINAL_BACKUP] BACKUP_ENCRYPTION_KEY is required for encrypted backup/restore.');
   const key = Buffer.from(raw, 'base64');
-  if (key.length !== 32) throw new Error('[FINAL_BACKUP] BACKUP_ENCRYPTION_KEY must be a base64-encoded 32-byte key.');
+  if (key.length !== 32 || key.toString('base64').replace(/=+$/, '') !== raw.replace(/=+$/, '')) {
+    throw new Error('[FINAL_BACKUP] BACKUP_ENCRYPTION_KEY must be a base64-encoded 32-byte key.');
+  }
   return key;
+}
+
+function manifestMac(manifest, env = process.env) {
+  const { manifestHmacSha256, ...unsigned } = manifest;
+  return crypto.createHmac('sha256', encryptionKey(env))
+    .update('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-V1\0')
+    .update(stableStringify(unsigned))
+    .digest('hex');
 }
 
 export function encryptText(plainText, env = process.env) {
@@ -103,9 +132,16 @@ export function encryptText(plainText, env = process.env) {
 
 export function decryptText(envelopeText, env = process.env) {
   const envelope = JSON.parse(envelopeText);
-  if (envelope.algorithm !== 'aes-256-gcm') throw new Error('Unsupported backup encryption algorithm.');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey(env), Buffer.from(envelope.iv, 'base64'));
-  decipher.setAuthTag(Buffer.from(envelope.authTag, 'base64'));
+  if (envelope.algorithm !== 'aes-256-gcm' ||
+      typeof envelope.iv !== 'string' || typeof envelope.authTag !== 'string' ||
+      typeof envelope.ciphertext !== 'string') {
+    throw new Error('Invalid or unsupported encrypted backup envelope.');
+  }
+  const iv = Buffer.from(envelope.iv, 'base64');
+  const authTag = Buffer.from(envelope.authTag, 'base64');
+  if (iv.length !== 12 || authTag.length !== 16) throw new Error('Invalid AES-GCM IV or authentication tag.');
+  const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey(env), iv);
+  decipher.setAuthTag(authTag);
   return Buffer.concat([
     decipher.update(Buffer.from(envelope.ciphertext, 'base64')),
     decipher.final()
@@ -116,39 +152,91 @@ export function sha256(text) {
   return crypto.createHash('sha256').update(text, 'utf8').digest('hex');
 }
 
-export async function writeBundle({ outputDir, sourceProjectId, collections, generatedAt = new Date().toISOString(), env = process.env }) {
-  await fs.mkdir(outputDir, { recursive: true });
-  const collectionManifest = {};
-  for (const entry of [...collections].sort((a, b) => a.path.localeCompare(b.path))) {
-    const records = [...entry.documents].sort((a, b) => a.path.localeCompare(b.path));
-    const payload = stableStringify({ collectionPath: entry.path, documents: records });
-    const fileName = recordsFileName(entry.path);
-    await fs.writeFile(path.join(outputDir, fileName), encryptText(payload, env), { flag: 'wx' });
-    collectionManifest[entry.path] = { documentCount: records.length, sha256: sha256(payload), file: fileName };
-  }
-  const manifest = { schemaVersion: SCHEMA_VERSION, generatedAt, sourceProjectId, collections: collectionManifest };
-  await fs.writeFile(path.join(outputDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' });
-  return manifest;
-}
-
 export function recordsFileName(collectionPath) {
   return 'collection-' + crypto.createHash('sha256').update(collectionPath).digest('hex').slice(0, 20) + '.json.enc';
+}
+
+function validateCollectionPath(collectionPath) {
+  if (typeof collectionPath !== 'string' || !collectionPath || collectionPath.startsWith('/') || collectionPath.endsWith('/')) return false;
+  const parts = collectionPath.split('/');
+  return parts.length % 2 === 1 && parts.every(part => part && part !== '.' && part !== '..');
+}
+
+export async function writeBundle({ outputDir, sourceProjectId, collections, generatedAt = new Date().toISOString(), env = process.env }) {
+  if (typeof sourceProjectId !== 'string' || !sourceProjectId.trim()) throw new Error('sourceProjectId is required.');
+  if (!Array.isArray(collections)) throw new Error('collections must be an array.');
+  const targetDir = path.resolve(outputDir);
+  const parentDir = path.dirname(targetDir);
+  await fs.mkdir(parentDir, { recursive: true });
+  try {
+    await fs.lstat(targetDir);
+    throw new Error('[FINAL_BACKUP] Output directory already exists. Choose a new empty destination; existing backups are never overwritten.');
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
+
+  const stagingDir = await fs.mkdtemp(path.join(parentDir, '.' + path.basename(targetDir) + '.tmp-'));
+  try {
+    const collectionManifest = {};
+    const usedFiles = new Set();
+    for (const entry of [...collections].sort((a, b) => a.path.localeCompare(b.path))) {
+      if (!validateCollectionPath(entry.path) || !Array.isArray(entry.documents)) {
+        throw new Error('[FINAL_BACKUP] Invalid collection path or documents list: ' + entry.path);
+      }
+      const records = [...entry.documents].sort((a, b) => a.path.localeCompare(b.path));
+      const seen = new Set();
+      for (const record of records) {
+        if (!record || typeof record.path !== 'string' ||
+            record.path.split('/').length !== entry.path.split('/').length + 1 ||
+            !record.path.startsWith(entry.path + '/') || !record.data || typeof record.data !== 'object' ||
+            Array.isArray(record.data) || seen.has(record.path)) {
+          throw new Error('[FINAL_BACKUP] Invalid or duplicate document path in collection: ' + entry.path);
+        }
+        seen.add(record.path);
+      }
+      const payload = stableStringify({ collectionPath: entry.path, documents: records });
+      const fileName = recordsFileName(entry.path);
+      if (usedFiles.has(fileName)) throw new Error('Backup collection filename collision.');
+      usedFiles.add(fileName);
+      await fs.writeFile(path.join(stagingDir, fileName), encryptText(payload, env), { flag: 'wx', mode: 0o600 });
+      collectionManifest[entry.path] = { documentCount: records.length, sha256: sha256(payload), file: fileName };
+    }
+    const manifest = { schemaVersion: SCHEMA_VERSION, generatedAt, sourceProjectId, collections: collectionManifest };
+    manifest.manifestHmacSha256 = manifestMac(manifest, env);
+    await fs.writeFile(path.join(stagingDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+    await fs.rename(stagingDir, targetDir);
+    return manifest;
+  } catch (error) {
+    await fs.rm(stagingDir, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 export async function validateBundle(bundleDir, env = process.env) {
   const manifestPath = path.join(bundleDir, 'manifest.json');
   const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
   if (manifest.schemaVersion !== SCHEMA_VERSION || typeof manifest.sourceProjectId !== 'string' ||
-      typeof manifest.generatedAt !== 'string' || !manifest.collections || typeof manifest.collections !== 'object' ||
-      Array.isArray(manifest.collections)) {
+      !manifest.sourceProjectId.trim() || typeof manifest.generatedAt !== 'string' ||
+      !Number.isFinite(Date.parse(manifest.generatedAt)) || !manifest.collections ||
+      typeof manifest.collections !== 'object' || Array.isArray(manifest.collections) ||
+      typeof manifest.manifestHmacSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.manifestHmacSha256)) {
     throw new Error('[FINAL_BACKUP] Invalid or unsupported manifest schema.');
   }
+  const expectedMac = manifestMac(manifest, env);
+  const supplied = Buffer.from(manifest.manifestHmacSha256, 'hex');
+  const expected = Buffer.from(expectedMac, 'hex');
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
+    throw new Error('[FINAL_BACKUP] Manifest authentication failed; metadata may be altered.');
+  }
+
   const allRecords = [];
+  const seenDocuments = new Set();
   for (const collectionPath of Object.keys(manifest.collections).sort()) {
+    if (!validateCollectionPath(collectionPath)) throw new Error('[FINAL_BACKUP] Invalid collection path: ' + collectionPath);
     const meta = manifest.collections[collectionPath];
     if (!meta || !Number.isInteger(meta.documentCount) || meta.documentCount < 0 ||
         typeof meta.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
-        typeof meta.file !== 'string' || path.basename(meta.file) !== meta.file || !meta.file.endsWith('.json.enc')) {
+        meta.file !== recordsFileName(collectionPath)) {
       throw new Error('[FINAL_BACKUP] Invalid manifest entry: ' + collectionPath);
     }
     const plaintext = decryptText(await fs.readFile(path.join(bundleDir, meta.file), 'utf8'), env);
@@ -159,10 +247,13 @@ export async function validateBundle(bundleDir, env = process.env) {
       throw new Error('[FINAL_BACKUP] Collection path/count mismatch: ' + collectionPath);
     }
     for (const doc of parsed.documents) {
-      if (!doc || typeof doc.path !== 'string' || !doc.data || typeof doc.data !== 'object' ||
-          !doc.path.startsWith(collectionPath + '/') || doc.path.split('/').length % 2 !== 0) {
-        throw new Error('[FINAL_BACKUP] Invalid document record in ' + collectionPath);
+      if (!doc || typeof doc.path !== 'string' ||
+          doc.path.split('/').length !== collectionPath.split('/').length + 1 ||
+          !doc.path.startsWith(collectionPath + '/') || !doc.data || typeof doc.data !== 'object' ||
+          Array.isArray(doc.data) || seenDocuments.has(doc.path)) {
+        throw new Error('[FINAL_BACKUP] Invalid or duplicate document record in ' + collectionPath);
       }
+      seenDocuments.add(doc.path);
       allRecords.push(doc);
     }
   }
