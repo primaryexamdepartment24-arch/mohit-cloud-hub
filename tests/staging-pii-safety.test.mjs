@@ -74,3 +74,13 @@ test('cleanup utility is dry-run only and refuses production target before readi
   assert.equal(result.status, 1);
   assert.match(result.stderr, /Production target explicitly blocked/);
 });
+
+test('synthetic seeder refuses to run unless both emulator hosts are loopback and project is demo-only', () => {
+  const script = new URL('../scripts/seed-synthetic-emulators.mjs', import.meta.url).pathname;
+  const noEmulator = spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env.PATH || '', GCLOUD_PROJECT: 'demo-kvs-samadhan' } });
+  assert.equal(noEmulator.status, 1);
+  assert.match(noEmulator.stderr, /both Auth and Firestore emulator hosts must be loopback/);
+  const production = spawnSync(process.execPath, [script], { encoding: 'utf8', env: { PATH: process.env.PATH || '', GCLOUD_PROJECT: 'mohit-cloud-hub', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099', FIRESTORE_EMULATOR_HOST: '127.0.0.1:8080' } });
+  assert.equal(production.status, 1);
+  assert.match(production.stderr, /project ID must be a demo-/);
+});
