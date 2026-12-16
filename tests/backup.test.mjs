@@ -43,6 +43,14 @@ test('restore always blocks production and requires explicit non-prod confirmati
   }), /CONFIRM_NON_PROD_RESTORE/);
 });
 
+test('Admin SDK binary Buffer fields round-trip as Buffer values', () => {
+  const original = Buffer.from([0, 1, 127, 128, 255]);
+  const serialized = serializeFirestore(original);
+  const restored = deserializeFirestore(serialized, {}, {});
+  assert.equal(Buffer.isBuffer(restored), true);
+  assert.deepEqual(restored, original);
+});
+
 test('reserved type marker in ordinary user data round-trips safely', () => {
   const original = { __finalBackupType: 'date', value: 'this is ordinary user text' };
   const serialized = serializeFirestore(original);
