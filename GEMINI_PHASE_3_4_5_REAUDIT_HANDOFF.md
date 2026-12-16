@@ -28,7 +28,7 @@
 
 ## CI evidence (automated only)
 
-Latest completed passing run for the restore-recovery implementation: [GitHub Actions run #244](https://github.com/primaryexamdepartment24-arch/mohit-cloud-hub/actions/runs/49853964175), run ID `49853964175`, tested commit `791ccaed722d1f2b9d73fb8c1188b496d45a8a45`. The run's single job completed successfully; Cloudflare staging whitelist, inline JS syntax, Service Worker checks, high/critical dependency audit gate, and the Firestore Rules Emulator/npm test step all completed successfully. Test suite count is 30 Node tests (27 existing + 3 new restore fault-injection tests), 35 Firestore Rules Emulator tests, and 5 Service Worker tests: 70 automated tests total. 19 moderate dependency advisories remain. The run did not deploy or inspect staging Firebase rules, staging Cloudflare response headers, real staging accounts, or Google Drive.
+Latest completed passing PR CI: [GitHub Actions run #274](https://github.com/primaryexamdepartment24-arch/mohit-cloud-hub/actions/runs/49880848384), run ID `49880848384`, exact tested head `b3488d4787cedd65973b1d291787331d4efc927d`. The single `firestore-rules` job completed successfully. Its logs verify 38 Node tests (38 passed, 0 failed), 35 Firestore Rules Emulator tests (35 passing), and 5 Service Worker tests (5 passed, 0 failed): 78 automated tests total. Cloudflare staging whitelist/exclusion checks, six inline JavaScript blocks, service-worker syntax/cache isolation, and the high/critical dependency advisory gate passed. `npm audit` still reports 19 moderate severity vulnerabilities; the gate does not claim these are absent. CI used demo/emulator infrastructure only. It did **not** deploy or inspect staging Firebase rules, staging Cloudflare response headers, real staging accounts, or Google Drive.
 
 CI used demo/emulator test infrastructure. It did **not** deploy or inspect staging Firebase rules, staging Cloudflare response headers, real staging accounts, or Google Drive.
 
@@ -37,7 +37,7 @@ CI used demo/emulator test infrastructure. It did **not** deploy or inspect stag
 ## Seven blocking items — evidence and required re-audit
 
 ### 1. M-02 — Browser Manifest HMAC Verification
-**Code status: implemented; automated evidence present.** Inspect the V2 uploader in `index.html` and tests in `tests/backup-v2.test.mjs`. Confirm canonical unsigned-manifest bytes, HKDF info label, salt validation, HMAC verify call, and that verification precedes OAuth/Firestore/Drive side effects. Tests cover Web Crypto parity, tampered manifest rejection, and wrong-key rejection.  
+**Code status: implemented; automated evidence present.** On current head `b3488d4787cedd65973b1d291787331d4efc927d`, inspect the V2 uploader in `index.html` and tests in `tests/backup-v2.test.mjs`. The latest audit fixed two browser-uploader escaping defects: the HKDF info label now uses the NUL domain separator matching Node, and the collection filename regex uses escaped dots (not literal-backslash matching). Regression assertions guard both. Confirm canonical unsigned-manifest bytes, HKDF info label, salt validation, HMAC verify call, and that verification precedes OAuth/Firestore/Drive side effects. Run #274 passed the automated suite including the browser Web Crypto parity/tampering/wrong-key tests.  
 **Still required:** Manual staging BAK-09/BAK-10 with a synthetic bundle and synthetic staging Drive account. Current matrix says NOT RUN. Do not label manual proof complete.
 
 ### 2. M-01 — Versioned HKDF Key Separation (V2)
