@@ -80,3 +80,9 @@ No staging Drive upload, remote read-back hash check, or restore was attempted. 
 ## Safety disposition
 
 Production `main`, live app, production Firebase, production OAuth, billing and live Google Drive were not accessed or changed. No merge or deployment is authorized by this evidence. Keep Phase 5 at **REJECT / BLOCK MERGE** until the outstanding staging and manual evidence is independently reviewed.
+
+## 6. Repository governance observations — ACTION REQUIRED
+
+- GitHub branch metadata currently reports `security-hardening` as **unprotected** (`protected: false`; protection enabled: false). No branch-protection setting was changed. Project Lead should configure required reviews/status checks using GitHub repository settings before merge, if supported by the owner's governance policy.
+- PR #56 is still open and targets `main`, but its head branch is `security/chat-atomicity-tests-ci-2026-12-15` at `a8ff1be8adf1e024ccee85b4f731d00d464c02f4`; it is not the current `security-hardening` branch. Do not merge or retarget it automatically. Gemini must decide whether it is superseded, needs a fresh PR, or requires a separately reviewed cherry-pick.
+- The latest documentation commit `9aaf52368045fd7e1a5ae0abad2300e7c1b65e81` records the successful CI evidence from its parent code/documentation HEAD `81e1469...`. No workflow run has yet been observed for this latest docs-only commit at the time of this update.
