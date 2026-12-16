@@ -5,18 +5,21 @@ import test from "node:test";
 
 const serviceWorkerSource = await readFile(new URL("../sw.js", import.meta.url), "utf8");
 
-function createHarness({cacheKeys = [], fetchImpl = async () => ({source:"network"})} = {}) {
+function createHarness({
+  cacheKeys = [],
+  cacheEntries = new Map(),
+  fetchImpl = async () => ({ source: "network" })
+} = {}) {
   const listeners = {};
   const deletedCaches = [];
   const openedCaches = [];
-  const appCacheMatches = [];
-  const globalCacheMatches = [];
-  const cachedResponse = {source:"current-app-cache"};
-  const appCache = {
+  const cacheMatches = [];
+  const cache = {
     addAll: async () => {},
-    match: async request => {
-      appCacheMatches.push(request.url);
-      return cachedResponse;
+    match: async (request, options) => {
+      const key = typeof request === "string" ? request : request.url;
+      cacheMatches.push({ key, options: options ?? null });
+      return cacheEntries.get(key) ?? null;
     }
   };
   const caches = {
@@ -27,16 +30,13 @@ function createHarness({cacheKeys = [], fetchImpl = async () => ({source:"networ
     },
     open: async name => {
       openedCaches.push(name);
-      return appCache;
-    },
-    match: async request => {
-      globalCacheMatches.push(request.url);
-      return {source:"another-app-cache"};
+      return cache;
     }
   };
   const self = {
-    location: {origin:"https://samadhan.example"},
-    clients: {claim: async () => {}},
+    location: { origin: "https://samadhan.example" },
+    registration: { scope: "https://samadhan.example/mohit-cloud-hub/" },
+    clients: { claim: async () => {} },
     skipWaiting: async () => {},
     addEventListener: (name, callback) => { listeners[name] = callback; }
   };
@@ -46,17 +46,11 @@ function createHarness({cacheKeys = [], fetchImpl = async () => ({source:"networ
     caches,
     URL,
     Promise,
+    Response,
     fetch: fetchImpl
   });
 
-  return {
-    listeners,
-    deletedCaches,
-    openedCaches,
-    appCacheMatches,
-    globalCacheMatches,
-    cachedResponse
-  };
+  return { listeners, deletedCaches, openedCaches, cacheMatches };
 }
 
 test("activation deletes only older KVS Samadhan cache names", async () => {
@@ -69,13 +63,62 @@ test("activation deletes only older KVS Samadhan cache names", async () => {
     ]
   });
   let activation;
-  harness.listeners.activate({waitUntil: promise => { activation = promise; }});
+  harness.listeners.activate({ waitUntil: promise => { activation = promise; } });
   await activation;
 
   assert.deepEqual(harness.deletedCaches, ["mohit-cloud-hub-v80-old"]);
 });
 
-test("offline fallback looks only inside the current KVS Samadhan cache", async () => {
+test("offline static fallback ignores query strings and stays in the current app cache", async () => {
+  const cached = { source: "current-app-cache" };
+  const url = "https://samadhan.example/mohit-cloud-hub/index.html?utm_source=test";
+  const harness = createHarness({
+    cacheEntries: new Map([["https://samadhan.example/mohit-cloud-hub/index.html", cached]]),
+    fetchImpl: async () => { throw new Error("offline"); }
+  });
+  let responsePromise;
+  harness.listeners.fetch({
+    request: { method: "GET", url, mode: "cors" },
+    respondWith: promise => { responsePromise = promise; }
+  });
+
+  const response = await responsePromise;
+  assert.equal(response, cached);
+  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v82-cache-scope"]);
+  assert.deepEqual(harness.cacheMatches, [{
+    key: url,
+    options: { ignoreSearch: true }
+  }]);
+});
+
+test("offline navigation falls back to the cached app shell", async () => {
+  const appShell = { source: "cached-app-shell" };
+  const harness = createHarness({
+    cacheEntries: new Map([[
+      "https://samadhan.example/mohit-cloud-hub/index.html",
+      appShell
+    ]]),
+    fetchImpl: async () => { throw new Error("offline"); }
+  });
+  let responsePromise;
+  harness.listeners.fetch({
+    request: {
+      method: "GET",
+      url: "https://samadhan.example/mohit-cloud-hub/deep-link",
+      mode: "navigate"
+    },
+    respondWith: promise => { responsePromise = promise; }
+  });
+
+  const response = await responsePromise;
+  assert.equal(response, appShell);
+  assert.deepEqual(harness.cacheMatches.map(entry => entry.key), [
+    "https://samadhan.example/mohit-cloud-hub/deep-link",
+    "https://samadhan.example/mohit-cloud-hub/index.html"
+  ]);
+});
+
+test("uncached offline GET resolves to a valid non-cacheable 503 Response", async () => {
   const harness = createHarness({
     fetchImpl: async () => { throw new Error("offline"); }
   });
@@ -83,14 +126,41 @@ test("offline fallback looks only inside the current KVS Samadhan cache", async 
   harness.listeners.fetch({
     request: {
       method: "GET",
-      url: "https://samadhan.example/mohit-cloud-hub/index.html"
+      url: "https://samadhan.example/mohit-cloud-hub/missing.js",
+      mode: "cors"
     },
     respondWith: promise => { responsePromise = promise; }
   });
 
   const response = await responsePromise;
-  assert.equal(response, harness.cachedResponse);
-  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v82-cache-scope"]);
-  assert.deepEqual(harness.appCacheMatches, ["https://samadhan.example/mohit-cloud-hub/index.html"]);
-  assert.deepEqual(harness.globalCacheMatches, []);
+  assert.ok(response instanceof Response);
+  assert.equal(response.status, 503);
+  assert.equal(response.statusText, "Service Unavailable");
+  assert.equal(response.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(response.headers.get("cache-control"), "no-store");
+});
+
+test("non-GET and cross-origin requests are not intercepted", () => {
+  const harness = createHarness();
+  let respondWithCalled = false;
+
+  harness.listeners.fetch({
+    request: {
+      method: "POST",
+      url: "https://samadhan.example/mohit-cloud-hub/api",
+      mode: "cors"
+    },
+    respondWith: () => { respondWithCalled = true; }
+  });
+  harness.listeners.fetch({
+    request: {
+      method: "GET",
+      url: "https://other.example/resource",
+      mode: "cors"
+    },
+    respondWith: () => { respondWithCalled = true; }
+  });
+
+  assert.equal(respondWithCalled, false);
+  assert.deepEqual(harness.openedCaches, []);
 });
