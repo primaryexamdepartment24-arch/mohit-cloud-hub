@@ -59,7 +59,7 @@ A restore writes document paths found in the bundle; it does not delete destinat
 
 ## Cloud storage
 
-This commit creates encrypted bundle files locally. It does **not** automatically upload to Google Cloud Storage or Google Drive. The Google Drive connector is currently unavailable in this ChatGPT environment, and no bucket, Drive destination, retention policy, billing mode, or cloud credentials were specified. Silently creating or using cloud storage could incur charges or expose data. The encrypted bundle can be uploaded manually to an owner-controlled private destination after access controls, retention, region, and cost are approved. Upload only the encrypted collection files and manifest; keep the encryption key separate.
+The CLI creates encrypted bundle files locally; it does not upload automatically. The `security-hardening` app branch now includes an admin-only browser uploader that uses the app's existing Google Drive OAuth (`drive.file`) connection. It accepts only `manifest.json` plus the exact encrypted collection filenames declared by that manifest, creates a new timestamped folder under the existing `KVS Samadhan/Backup` folder, uploads each file (multipart for files up to 5 MiB; resumable for larger files), and downloads each uploaded file again to compare SHA-256. It never overwrites or deletes earlier backup folders. This uploader still requires a manual staging test with the owner's Drive account before being trusted for a real backup. It does not create a Cloud Storage bucket or change billing. The manifest is signed/authenticated but its metadata is not encrypted; the actual Firestore records are encrypted in the `.json.enc` files. Keep the encryption key separate.
 
 ## Known scope limits
 
