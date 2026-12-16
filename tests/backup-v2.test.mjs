@@ -53,7 +53,7 @@ test('V2 manifest signature verifies with Web Crypto HKDF/HMAC', async () => {
       'HKDF', false, ['deriveKey']);
     const wrongHmacKey = await crypto.webcrypto.subtle.deriveKey({
       name: 'HKDF', hash: 'SHA-256', salt,
-      info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0')
+      info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0')
     }, wrongImported, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['verify']);
     assert.equal(await crypto.webcrypto.subtle.verify('HMAC', wrongHmacKey, signature, canonical), false,
       'browser Web Crypto rejects a manifest with the wrong master key');
