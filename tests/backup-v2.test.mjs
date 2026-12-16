@@ -126,22 +126,20 @@ test('browser uploader verifies V2 manifest HMAC before any Drive OAuth or write
   assert.ok(verifyAt >= 0 && oauthAt > verifyAt && driveLookupAt > verifyAt);
   assert.match(uploader, /Manifest HMAC verification failed/);
   assert.ok(uploader.includes('globalThis.KVS_SAMADHAN_BACKUP_V2.manifestHkdfInfo'));
-  const slash = String.fromCharCode(92);
-  const manifestInfo = 'MANIFEST-HMAC-V2' + slash + '0';
-  const doubleEscapedManifestInfo = 'MANIFEST-HMAC-V2' + slash + slash + '0';
-  assert.ok(uploader.includes(manifestInfo), 'browser HKDF info label matches the Node V2 derivation domain');
-  assert.ok(!uploader.includes(doubleEscapedManifestInfo), 'browser HKDF info label must not contain a literal backslash-zero');
-  assert.equal(BACKUP_V2.manifestHkdfInfo, manifestInfo.replace('MANIFEST-HMAC-V2', 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2'));
+  assert.ok(uploader.includes('globalThis.KVS_SAMADHAN_BACKUP_V2.isEncryptedCollectionFilename'));
+  assert.equal(BACKUP_V2.manifestHkdfInfo, 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0');
   assert.equal(BACKUP_V2.isEncryptedCollectionFilename('collection-0123456789abcdefabcd.json.enc'), true);
-  for (const invalid of ['collection-0123456789abcdefabcdXjsonXenc', 'collection-0123456789abcdefabcd.jsonXenc', 'collection-0123456789abcdefabcdXjson.enc', 'collection-0123456789abcdefabcg.json.enc', '../collection-0123456789abcdefabcd.json.enc']) {
-    assert.equal(BACKUP_V2.isEncryptedCollectionFilename(invalid), false, 'reject invalid encrypted filename: ' + invalid);
+  for (const invalid of [
+    'collection-0123456789abcdefabcdXjsonXenc',
+    'collection-0123456789abcdefabcd.jsonXenc',
+    'collection-0123456789abcdefabcdXjson.enc',
+    'collection-0123456789abcdefabcg.json.enc',
+    '../collection-0123456789abcdefabcd.json.enc',
+    'collection-0123456789abcdefabcd.json.enc.bak'
+  ]) {
+    assert.equal(BACKUP_V2.isEncryptedCollectionFilename(invalid), false,
+      'reject invalid encrypted filename: ' + invalid);
   }
-  const escapedDot = slash + '.';
-  const filenamePattern = 'isEncryptedCollectionFilename(name)';
-  const doubleEscapedDot = slash + slash + '.';
-  const doubleEscapedFilenamePattern = '/^collection-[a-f0-9]{20}' + doubleEscapedDot + 'json' + doubleEscapedDot + 'enc$/';
-  assert.ok(uploader.includes(filenamePattern), 'browser uploader uses shared encrypted filename validator');
-  assert.ok(!uploader.includes(doubleEscapedFilenamePattern), 'filename regex must not require literal backslashes');
   assert.match(uploader, /keyInput\.value = ""/);
   assert.doesNotMatch(uploader, /localStorage|sessionStorage/);
 });
