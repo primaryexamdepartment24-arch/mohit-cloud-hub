@@ -2,7 +2,7 @@
 
 Branch: `security-hardening`  
 Tested code SHA: `738bfcd312ae34e545ecb73db8b925e6c60ccff1`  
-Current branch HEAD when recorded: `cf14bb2c8a441ae6807f232018d203ed631fc601`
+Current branch HEAD when recorded: `81e1469e315bb1bb4b0a0a070fcb908beedbeec8`
 
 ## 1. Backup V2 browser HMAC test — PASS (automated)
 
@@ -31,6 +31,21 @@ The Web Crypto test in `tests/backup-v2.test.mjs` asserts:
 - Different master key-derived HMAC key => `false`.
 
 The source test was fetched from the exact tested branch. CI executed the test file on the exact SHA above. This is automated cryptographic/unit evidence, not a manual browser upload test.
+
+## 1A. Re-validation on current branch HEAD — PASS (automated CI)
+
+GitHub Actions push run #248 tested the exact current branch HEAD:
+- Commit: `81e1469e315bb1bb4b0a0a070fcb908beedbeec8`
+- Run: https://github.com/primaryexamdepartment24-arch/mohit-cloud-hub/actions/runs/49858935218
+- Run ID: `49858935218`; job ID: `153638130473`; conclusion: success.
+- Cloudflare staging whitelist and source-asset parity checks: PASS.
+- Inline JavaScript syntax: 6 blocks validated.
+- Service Worker syntax and tests: 5 passed, 0 failed.
+- Backup/build/restore Node test suite: 30 passed, 0 failed.
+- Firestore Rules Emulator: 35 passing.
+- High/critical dependency advisory gate: completed successfully.
+
+This is a fresh automated run on the documentation-bearing HEAD. It does not convert any manual staging/browser/Drive test into a pass and does not prove deployed Firebase rules or response headers.
 
 ## 2. Staging Firebase deployed rules — NOT VERIFIED
 
