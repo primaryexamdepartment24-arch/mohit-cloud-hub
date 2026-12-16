@@ -13,9 +13,10 @@ function createHarness({
   const listeners = {};
   const deletedCaches = [];
   const openedCaches = [];
+  const precachedFiles = [];
   const cacheMatches = [];
   const cache = {
-    addAll: async () => {},
+    addAll: async files => { precachedFiles.push(...files); },
     match: async (request, options) => {
       const requestUrl = typeof request === "string" ? request : request.url;
       const key = options?.ignoreSearch
@@ -57,7 +58,7 @@ function createHarness({
     fetch: fetchImpl
   });
 
-  return { listeners, deletedCaches, openedCaches, cacheMatches };
+  return { listeners, deletedCaches, openedCaches, cacheMatches, precachedFiles };
 }
 
 test("install precaches the shared backup V2 constants module", async () => {
@@ -66,6 +67,7 @@ test("install precaches the shared backup V2 constants module", async () => {
   harness.listeners.install({ waitUntil: promise => { installation = promise; } });
   await installation;
   assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v83-cache-scope"]);
+  assert.ok(harness.precachedFiles.includes("./backup-v2-constants.js"));
 });
 
 test("activation deletes only older KVS Samadhan cache names", async () => {
