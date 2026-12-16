@@ -165,6 +165,7 @@ test('bundle rejects corrupted encrypted .json.enc bytes before decrypting', asy
     const encrypted = await fs.readFile(encryptedPath);
     encrypted[0] ^= 0xff;
     await fs.writeFile(encryptedPath, encrypted);
+    assert.notEqual(sha256(await fs.readFile(encryptedPath, 'utf8')), entry.fileSha256);
     await assert.rejects(
       validateBundle(dir, { BACKUP_ENCRYPTION_KEY: key }),
       /Encrypted file SHA-256 mismatch: students/
