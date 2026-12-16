@@ -60,12 +60,20 @@ function createHarness({
   return { listeners, deletedCaches, openedCaches, cacheMatches };
 }
 
+test("install precaches the shared backup V2 constants module", async () => {
+  const harness = createHarness();
+  let installation;
+  harness.listeners.install({ waitUntil: promise => { installation = promise; } });
+  await installation;
+  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v83-cache-scope"]);
+});
+
 test("activation deletes only older KVS Samadhan cache names", async () => {
   const harness = createHarness({
     cacheKeys: [
       "another-project-cache",
       "mohit-cloud-hub-v80-old",
-      "mohit-cloud-hub-v82-cache-scope",
+      "mohit-cloud-hub-v83-cache-scope",
       "mohit-cloud-hub2-unrelated"
     ]
   });
@@ -91,7 +99,7 @@ test("offline static fallback ignores query strings and stays in the current app
 
   const response = await responsePromise;
   assert.equal(response, cached);
-  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v82-cache-scope"]);
+  assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v83-cache-scope"]);
   assert.equal(harness.cacheMatches.length, 1);
   assert.equal(harness.cacheMatches[0].key, url);
   assert.equal(harness.cacheMatches[0].options.ignoreSearch, true);
