@@ -6,7 +6,7 @@ import '../backup-v2-constants.js';
 export const LEGACY_SCHEMA_VERSION = 1;
 export const SCHEMA_VERSION = 2;
 const V2_ENCRYPTION_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-ENCRYPTION-V2\0';
-const V2_MANIFEST_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0';
+const { manifestHkdfInfo: V2_MANIFEST_INFO, collectionPrefix: COLLECTION_FILE_PREFIX, collectionSuffix: COLLECTION_FILE_SUFFIX, isEncryptedCollectionFilename } = globalThis.KVS_SAMADHAN_BACKUP_V2;
 export const STAGING_PROJECT_ID = 'kvs-samadhan-test-src';
 export const PRODUCTION_PROJECT_ID = 'mohit-cloud-hub';
 export const PRODUCTION_PROJECT_NUMBER = '572884166400';
