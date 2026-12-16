@@ -44,7 +44,17 @@ try {
       documentCount += 1;
     }
   }
-  console.log('[SYNTHETIC_SEED] Emulator-only fixture loaded:', JSON.stringify({ projectId, authUsers: fixture.authUsers.length, firestoreDocuments: documentCount }));
+  for (const user of fixture.authUsers) {
+    const stored = await auth.getUser(user.localId);
+    if (stored.email !== user.email) throw new Error('Auth emulator read-back mismatch.');
+  }
+  for (const [collection, documents] of Object.entries(fixture.firestore)) {
+    for (const id of Object.keys(documents)) {
+      const stored = await db.collection(collection).doc(id).get();
+      if (!stored.exists) throw new Error('Firestore emulator read-back mismatch.');
+    }
+  }
+  console.log('[SYNTHETIC_SEED] Emulator-only fixture loaded and read-back verified:', JSON.stringify({ projectId, authUsers: fixture.authUsers.length, firestoreDocuments: documentCount }));
 } catch (error) {
   console.error('[SYNTHETIC_SEED] Failed:', error.message || error);
   process.exitCode = 1;

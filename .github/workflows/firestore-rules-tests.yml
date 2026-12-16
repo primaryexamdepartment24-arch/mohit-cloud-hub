@@ -74,5 +74,5 @@ jobs:
           retention-days: 3
       - name: Check high and critical dependency advisories
         run: npm audit --audit-level=high
-      - name: Run Firestore Rules Emulator tests
-        run: npx firebase emulators:exec --only firestore --project demo-mohit-cloud-hub "npm test"
+      - name: Run Auth and Firestore Emulator synthetic seed and rules tests
+        run: npx firebase emulators:exec --only auth,firestore --project demo-mohit-cloud-hub "GCLOUD_PROJECT=demo-mohit-cloud-hub npm run emulator:seed-synthetic && npm test"
