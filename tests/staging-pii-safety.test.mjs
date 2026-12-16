@@ -33,6 +33,11 @@ test('Auth backup encrypts export, verifies integrity and refuses overwrite', as
     const manifest = await createAuthBundle({ outputDir: bundle, sourceProjectId: STAGING_PROJECT_ID, plaintext, env: { BACKUP_ENCRYPTION_KEY: key } });
     assert.equal(manifest.userCount, 1);
     assert.equal((await validateAuthBundle(bundle, { BACKUP_ENCRYPTION_KEY: key })).manifest.userCount, 1);
+    const manifestPath = path.join(bundle, 'auth-manifest.json');
+    const originalManifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    await fs.writeFile(manifestPath, JSON.stringify({ ...originalManifest, userCount: 99 }));
+    await assert.rejects(validateAuthBundle(bundle, { BACKUP_ENCRYPTION_KEY: key }), /manifest authentication failed/);
+    await fs.writeFile(manifestPath, JSON.stringify(originalManifest));
     assert.match(await fs.readFile(path.join(bundle, 'auth-users.json.enc'), 'utf8'), /aes-256-gcm/);
     await assert.rejects(createAuthBundle({ outputDir: bundle, sourceProjectId: STAGING_PROJECT_ID, plaintext, env: { BACKUP_ENCRYPTION_KEY: key } }), /refusing overwrite/);
   } finally { await fs.rm(root, { recursive: true, force: true }); }

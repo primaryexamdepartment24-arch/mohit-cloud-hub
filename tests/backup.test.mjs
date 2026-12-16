@@ -259,6 +259,7 @@ test('bundle rejects invalid collection/document paths and duplicate records', a
 test('export and restore CLI --dry-run subprocesses do not load credentials or write to Firestore', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-cli-dry-run-'));
   const bundleDir = path.join(root, 'bundle');
+  const exportOutputDir = path.join(root, 'export-output-must-not-exist');
   const cleanEnv = {
     PATH: process.env.PATH || '',
     BACKUP_ENCRYPTION_KEY: key
@@ -273,11 +274,12 @@ test('export and restore CLI --dry-run subprocesses do not load credentials or w
       new URL('../scripts/export-firestore.mjs', import.meta.url).pathname, '--dry-run'
     ], {
       encoding: 'utf8',
-      env: { PATH: cleanEnv.PATH, FIRESTORE_SOURCE_PROJECT_ID: 'demo-kvs-samadhan' },
+      env: { PATH: cleanEnv.PATH, FIRESTORE_SOURCE_PROJECT_ID: 'demo-kvs-samadhan', BACKUP_OUTPUT_DIR: exportOutputDir },
       timeout: 15000
     });
     assert.equal(exportResult.status, 0, exportResult.stderr || exportResult.stdout);
     assert.match(exportResult.stdout, /DRY-RUN PASS: configuration validated/);
+    await assert.rejects(fs.stat(exportOutputDir), { code: 'ENOENT' });
 
     const verifyResult = spawnSync(process.execPath, [
       new URL('../scripts/verify-backup.mjs', import.meta.url).pathname,
