@@ -4,8 +4,11 @@
   const manifestHkdfInfo = "KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0";
   const collectionPrefix = "collection-";
   const collectionSuffix = ".json.enc";
-  const regexMetaCharacters = new Set(["\\\\", ".", "*", "+", "?", "^", "$", "{", "}", "(", ")", "|", "[", "]"]);
+  const slash = String.fromCharCode(92);
+  const regexMetaCharacters = new Set([slash, ".", "*", "+", "?", "^", "$", "{", "}", "(", ")", "|", "[", "]"]);
   const escapeRegexLiteral = value => Array.from(value, character =>
+    regexMetaCharacters.has(character) ? slash + character : character
+  ).join("");
     regexMetaCharacters.has(character) ? "\\\\" + character : character
   ).join("");
   const encryptedCollectionFilename = new RegExp(
