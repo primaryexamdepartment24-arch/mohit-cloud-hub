@@ -17,8 +17,15 @@ function createHarness({
   const cache = {
     addAll: async () => {},
     match: async (request, options) => {
-      const key = typeof request === "string" ? request : request.url;
-      cacheMatches.push({ key, options: options ?? null });
+      const requestUrl = typeof request === "string" ? request : request.url;
+      const key = options?.ignoreSearch
+        ? (() => {
+            const parsed = new URL(requestUrl);
+            parsed.search = "";
+            return parsed.href;
+          })()
+        : requestUrl;
+      cacheMatches.push({ key: requestUrl, options: options ?? null });
       return cacheEntries.get(key) ?? null;
     }
   };
