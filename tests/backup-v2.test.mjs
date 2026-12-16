@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import fs from 'node:fs/promises';
+import { encryptText, manifestMacV1, sha256, stableStringify, validateBundle, writeBundle } from '../scripts/backup-core.mjs';
+
+const raw = Buffer.alloc(32, 41);
+const env = { BACKUP_ENCRYPTION_KEY: raw.toString('base64') };
+const wrongEnv = { BACKUP_ENCRYPTION_KEY: Buffer.alloc(32, 42).toString('base64') };
+
+test('V2 bundle derives separate HKDF encryption and manifest authentication keys', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'backup-v2-'));
+  const dir = path.join(root, 'bundle');
+  try {
+    const manifest = await writeBundle({ outputDir: dir, sourceProjectId: 'synthetic-source',
+      collections: [{ path: 'students', documents: [{ path: 'students/a', data: { name: 'Synthetic' } }] }], env });
+    assert.equal(manifest.schemaVersion, 2);
+    assert.equal(manifest.keyDerivation, 'HKDF-SHA-256');
+    assert.equal(manifest.keyDerivationVersion, 2);
+    assert.equal(Buffer.from(manifest.kdfSalt, 'base64').length, 16);
+    const envelope = JSON.parse(await fs.readFile(path.join(dir, manifest.collections.students.file), 'utf8'));
+    assert.equal(envelope.formatVersion, 2);
+    assert.deepEqual((await validateBundle(dir, env)).records[0].data, { name: 'Synthetic' });
+    await assert.rejects(validateBundle(dir, wrongEnv), /Manifest authentication failed/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('V2 manifest signature verifies with Web Crypto HKDF/HMAC', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'backup-v2-webcrypto-'));
+  const dir = path.join(root, 'bundle');
+  try {
+    const manifest = await writeBundle({ outputDir: dir, sourceProjectId: 'synthetic-source', collections: [], env });
+    const { manifestHmacSha256, ...unsigned } = manifest;
+    const salt = Buffer.from(manifest.kdfSalt, 'base64');
+    const imported = await crypto.webcrypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
+    const hmacKey = await crypto.webcrypto.subtle.deriveKey({
+      name: 'HKDF', hash: 'SHA-256', salt,
+      info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0')
+    }, imported, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['verify']);
+    const signature = Uint8Array.from(manifestHmacSha256.match(/.{2}/g), p => parseInt(p, 16));
+    assert.equal(await crypto.webcrypto.subtle.verify('HMAC', hmacKey, signature,
+      new TextEncoder().encode(stableStringify(unsigned))), true);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('V2 rejects modified manifest metadata and encrypted bytes', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'backup-v2-tamper-'));
+  const dir = path.join(root, 'bundle');
+  try {
+    await writeBundle({ outputDir: dir, sourceProjectId: 'synthetic-source',
+      collections: [{ path: 'students', documents: [{ path: 'students/a', data: { name: 'Synthetic' } }] }], env });
+    const mp = path.join(dir, 'manifest.json');
+    const original = JSON.parse(await fs.readFile(mp, 'utf8'));
+    await fs.writeFile(mp, JSON.stringify({ ...original, sourceProjectId: 'tampered-source' }));
+    await assert.rejects(validateBundle(dir, env), /Manifest authentication failed/);
+    await fs.writeFile(mp, JSON.stringify(original));
+    const fp = path.join(dir, original.collections.students.file);
+    const bytes = await fs.readFile(fp); bytes[bytes.length - 2] ^= 1; await fs.writeFile(fp, bytes);
+    await assert.rejects(validateBundle(dir, env), /Encrypted file SHA-256 mismatch/);
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+test('V1 authenticated bundles remain readable', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'backup-v1-'));
+  const dir = path.join(root, 'bundle');
+  try {
+    await fs.mkdir(dir);
+    const payload = stableStringify({ collectionPath: 'students', documents: [{ path: 'students/legacy-1', data: { legacy: true } }] });
+    const encrypted = encryptText(payload, env);
+    const file = 'collection-' + crypto.createHash('sha256').update('students').digest('hex').slice(0, 20) + '.json.enc';
+    await fs.writeFile(path.join(dir, file), encrypted);
+    const unsigned = { schemaVersion: 1, generatedAt: '2026-12-16T00:00:00.000Z', sourceProjectId: 'legacy-source',
+      collections: { students: { documentCount: 1, sha256: sha256(payload), file } } };
+    const manifest = { ...unsigned, manifestHmacSha256: manifestMacV1(unsigned, env) };
+    await fs.writeFile(path.join(dir, 'manifest.json'), JSON.stringify(manifest));
+    const result = await validateBundle(dir, env);
+    assert.equal(result.manifest.schemaVersion, 1);
+    assert.deepEqual(result.records[0].data, { legacy: true });
+  } finally { await fs.rm(root, { recursive: true, force: true }); }
+});

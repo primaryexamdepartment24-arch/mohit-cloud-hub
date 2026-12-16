@@ -228,3 +228,20 @@ This runbook helps a future assistant/maintainer understand the architecture and
 
 ---
 **Samadhan : Your Digital Solution powered by Mohit Sharma**
+
+
+## 13. V2 cryptography and partial restore recovery
+
+New bundles use schema V2: HKDF-SHA-256 with a random 16-byte salt derives separate encryption and manifest-HMAC subkeys using distinct domain-separation labels. The CLI authenticates the manifest before trusting metadata and validates encrypted file hashes. V1 bundles remain readable using the legacy V1 verification path; they are not silently upgraded. Browser upload accepts V2 only and performs Web Crypto HMAC verification before OAuth or Drive side effects. The master key is entered locally in an admin-only password field and is not persisted; browser memory cannot be guaranteed physically zeroized.
+
+### Partial multi-batch restore recovery
+Firestore batch commits are not globally atomic. If a restore stops after one or more batches:
+1. Stop; do not blindly rerun against the same partially populated target.
+2. Preserve the encrypted bundle and sanitized logs.
+3. Isolate the target from application users and treat it as partial.
+4. Preferred recovery: use a fresh, empty non-production project/database, re-verify the bundle, restore from the beginning, and validate counts/representative records.
+5. If retaining the same target is unavoidable, inventory every document written by the interrupted run and compare full contents against the authenticated bundle. Never overwrite a conflict or delete uncertain data without explicit owner-approved recovery.
+6. Current script does not implement automatic resume/rollback; the documented safe route is a fresh isolated target.
+
+### Export consistency
+The Admin SDK traversal is not a point-in-time snapshot and cannot enumerate subcollections beneath deleted/non-existent parents. Use an approved write-freeze/maintenance window or supported snapshot/export facility for a consistent recovery point.

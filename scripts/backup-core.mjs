@@ -2,7 +2,10 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-export const SCHEMA_VERSION = 1;
+export const LEGACY_SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+const V2_ENCRYPTION_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-ENCRYPTION-V2\\0';
+const V2_MANIFEST_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0';
 export const PRODUCTION_PROJECT_ID = 'mohit-cloud-hub';
 export const PRODUCTION_PROJECT_NUMBER = '572884166400';
 
@@ -134,42 +137,77 @@ function encryptionKey(env = process.env) {
   return key;
 }
 
-function manifestMac(manifest, env = process.env) {
+export function manifestMacV1(manifest, env = process.env) {
   const { manifestHmacSha256, ...unsigned } = manifest;
   return crypto.createHmac('sha256', encryptionKey(env))
-    .update('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-V1\0')
+    .update('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-V1\\0')
     .update(stableStringify(unsigned))
     .digest('hex');
 }
 
+function deriveV2Key(env, salt, info) {
+  const master = encryptionKey(env);
+  try {
+    return Buffer.from(crypto.hkdfSync('sha256', master, salt, Buffer.from(info, 'utf8'), 32));
+  } finally { master.fill(0); }
+}
+
+function manifestMacV2(manifest, env = process.env) {
+  const { manifestHmacSha256, ...unsigned } = manifest;
+  if (manifest.keyDerivation !== 'HKDF-SHA-256' || manifest.keyDerivationVersion !== 2 ||
+      typeof manifest.kdfSalt !== 'string') throw new Error('[FINAL_BACKUP] Invalid V2 key derivation metadata.');
+  const salt = Buffer.from(manifest.kdfSalt, 'base64');
+  if (salt.length !== 16 || salt.toString('base64') !== manifest.kdfSalt) throw new Error('[FINAL_BACKUP] Invalid V2 HKDF salt.');
+  const key = deriveV2Key(env, salt, V2_MANIFEST_INFO);
+  try { return crypto.createHmac('sha256', key).update(stableStringify(unsigned)).digest('hex'); }
+  finally { key.fill(0); }
+}
+
 export function encryptText(plainText, env = process.env) {
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', encryptionKey(env), iv);
-  const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
-  return JSON.stringify({
-    algorithm: 'aes-256-gcm',
-    iv: iv.toString('base64'),
-    authTag: cipher.getAuthTag().toString('base64'),
-    ciphertext: encrypted.toString('base64')
-  }, null, 2) + '\n';
+  const key = encryptionKey(env);
+  try {
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+    return JSON.stringify({ algorithm: 'aes-256-gcm', iv: iv.toString('base64'),
+      authTag: cipher.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64') }, null, 2) + '\\n';
+  } finally { key.fill(0); }
+}
+
+function encryptTextV2(plainText, env, salt) {
+  const iv = crypto.randomBytes(12);
+  const key = deriveV2Key(env, salt, V2_ENCRYPTION_INFO);
+  try {
+    const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+    const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
+    return JSON.stringify({ formatVersion: 2, keyDerivation: 'HKDF-SHA-256',
+      kdfSalt: salt.toString('base64'), algorithm: 'aes-256-gcm', iv: iv.toString('base64'),
+      authTag: cipher.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64') }, null, 2) + '\\n';
+  } finally { key.fill(0); }
 }
 
 export function decryptText(envelopeText, env = process.env) {
   const envelope = JSON.parse(envelopeText);
-  if (envelope.algorithm !== 'aes-256-gcm' ||
-      typeof envelope.iv !== 'string' || typeof envelope.authTag !== 'string' ||
-      typeof envelope.ciphertext !== 'string') {
+  if (envelope.algorithm !== 'aes-256-gcm' || typeof envelope.iv !== 'string' ||
+      typeof envelope.authTag !== 'string' || typeof envelope.ciphertext !== 'string') {
     throw new Error('Invalid or unsupported encrypted backup envelope.');
   }
   const iv = Buffer.from(envelope.iv, 'base64');
-  const authTag = Buffer.from(envelope.authTag, 'base64');
-  if (iv.length !== 12 || authTag.length !== 16) throw new Error('Invalid AES-GCM IV or authentication tag.');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', encryptionKey(env), iv);
-  decipher.setAuthTag(authTag);
-  return Buffer.concat([
-    decipher.update(Buffer.from(envelope.ciphertext, 'base64')),
-    decipher.final()
-  ]).toString('utf8');
+  const tag = Buffer.from(envelope.authTag, 'base64');
+  if (iv.length !== 12 || tag.length !== 16) throw new Error('Invalid AES-GCM IV or authentication tag.');
+  let key;
+  if (envelope.formatVersion === 2) {
+    if (envelope.keyDerivation !== 'HKDF-SHA-256' || typeof envelope.kdfSalt !== 'string') throw new Error('Invalid V2 encrypted backup key metadata.');
+    const salt = Buffer.from(envelope.kdfSalt, 'base64');
+    if (salt.length !== 16 || salt.toString('base64') !== envelope.kdfSalt) throw new Error('Invalid V2 encrypted backup salt.');
+    key = deriveV2Key(env, salt, V2_ENCRYPTION_INFO);
+  } else if (envelope.formatVersion === undefined) key = encryptionKey(env);
+  else throw new Error('Unsupported encrypted backup format version.');
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(Buffer.from(envelope.ciphertext, 'base64')), decipher.final()]).toString('utf8');
+  } finally { key.fill(0); }
 }
 
 export function sha256(text) {
@@ -201,6 +239,7 @@ export async function writeBundle({ outputDir, sourceProjectId, collections, gen
 
   const stagingDir = await fs.mkdtemp(path.join(parentDir, '.' + path.basename(targetDir) + '.tmp-'));
   try {
+    const bundleSalt = crypto.randomBytes(16);
     const collectionManifest = {};
     const usedFiles = new Set();
     for (const entry of [...collections].sort((a, b) => a.path.localeCompare(b.path))) {
@@ -222,7 +261,7 @@ export async function writeBundle({ outputDir, sourceProjectId, collections, gen
       const fileName = recordsFileName(entry.path);
       if (usedFiles.has(fileName)) throw new Error('Backup collection filename collision.');
       usedFiles.add(fileName);
-      const encryptedPayload = encryptText(payload, env);
+      const encryptedPayload = encryptTextV2(payload, env, bundleSalt);
       await fs.writeFile(path.join(stagingDir, fileName), encryptedPayload, { flag: 'wx', mode: 0o600 });
       collectionManifest[entry.path] = {
         documentCount: records.length,
@@ -231,8 +270,9 @@ export async function writeBundle({ outputDir, sourceProjectId, collections, gen
         file: fileName
       };
     }
-    const manifest = { schemaVersion: SCHEMA_VERSION, generatedAt, sourceProjectId, collections: collectionManifest };
-    manifest.manifestHmacSha256 = manifestMac(manifest, env);
+    const manifest = { schemaVersion: SCHEMA_VERSION, keyDerivation: 'HKDF-SHA-256', keyDerivationVersion: 2,
+      kdfSalt: bundleSalt.toString('base64'), generatedAt, sourceProjectId, collections: collectionManifest };
+    manifest.manifestHmacSha256 = manifestMacV2(manifest, env);
     await fs.writeFile(path.join(stagingDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
     await fs.rename(stagingDir, targetDir);
     return manifest;
@@ -245,14 +285,20 @@ export async function writeBundle({ outputDir, sourceProjectId, collections, gen
 export async function validateBundle(bundleDir, env = process.env) {
   const manifestPath = path.join(bundleDir, 'manifest.json');
   const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
-  if (manifest.schemaVersion !== SCHEMA_VERSION || typeof manifest.sourceProjectId !== 'string' ||
-      !manifest.sourceProjectId.trim() || typeof manifest.generatedAt !== 'string' ||
-      !Number.isFinite(Date.parse(manifest.generatedAt)) || !manifest.collections ||
-      typeof manifest.collections !== 'object' || Array.isArray(manifest.collections) ||
+  if (![LEGACY_SCHEMA_VERSION, SCHEMA_VERSION].includes(manifest.schemaVersion) ||
+      typeof manifest.sourceProjectId !== 'string' || !manifest.sourceProjectId.trim() ||
+      typeof manifest.generatedAt !== 'string' || !Number.isFinite(Date.parse(manifest.generatedAt)) ||
+      !manifest.collections || typeof manifest.collections !== 'object' || Array.isArray(manifest.collections) ||
       typeof manifest.manifestHmacSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(manifest.manifestHmacSha256)) {
     throw new Error('[FINAL_BACKUP] Invalid or unsupported manifest schema.');
   }
-  const expectedMac = manifestMac(manifest, env);
+  if (manifest.schemaVersion === 2 &&
+      (manifest.keyDerivation !== 'HKDF-SHA-256' || manifest.keyDerivationVersion !== 2 ||
+       typeof manifest.kdfSalt !== 'string' || Buffer.from(manifest.kdfSalt, 'base64').length !== 16 ||
+       Buffer.from(manifest.kdfSalt, 'base64').toString('base64') !== manifest.kdfSalt)) {
+    throw new Error('[FINAL_BACKUP] Invalid V2 manifest key derivation metadata.');
+  }
+  const expectedMac = manifest.schemaVersion === 2 ? manifestMacV2(manifest, env) : manifestMacV1(manifest, env);
   const supplied = Buffer.from(manifest.manifestHmacSha256, 'hex');
   const expected = Buffer.from(expectedMac, 'hex');
   if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) {
@@ -270,6 +316,7 @@ export async function validateBundle(bundleDir, env = process.env) {
       throw new Error('[FINAL_BACKUP] Invalid manifest entry: ' + collectionPath);
     }
     const encryptedPayload = await fs.readFile(path.join(bundleDir, meta.file), 'utf8');
+    if (manifest.schemaVersion === 2 && meta.fileSha256 === undefined) throw new Error('[FINAL_BACKUP] V2 manifest is missing encrypted file SHA-256: ' + collectionPath);
     if (meta.fileSha256 !== undefined) {
       if (typeof meta.fileSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(meta.fileSha256) ||
           sha256(encryptedPayload) !== meta.fileSha256) {

@@ -660,6 +660,8 @@ body:has(.utility-panel[open]){overflow:hidden}
               <strong>🔐 Encrypted Backend Backup to Google Drive</strong>
               <p class="muted" style="margin:7px 0">Admin-only upload. पहले local computer पर FINAL_BACKUP verify करें। यहाँ केवल signed manifest और encrypted collection files (.json.enc) स्वीकार होंगी; कोई plain student record upload नहीं होगा।</p>
               <input type="file" id="encryptedProjectBackupFiles" multiple accept=".json,.enc,application/json" style="max-width:100%">
+              <label for="encryptedProjectBackupKey" class="muted" style="display:block;margin-top:9px">Backup master key (base64, 32 bytes) — केवल इस upload session के लिए</label>
+              <input type="password" id="encryptedProjectBackupKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Locally enter backup key" style="max-width:100%">
               <button type="button" id="uploadEncryptedProjectBackupBtn" style="margin-top:9px">☁️ Upload Verified Backup to Drive</button>
               <p id="encryptedProjectBackupStatus" class="muted" role="status" aria-live="polite" style="margin:9px 0 0">Google Drive में KVS Samadhan / Backup folder आवश्यक है। Existing backups overwrite या delete नहीं होंगे।</p>
             </div>
@@ -3063,48 +3065,73 @@ async function uploadEncryptedProjectBackup() {
     }
   };
   assertCurrent();
-
-  const files = Array.from(encryptedProjectBackupFiles?.files || []);
-  if (!files.length) throw new Error("पहले verified FINAL_BACKUP folder की सभी files select करें।");
-  const allowedName = name => name === "manifest.json" || /^collection-[a-f0-9]{20}\.json\.enc$/.test(name);
-  if (files.some(file => !allowedName(file.name))) {
-    throw new Error("केवल manifest.json और collection-<hash>.json.enc encrypted files upload की जा सकती हैं।");
+  const keyInput = document.getElementById("encryptedProjectBackupKey");
+  const keyText = keyInput?.value?.trim() || "";
+  if (keyInput) keyInput.value = "";
+  if (!keyText) throw new Error("V2 backup master key आवश्यक है। इसे केवल locally enter करें।");
+  let masterKeyBytes;
+  try {
+    const binary = atob(keyText);
+    masterKeyBytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+  } catch { throw new Error("Backup master key valid base64 नहीं है।"); }
+  if (masterKeyBytes.length !== 32 || btoa(String.fromCharCode(...masterKeyBytes)).replace(/=+$/, "") !== keyText.replace(/=+$/, "")) {
+    masterKeyBytes.fill(0);
+    throw new Error("Backup master key base64-encoded 32-byte key होनी चाहिए।");
   }
-  if (new Set(files.map(file => file.name)).size !== files.length) {
-    throw new Error("Duplicate filenames मिले। एक backup bundle की हर file केवल एक बार select करें।");
-  }
-  const manifestFile = files.find(file => file.name === "manifest.json");
-  if (!manifestFile) throw new Error("manifest.json शामिल करना आवश्यक है।");
-  const manifest = JSON.parse(await manifestFile.text());
-  assertCurrent();
-  if (manifest.schemaVersion !== 1 || manifest.sourceProjectId !== firebaseConfig.projectId ||
-      !/^[a-f0-9]{64}$/.test(manifest.manifestHmacSha256 || "") ||
-      !manifest.collections || typeof manifest.collections !== "object" || Array.isArray(manifest.collections)) {
-    throw new Error("Manifest schema, project ID या signature field valid नहीं है।");
-  }
-  const expectedFiles = Object.values(manifest.collections).map(item => item?.file);
-  if (expectedFiles.some(name => typeof name !== "string" || !/^collection-[a-f0-9]{20}\.json\.enc$/.test(name)) ||
-      new Set(expectedFiles).size !== expectedFiles.length ||
-      files.length !== expectedFiles.length + 1 ||
-      expectedFiles.some(name => !files.some(file => file.name === name))) {
-    throw new Error("Selected files manifest की collection file list से match नहीं करतीं।");
-  }
-
-  // Verify each selected encrypted file against its authenticated manifest hash before Drive access.
-  const hex = buffer =>
-    Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
-
-  const expectedHashByFile = new Map(
-    Object.values(manifest.collections).map(entry => [entry.file, entry.fileSha256])
-  );
-
-  for (const file of files) {
-    if (file.name === "manifest.json") continue;
-    assertCurrent();
-    const localSha256 = hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
-    if (localSha256 !== expectedHashByFile.get(file.name)) {
-      throw new Error("Encrypted file SHA-256 mismatch with manifest.json: " + file.name);
+  try {
+    const files = Array.from(encryptedProjectBackupFiles?.files || []);
+    const allowed = name => name === "manifest.json" || /^collection-[a-f0-9]{20}\\.json\\.enc$/.test(name);
+    if (!files.length || files.some(file => !allowed(file.name)) || new Set(files.map(file => file.name)).size !== files.length) {
+      throw new Error("केवल manifest.json और unique encrypted collection files select करें।");
     }
+    const manifestFile = files.find(file => file.name === "manifest.json");
+    if (!manifestFile) throw new Error("manifest.json शामिल करना आवश्यक है।");
+    const manifest = JSON.parse(await manifestFile.text());
+    assertCurrent();
+    if (manifest.schemaVersion !== 2 || manifest.keyDerivation !== "HKDF-SHA-256" ||
+        manifest.keyDerivationVersion !== 2 || typeof manifest.kdfSalt !== "string" ||
+        !/^[a-f0-9]{64}$/.test(manifest.manifestHmacSha256 || "")) {
+      throw new Error("केवल authenticated V2 manifest स्वीकार है। V1 bundle को CLI से verify करके नया V2 backup बनाएं।");
+    }
+    const salt = Uint8Array.from(atob(manifest.kdfSalt), ch => ch.charCodeAt(0));
+    if (salt.length !== 16 || btoa(String.fromCharCode(...salt)) !== manifest.kdfSalt) throw new Error("Manifest HKDF salt invalid है।");
+    const hkdf = await crypto.subtle.importKey("raw", masterKeyBytes, "HKDF", false, ["deriveKey"]);
+    const hmacKey = await crypto.subtle.deriveKey({
+      name: "HKDF", hash: "SHA-256", salt,
+      info: new TextEncoder().encode("KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0")
+    }, hkdf, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["verify"]);
+    const { manifestHmacSha256, ...unsigned } = manifest;
+    const stableJson = value => value === null || typeof value !== "object" ? JSON.stringify(value) :
+      Array.isArray(value) ? "[" + value.map(stableJson).join(",") + "]" :
+      "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableJson(value[key])).join(",") + "}";
+    const signature = Uint8Array.from(manifestHmacSha256.match(/.{2}/g), pair => parseInt(pair, 16));
+    const valid = await crypto.subtle.verify("HMAC", hmacKey, signature, new TextEncoder().encode(stableJson(unsigned)));
+    if (!valid) throw new Error("Manifest HMAC verification failed. Key wrong या manifest tampered है।");
+    assertCurrent();
+    if (manifest.sourceProjectId !== firebaseConfig.projectId || !manifest.collections ||
+        typeof manifest.collections !== "object" || Array.isArray(manifest.collections)) {
+      throw new Error("Authenticated manifest का source project या collection schema इस app से match नहीं करता।");
+    }
+    const entries = Object.entries(manifest.collections);
+    const expectedFiles = entries.map(([, entry]) => entry?.file);
+    if (expectedFiles.some(name => typeof name !== "string" || !/^collection-[a-f0-9]{20}\\.json\\.enc$/.test(name)) ||
+        new Set(expectedFiles).size !== expectedFiles.length || files.length !== expectedFiles.length + 1 ||
+        expectedFiles.some(name => !files.some(file => file.name === name))) {
+      throw new Error("Selected files authenticated manifest की file list से match नहीं करतीं।");
+    }
+    const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
+    const expectedHashByFile = new Map(entries.map(([, entry]) => [entry.file, entry.fileSha256]));
+    for (const file of files) {
+      if (file.name === "manifest.json") continue;
+      assertCurrent();
+      const expectedHash = expectedHashByFile.get(file.name);
+      if (typeof expectedHash !== "string" || !/^[a-f0-9]{64}$/.test(expectedHash)) throw new Error("Authenticated manifest encrypted hash invalid: " + file.name);
+      const localHash = hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      if (localHash !== expectedHash) throw new Error("Encrypted file SHA-256 mismatch: " + file.name);
+    }
+    assertCurrent();
+  } finally {
+    masterKeyBytes.fill(0);
   }
 
   // Start OAuth while the click's user gesture is still active.
