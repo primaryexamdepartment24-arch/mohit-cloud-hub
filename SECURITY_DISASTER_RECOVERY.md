@@ -139,7 +139,7 @@ The current `firestore.rules` includes:
 - Live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD` and a 32-byte base64 `BACKUP_ENCRYPTION_KEY`.
 - Restore to `mohit-cloud-hub` or the source project is blocked in code. Live restore requires a separate non-production target and two explicit confirmation variables.
 - Collection payloads use AES-256-GCM. The manifest is plaintext metadata; the encryption key must be kept separately.
-- Cloud upload is not configured. No Cloud Storage bucket or Drive destination was selected, and no paid storage/billing change was authorized. See `FINAL_BACKUP/README.md`.
+- An admin-only browser uploader has been added to the `security-hardening` app branch. It uploads only the signed manifest and encrypted `.json.enc` files into a new timestamped folder under the already-connected `KVS Samadhan/Backup` Drive folder, then reads each file back and verifies SHA-256. It has not yet passed a manual staging test with the owner's Drive account. No Cloud Storage bucket or billing change was created. See `FINAL_BACKUP/README.md`.
 - The recursive Admin SDK export is not a transactionally consistent point-in-time snapshot. Concurrent writes can be observed at different times; use an approved write freeze/maintenance window or a supported snapshot/export facility for a strict recovery point. Subcollections under deleted/non-existent parent documents are not discoverable by the current traversal.
 
 Recommended backup controls to configure in Google Cloud/Firebase:
