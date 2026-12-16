@@ -15,7 +15,9 @@ import {
   where,
   serverTimestamp,
   setDoc,
-  updateDoc
+  updateDoc,
+  runTransaction,
+  writeBatch
 } from "firebase/firestore";
 import { after, before, beforeEach, describe, it } from "mocha";
 
@@ -369,6 +371,319 @@ describe("Firestore security rules", () => {
       ownerUid: USER_A, ownerName: "Teacher A", title: "My file", fileType: "PDF",
       className: "", subject: "", description: "", driveUrl: "https://drive.google.com/file/d/example/view",
       status: "pending", createdAt: serverTimestamp()
+    }));
+  });
+
+  describe("Shared chat sender identity", () => {
+    it("rejects any client-supplied senderName field", async () => {
+      await seedUser(USER_A);
+      const db = testEnv.authenticatedContext(
+        USER_A, auth(USER_A)
+      ).firestore();
+      await assertFails(runTransaction(db, async transaction => {
+        transaction.set(doc(db, "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_00"), {
+          slotId: "slot_00", slotIndex: 0, sequence: 1,
+          text: "Impersonation attempt", senderUid: USER_A,
+          senderName: "School Principal", createdAt: serverTimestamp()
+        });
+      }));
+      const stateAfterRejectedSend = await assertSucceeds(getDoc(doc(db, "publicChat", "state")));
+      if (stateAfterRejectedSend.exists()) {
+        throw new Error("Rejected impersonation transaction must not create the chat state document.");
+      }
+    });
+
+    it("allows chat messages identified only by the authenticated UID", async () => {
+      await seedUser(USER_A);
+      const db = testEnv.authenticatedContext(
+        USER_A, auth(USER_A)
+      ).firestore();
+      await assertSucceeds(runTransaction(db, async transaction => {
+        transaction.set(doc(db, "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_00"), {
+          slotId: "slot_00", slotIndex: 0, sequence: 1,
+          text: "UID-bound identity message", senderUid: USER_A,
+          createdAt: serverTimestamp()
+        });
+      }));
+    });
+  });
+
+  describe("Shared chat atomicity and adversarial writes", () => {
+    async function seedChatState(lastSequence, nextSlot, messages = []) {
+      await testEnv.withSecurityRulesDisabled(async context => {
+        const db = context.firestore();
+        await setDoc(doc(db, "publicChat", "state"), {
+          lastSequence, nextSlot, updatedAt: new Date()
+        });
+        for (const message of messages) {
+          await setDoc(doc(db, "publicChatMessages", message.slotId), message);
+        }
+      });
+    }
+
+    async function sendNextMessage(db, text) {
+      const stateRef = doc(db, "publicChat", "state");
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          return await runTransaction(db, async transaction => {
+            const stateSnap = await transaction.get(stateRef);
+            const state = stateSnap.data();
+            const slotIndex = state.nextSlot;
+            const sequence = state.lastSequence + 1;
+            const slotId = "slot_" + String(slotIndex).padStart(2, "0");
+            transaction.update(stateRef, {
+              lastSequence: sequence,
+              nextSlot: (slotIndex + 1) % 100,
+              updatedAt: serverTimestamp()
+            });
+            transaction.set(doc(db, "publicChatMessages", slotId), {
+              slotId, slotIndex, sequence, text,
+              senderUid: USER_A, createdAt: serverTimestamp()
+            });
+          });
+        } catch (error) {
+          if (error?.code !== "permission-denied" || attempt === 2) throw error;
+        }
+      }
+    }
+
+    it("allows initial state and slot_00 message only in the same transaction", async () => {
+      await seedUser(USER_A);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(runTransaction(db, async transaction => {
+        transaction.set(doc(db, "publicChat", "state"), {
+          lastSequence: 1, nextSlot: 1, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_00"), {
+          slotId: "slot_00", slotIndex: 0, sequence: 1,
+          text: "First message", senderUid: USER_A, createdAt: serverTimestamp()
+        });
+      }));
+    });
+
+    it("rejects a state-only sequence advance", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertFails(updateDoc(doc(db, "publicChat", "state"), {
+        lastSequence: 2, nextSlot: 2, updatedAt: serverTimestamp()
+      }));
+    });
+
+    it("rejects a message-only write without a matching state advance", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertFails(setDoc(doc(db, "publicChatMessages", "slot_01"), {
+        slotId: "slot_01", slotIndex: 1, sequence: 2,
+        text: "Unpaired message", senderUid: USER_A, createdAt: serverTimestamp()
+      }));
+    });
+
+    it("allows a valid next message when state and message advance atomically", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(sendNextMessage(db, "Paired message"));
+    });
+
+    it("supports the circular buffer rollover from slot_99 to slot_00", async () => {
+      await seedUser(USER_A);
+      await seedChatState(100, 99);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(sendNextMessage(db, "Slot 99"));
+      await assertSucceeds(sendNextMessage(db, "Wrapped slot 00"));
+      const state = await assertSucceeds(getDoc(doc(db, "publicChat", "state")));
+      if (state.data().lastSequence !== 102 || state.data().nextSlot !== 1) {
+        throw new Error("Chat sequence/slot state did not wrap correctly.");
+      }
+      await assertSucceeds(getDoc(doc(db, "publicChatMessages", "slot_99")));
+      await assertSucceeds(getDoc(doc(db, "publicChatMessages", "slot_00")));
+    });
+
+    it("allows the next transaction to overwrite an occupied circular-buffer slot", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1, [{
+        slotId: "slot_01", slotIndex: 1, sequence: 0,
+        text: "Old message", senderUid: USER_B, createdAt: new Date()
+      }]);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertSucceeds(sendNextMessage(db, "Replacement message"));
+      const replaced = await assertSucceeds(getDoc(doc(db, "publicChatMessages", "slot_01")));
+      if (replaced.data().text !== "Replacement message" || replaced.data().sequence !== 2) {
+        throw new Error("Occupied slot was not replaced with the next valid message.");
+      }
+    });
+
+    it("serializes concurrent send transactions without duplicate slot or sequence", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await Promise.all([
+        sendNextMessage(db, "Concurrent A"),
+        sendNextMessage(db, "Concurrent B")
+      ]);
+      const state = await assertSucceeds(getDoc(doc(db, "publicChat", "state")));
+      if (state.data().lastSequence !== 3 || state.data().nextSlot !== 3) {
+        throw new Error("Concurrent sends did not serialize to consecutive sequence values.");
+      }
+      const first = await assertSucceeds(getDoc(doc(db, "publicChatMessages", "slot_01")));
+      const second = await assertSucceeds(getDoc(doc(db, "publicChatMessages", "slot_02")));
+      if (![first.data().text, second.data().text].includes("Concurrent A") ||
+          ![first.data().text, second.data().text].includes("Concurrent B")) {
+        throw new Error("Concurrent messages were lost or written to duplicate slots.");
+      }
+    });
+
+    it("rejects a message whose senderUid does not match the authenticated user", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1);
+      const db = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+      await assertFails(runTransaction(db, async transaction => {
+        transaction.update(doc(db, "publicChat", "state"), {
+          lastSequence: 2, nextSlot: 2, updatedAt: serverTimestamp()
+        });
+        transaction.set(doc(db, "publicChatMessages", "slot_01"), {
+          slotId: "slot_01", slotIndex: 1, sequence: 2,
+          text: "Wrong sender", senderUid: USER_B, createdAt: serverTimestamp()
+        });
+      }));
+    });
+
+    it("allows Admin message clearing but does not allow deleting chat state", async () => {
+      await seedUser(USER_A);
+      await seedChatState(1, 1, [{
+        slotId: "slot_00", slotIndex: 0, sequence: 1,
+        text: "Existing message", senderUid: USER_A, createdAt: new Date()
+      }]);
+      const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+      const batch = writeBatch(adminDb);
+      batch.delete(doc(adminDb, "publicChatMessages", "slot_00"));
+      await assertSucceeds(batch.commit());
+      await assertFails(deleteDoc(doc(adminDb, "publicChat", "state")));
+      const state = await assertSucceeds(getDoc(doc(adminDb, "publicChat", "state")));
+      if (!state.exists()) throw new Error("Admin clear must preserve the chat sequence state.");
+      const message = await assertSucceeds(getDoc(doc(adminDb, "publicChatMessages", "slot_00")));
+      if (message.exists()) throw new Error("Admin clear did not remove the message document.");
+    });
+  });
+
+
+  it("prevents cross-user Drive connection access", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "driveConnections", USER_B), {
+        ownerUid: USER_B, folderId: "folder-b", folderName: "KVS Samadhan",
+        parentId: "parent-b", connected: true, verifiedAt: new Date(), updatedAt: new Date()
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDoc(doc(userDb, "driveConnections", USER_B)));
+  });
+
+  it("prevents one approved user from deleting another user's community submission", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await setDoc(doc(db, "communitySharedFiles", "user-b-resource"), {
+        ownerUid: USER_B, ownerName: "Teacher B", title: "Resource", fileType: "PDF",
+        className: "5B", subject: "Maths", description: "",
+        driveUrl: "https://drive.google.com/file/d/example/view",
+        status: "pending", createdAt: new Date()
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(deleteDoc(doc(userDb, "communitySharedFiles", "user-b-resource")));
+  });
+
+  it("rejects malformed community submissions and client-side approval", async () => {
+    await seedUser(USER_A);
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "communitySettings", "main"), {
+        enabled: true, updatedAt: new Date(), updatedBy: ADMIN_UID
+      });
+    });
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const base = {
+      ownerUid: USER_A, ownerName: "Teacher A", title: "Resource", fileType: "PDF",
+      className: "5B", subject: "Maths", description: "",
+      driveUrl: "https://drive.google.com/file/d/example/view",
+      status: "pending", createdAt: serverTimestamp()
+    };
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ...base, driveUrl: "https://drive.google.com.evil.example/file"
+    }));
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ...base, status: "approved"
+    }));
+    await assertFails(addDoc(collection(userDb, "communitySharedFiles"), {
+      ...base, unexpectedField: true
+    }));
+  });
+
+  it("keeps Samadhan announcements readable by approved users and writable only by Admin", async () => {
+    await seedUser(USER_A);
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    const announcement = doc(userDb, "samadhanAnnouncements", "notice-1");
+    await assertFails(setDoc(announcement, {
+      text: "Fake notice", createdAt: serverTimestamp(), createdBy: USER_A
+    }));
+    await assertSucceeds(setDoc(doc(adminDb, "samadhanAnnouncements", "notice-1"), {
+      text: "Official notice", createdAt: serverTimestamp(), createdBy: ADMIN_UID
+    }));
+    await assertSucceeds(getDoc(announcement));
+    await assertFails(updateDoc(announcement, { text: "Edited notice" }));
+    await assertFails(deleteDoc(announcement));
+    await assertSucceeds(deleteDoc(doc(adminDb, "samadhanAnnouncements", "notice-1")));
+  });
+
+  it("restricts Admin access-request updates to allowed status fields and values", async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await setDoc(doc(context.firestore(), "accessRequests", USER_A), {
+        name: "Teacher A", email: "teacher-a@example.com", status: "pending",
+        databaseStatus: "pending", createdAt: new Date()
+      });
+    });
+    const adminDb = testEnv.authenticatedContext(ADMIN_UID, auth(ADMIN_UID)).firestore();
+    const requestRef = doc(adminDb, "accessRequests", USER_A);
+    await assertFails(updateDoc(requestRef, { name: "Changed name" }));
+    await assertFails(updateDoc(requestRef, { status: "superadmin" }));
+    await assertSucceeds(updateDoc(requestRef, { databaseStatus: "revoked" }));
+  });
+
+
+  it("blocks Drive connection listing, cross-user writes, and unexpected fields", async () => {
+    await seedUser(USER_A);
+    await seedUser(USER_B);
+    const userDb = testEnv.authenticatedContext(USER_A, auth(USER_A)).firestore();
+    await assertFails(getDocs(collection(userDb, "driveConnections")));
+    await assertFails(setDoc(doc(userDb, "driveConnections", USER_B), {
+      ownerUid: USER_B,
+      folderId: "other-user-folder",
+      folderName: "KVS Samadhan",
+      parentId: "other-user-parent",
+      connected: true,
+      verifiedAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    }));
+    await assertFails(setDoc(doc(userDb, "driveConnections", USER_A), {
+      ownerUid: USER_A,
+      folderId: "own-folder",
+      folderName: "KVS Samadhan",
+      parentId: "own-parent",
+      connected: true,
+      verifiedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      adminOverride: true
     }));
   });
 

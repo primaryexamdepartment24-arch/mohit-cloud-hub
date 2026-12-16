@@ -1,0 +1,26 @@
+{
+  "authUsers": [
+    { "localId": "emu-admin-0001", "email": "admin-test@example.invalid", "emailVerified": true, "disabled": false, "displayName": "Synthetic Admin", "providerUserInfo": [] },
+    { "localId": "emu-teacher-0001", "email": "teacher-test@example.invalid", "emailVerified": true, "disabled": false, "displayName": "Synthetic Teacher", "providerUserInfo": [] },
+    { "localId": "emu-pending-0001", "email": "pending-test@example.invalid", "emailVerified": false, "disabled": false, "displayName": "Synthetic Pending", "providerUserInfo": [] },
+    { "localId": "emu-rejected-0001", "email": "rejected-test@example.invalid", "emailVerified": true, "disabled": false, "displayName": "Synthetic Rejected", "providerUserInfo": [] },
+    { "localId": "emu-disabled-0001", "email": "disabled-test@example.invalid", "emailVerified": true, "disabled": true, "displayName": "Synthetic Disabled", "providerUserInfo": [] }
+  ],
+  "firestore": {
+    "accessRequests": {
+      "emu-teacher-0001": { "uid": "emu-teacher-0001", "email": "teacher-test@example.invalid", "status": "approved", "displayName": "Synthetic Teacher" },
+      "emu-pending-0001": { "uid": "emu-pending-0001", "email": "pending-test@example.invalid", "status": "pending", "displayName": "Synthetic Pending" },
+      "emu-rejected-0001": { "uid": "emu-rejected-0001", "email": "rejected-test@example.invalid", "status": "rejected", "displayName": "Synthetic Rejected" }
+    },
+    "databaseAccess": {
+      "emu-admin-0001": { "enabled": true, "role": "admin" },
+      "emu-teacher-0001": { "enabled": true, "role": "teacher" },
+      "emu-disabled-0001": { "enabled": false, "role": "teacher" }
+    },
+    "userStorage": { "emu-teacher-0001": { "ownerUid": "emu-teacher-0001", "usedBytes": 0, "quotaBytes": 1048576 } },
+    "driveConnections": { "emu-teacher-0001": { "ownerUid": "emu-teacher-0001", "connected": false, "provider": "synthetic-only" } },
+    "communitySharedFiles": { "synthetic-file-0001": { "ownerUid": "emu-teacher-0001", "shared": false, "name": "Synthetic fixture only" } }
+  },
+  "emulatorAdminUid": "emu-admin-0001",
+  "note": "Synthetic-only fixtures. .invalid identities are not Google OAuth accounts and must never be created in production."
+}

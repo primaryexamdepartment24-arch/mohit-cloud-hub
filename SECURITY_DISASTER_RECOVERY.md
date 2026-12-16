@@ -25,6 +25,7 @@
 5. **Security test suite:** `tests/firestore.rules.test.js`.
 6. **CI workflow:** `.github/workflows/firestore-rules-tests.yml`.
 7. **Node test tooling:** `package.json`.
+8. **Encrypted Firestore backup tooling:** `scripts/backup-core.mjs`, `scripts/export-firestore.mjs`, `scripts/verify-backup.mjs`, `scripts/restore-firestore.mjs`, and `tests/backup.test.mjs`.
 
 The GitHub repository contains source code and configuration. It is not a backup of live Firestore documents, Google Drive file contents, Google account state, or GitHub/Firebase secrets.
 
@@ -128,7 +129,18 @@ The current `firestore.rules` includes:
 
 ## 7. Firestore data recovery: not yet verified
 
-**Important status:** This repository inspection does not establish that scheduled Firestore exports/backups are enabled, nor does it prove that a recent export exists or can be restored. Do not tell anyone that database backup is active until it has been configured and a test restore has succeeded.
+**Important status:** Encrypted Firestore export, verification, and guarded restore scripts have now been added on the `security-hardening` branch. GitHub Actions passed the repository test workflow for commit `587639f4b4abcf2296958236aeefda50a953e61f`, including the backup unit tests through `npm test`, dependency audit, staging build checks, and Firestore Rules Emulator tests. This is code/test validation only: no live Firestore export, cloud upload, or restore has been run. Therefore no recent production data backup is yet confirmed, and a successful test restore is still pending. Do not tell anyone that database backup is active until a real encrypted export has been completed and a restore into a separate non-production project has succeeded.
+
+### Added encrypted backup tooling (security-hardening only)
+
+- `npm run backup:export -- --dry-run`: configuration-only validation; no credentials/API calls/files.
+- `npm run backup:verify`: decrypts local bundle files and validates manifest, counts, and SHA-256.
+- `npm run backup:restore -- --dry-run`: validates bundle without initializing Firestore or writing data.
+- Live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD` and a 32-byte base64 `BACKUP_ENCRYPTION_KEY`.
+- Restore blocks production project ID `mohit-cloud-hub`, its project number `572884166400`, and the bundle's source project ID. Restore preflights bundle paths and uses create-only writes so existing documents are not overwritten; a later batch failure can still leave earlier batches committed. Live restore requires a separate non-production target and only `CONFIRM_NON_PROD_RESTORE=I_UNDERSTAND_NON_PROD_RESTORE`; no `CONFIRM_LIVE_PROD_RESTORE` variable is required. The target is blocked if it is `mohit-cloud-hub`, project number `572884166400`, or the manifest's `sourceProjectId`.
+- Collection payloads use AES-256-GCM. The manifest is plaintext metadata; the encryption key must be kept separately.
+- An admin-only browser uploader has been added to the `security-hardening` app branch. New manifests record `fileSha256` for every encrypted `.json.enc` file; the uploader computes each local SHA-256 and checks it against the manifest before any Drive folder creation or upload, then reads each uploaded file back and verifies SHA-256. The CLI continues to accept older authenticated manifests without `fileSha256`, using the existing decrypted-payload SHA-256 check. It has not yet passed a manual staging test with the owner's Drive account. No Cloud Storage bucket or billing change was created. See `FINAL_BACKUP/README.md`.
+- The recursive Admin SDK export is not a transactionally consistent point-in-time snapshot. Concurrent writes can be observed at different times; use an approved write freeze/maintenance window or a supported snapshot/export facility for a strict recovery point. Subcollections under deleted/non-existent parent documents are not discoverable by the current traversal.
 
 Recommended backup controls to configure in Google Cloud/Firebase:
 1. Choose a Cloud Storage bucket in the correct project/region and apply least-privilege IAM.
@@ -216,3 +228,20 @@ This runbook helps a future assistant/maintainer understand the architecture and
 
 ---
 **Samadhan : Your Digital Solution powered by Mohit Sharma**
+
+
+## 13. V2 cryptography and partial restore recovery
+
+New bundles use schema V2: HKDF-SHA-256 with a random 16-byte salt derives separate encryption and manifest-HMAC subkeys using distinct domain-separation labels. The CLI authenticates the manifest before trusting metadata and validates encrypted file hashes. V1 bundles remain readable using the legacy V1 verification path; they are not silently upgraded. Browser upload accepts V2 only and performs Web Crypto HMAC verification before OAuth or Drive side effects. The master key is entered locally in an admin-only password field and is not persisted; browser memory cannot be guaranteed physically zeroized.
+
+### Partial multi-batch restore recovery
+Firestore batch commits are not globally atomic. If a restore stops after one or more batches:
+1. Stop; do not blindly rerun against the same partially populated target.
+2. Preserve the encrypted bundle and sanitized logs.
+3. Isolate the target from application users and treat it as partial.
+4. Preferred recovery: use a fresh, empty non-production project/database, re-verify the bundle, restore from the beginning, and validate counts/representative records.
+5. If retaining the same target is unavoidable, inventory every document written by the interrupted run and compare full contents against the authenticated bundle. Never overwrite a conflict or delete uncertain data without explicit owner-approved recovery.
+6. The restore engine reports the number of fully committed batches when a later batch fails, stops immediately, and does not attempt rollback, delete, overwrite, or blind resume. Use a fresh isolated target for recovery. A deterministic synthetic fault-injection suite is in `tests/restore-recovery.test.mjs`: it injects a failure on batch 2, verifies batch 1 remains committed, verifies the error reports one committed batch, confirms no delete/rollback path is invoked, then verifies a fresh empty synthetic target can restore the full bundle from the beginning. It also verifies a preflight conflict aborts before the first commit. These are local fake-adapter tests, not a live Firestore drill.
+
+### Export consistency
+The Admin SDK traversal is not a point-in-time snapshot and cannot enumerate subcollections beneath deleted/non-existent parents. Use an approved write-freeze/maintenance window or supported snapshot/export facility for a consistent recovery point.
