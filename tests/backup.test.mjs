@@ -31,7 +31,7 @@ test('dry-run and live export guard', () => {
   assert.equal(isDryRun(['node', 'script', '--dry-run'], {}), true);
   assert.throws(() => enforceExportSafety({ dryRun: false, env: {} }), /Refusing live execution/);
   assert.doesNotThrow(() => enforceExportSafety({ dryRun: true, env: {} }));
-  assert.doesNotThrow(() => enforceExportSafety({ dryRun: false, env: { CONFIRM_LIVE_PROD_BACKUP: 'I_UNDERSTAND_LIVE_PROD' } }));
+  assert.throws(() => enforceExportSafety({ dryRun: false, projectId: 'kvs-samadhan-test-src', env: { CONFIRM_LIVE_PROD_BACKUP: 'I_UNDERSTAND_LIVE_PROD' } }), /CONFIRM_STAGING_EXPORT/);
 });
 
 test('restore requires only the explicit non-production confirmation and always blocks production/source', () => {
