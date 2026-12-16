@@ -29,7 +29,7 @@ test('AES-256-GCM round trip and tamper detection', () => {
 
 test('dry-run and live export guard', () => {
   assert.equal(isDryRun(['node', 'script', '--dry-run'], {}), true);
-  assert.throws(() => enforceExportSafety({ dryRun: false, env: {} }), /Refusing live execution/);
+  assert.throws(() => enforceExportSafety({ dryRun: false, projectId: 'unknown-project', env: {} }), /restricted to the approved staging project/);
   assert.doesNotThrow(() => enforceExportSafety({ dryRun: true, env: {} }));
   assert.throws(() => enforceExportSafety({ dryRun: false, projectId: 'kvs-samadhan-test-src', env: { CONFIRM_LIVE_PROD_BACKUP: 'I_UNDERSTAND_LIVE_PROD' } }), /CONFIRM_STAGING_EXPORT/);
 });
@@ -277,7 +277,7 @@ test('export and restore CLI --dry-run subprocesses do not load credentials or w
       timeout: 15000
     });
     assert.equal(exportResult.status, 0, exportResult.stderr || exportResult.stdout);
-    assert.match(exportResult.stdout, /DRY-RUN: configuration validated/);
+    assert.match(exportResult.stdout, /DRY-RUN PASS: configuration validated/);
 
     const verifyResult = spawnSync(process.execPath, [
       new URL('../scripts/verify-backup.mjs', import.meta.url).pathname,
