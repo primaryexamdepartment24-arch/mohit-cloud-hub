@@ -3081,7 +3081,7 @@ async function uploadEncryptedProjectBackup() {
   }
   try {
     const files = Array.from(encryptedProjectBackupFiles?.files || []);
-    const allowed = name => name === "manifest.json" || /^collection-[a-f0-9]{20}\.json\.enc$/.test(name);
+    const allowed = name => name === "manifest.json" || globalThis.KVS_SAMADHAN_BACKUP_V2.isEncryptedCollectionFilename(name);
     if (!files.length || files.some(file => !allowed(file.name)) || new Set(files.map(file => file.name)).size !== files.length) {
       throw new Error("केवल manifest.json और unique encrypted collection files select करें।");
     }
@@ -3099,7 +3099,7 @@ async function uploadEncryptedProjectBackup() {
     const hkdf = await crypto.subtle.importKey("raw", masterKeyBytes, "HKDF", false, ["deriveKey"]);
     const hmacKey = await crypto.subtle.deriveKey({
       name: "HKDF", hash: "SHA-256", salt,
-      info: new TextEncoder().encode("KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0")
+      info: new TextEncoder().encode(globalThis.KVS_SAMADHAN_BACKUP_V2.manifestHkdfInfo)
     }, hkdf, { name: "HMAC", hash: "SHA-256", length: 256 }, false, ["verify"]);
     const { manifestHmacSha256, ...unsigned } = manifest;
     const stableJson = value => value === null || typeof value !== "object" ? JSON.stringify(value) :
@@ -3115,7 +3115,7 @@ async function uploadEncryptedProjectBackup() {
     }
     const entries = Object.entries(manifest.collections);
     const expectedFiles = entries.map(([, entry]) => entry?.file);
-    if (expectedFiles.some(name => typeof name !== "string" || !/^collection-[a-f0-9]{20}\.json\.enc$/.test(name)) ||
+    if (expectedFiles.some(name => typeof name !== "string" || !globalThis.KVS_SAMADHAN_BACKUP_V2.isEncryptedCollectionFilename(name)) ||
         new Set(expectedFiles).size !== expectedFiles.length || files.length !== expectedFiles.length + 1 ||
         expectedFiles.some(name => !files.some(file => file.name === name))) {
       throw new Error("Selected files authenticated manifest की file list से match नहीं करतीं।");
