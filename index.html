@@ -656,6 +656,13 @@ body:has(.utility-panel[open]){overflow:hidden}
               <p id="driveConnectionStatus" class="muted" aria-live="polite">Not connected yet.</p>
               <button type="button" id="disconnectDriveBtn" class="secondary small" hidden>Disconnect this Drive</button>
             </div>
+            <div id="adminEncryptedBackupPanel" class="request" style="margin-top:14px" hidden>
+              <strong>🔐 Encrypted Backend Backup to Google Drive</strong>
+              <p class="muted" style="margin:7px 0">Admin-only upload. पहले local computer पर FINAL_BACKUP verify करें। यहाँ केवल signed manifest और encrypted collection files (.json.enc) स्वीकार होंगी; कोई plain student record upload नहीं होगा।</p>
+              <input type="file" id="encryptedProjectBackupFiles" multiple accept=".json,.enc,application/json" style="max-width:100%">
+              <button type="button" id="uploadEncryptedProjectBackupBtn" style="margin-top:9px">☁️ Upload Verified Backup to Drive</button>
+              <p id="encryptedProjectBackupStatus" class="muted" role="status" aria-live="polite" style="margin:9px 0 0">Google Drive में KVS Samadhan / Backup folder आवश्यक है। Existing backups overwrite या delete नहीं होंगे।</p>
+            </div>
             <div id="permanentDatabaseManager" hidden>
               <section class="request" style="margin-top:14px">
                 <strong>🛡️ Personal Backup &amp; Restore</strong>
@@ -1261,6 +1268,10 @@ function isStaleAttendanceOperation(operation, authEpoch, expectedUid) {
 const driveStatus = document.getElementById("driveConnectionStatus");
 const driveConnectBtn = document.getElementById("connectDriveBtn");
 const driveDisconnectBtn = document.getElementById("disconnectDriveBtn");
+const adminEncryptedBackupPanel = document.getElementById("adminEncryptedBackupPanel");
+const encryptedProjectBackupFiles = document.getElementById("encryptedProjectBackupFiles");
+const uploadEncryptedProjectBackupBtn = document.getElementById("uploadEncryptedProjectBackupBtn");
+const encryptedProjectBackupStatus = document.getElementById("encryptedProjectBackupStatus");
 
 async function ensureSamadhanSubfolders(folderId, headers, operation, authEpoch, expectedUid) {
   const assertCurrent = () => {
@@ -2743,6 +2754,10 @@ onAuthStateChanged(auth, async user => {
     driveConnectBtn.textContent = "Connect Google Drive";
   }
   if (driveDisconnectBtn) driveDisconnectBtn.hidden = true;
+  if (adminEncryptedBackupPanel) adminEncryptedBackupPanel.hidden = true;
+  if (encryptedProjectBackupFiles) encryptedProjectBackupFiles.value = "";
+  if (uploadEncryptedProjectBackupBtn) uploadEncryptedProjectBackupBtn.disabled = false;
+  if (encryptedProjectBackupStatus) encryptedProjectBackupStatus.textContent = "Google Drive में KVS Samadhan / Backup folder आवश्यक है।";
   if (samadhanAnnouncementTimer) {
     clearInterval(samadhanAnnouncementTimer);
     samadhanAnnouncementTimer = null;
@@ -2768,6 +2783,7 @@ onAuthStateChanged(auth, async user => {
   const isAdmin = user.uid === ADMIN_UID;
 
   if (isAdmin) {
+    if (adminEncryptedBackupPanel) adminEncryptedBackupPanel.hidden = false;
     $("adminPanel").classList.remove("hidden");
     $("appsPanel").classList.remove("hidden");
     $("approvedArea").classList.remove("hidden");
@@ -3035,6 +3051,170 @@ function getAttendanceDriveToken(authEpoch = authTransitionEpoch, expectedUid = 
   }).catch(() => {});
   return pending;
 }
+async function uploadEncryptedProjectBackup() {
+  const expectedUid = auth.currentUser?.uid ?? null;
+  const authEpoch = authTransitionEpoch;
+  const expectedOperation = attendanceOperationEpoch;
+  const assertCurrent = () => {
+    if (!expectedUid || expectedUid !== ADMIN_UID ||
+        isStaleAuthTransition(authEpoch, expectedUid) ||
+        expectedOperation !== attendanceOperationEpoch) {
+      throw new Error("Backup upload cancelled because the signed-in account or active operation changed.");
+    }
+  };
+  assertCurrent();
+
+  const files = Array.from(encryptedProjectBackupFiles?.files || []);
+  if (!files.length) throw new Error("पहले verified FINAL_BACKUP folder की सभी files select करें।");
+  const allowedName = name => name === "manifest.json" || /^collection-[a-f0-9]{20}\.json\.enc$/.test(name);
+  if (files.some(file => !allowedName(file.name))) {
+    throw new Error("केवल manifest.json और collection-<hash>.json.enc encrypted files upload की जा सकती हैं।");
+  }
+  if (new Set(files.map(file => file.name)).size !== files.length) {
+    throw new Error("Duplicate filenames मिले। एक backup bundle की हर file केवल एक बार select करें।");
+  }
+  const manifestFile = files.find(file => file.name === "manifest.json");
+  if (!manifestFile) throw new Error("manifest.json शामिल करना आवश्यक है।");
+  const manifest = JSON.parse(await manifestFile.text());
+  assertCurrent();
+  if (manifest.schemaVersion !== 1 || manifest.sourceProjectId !== firebaseConfig.projectId ||
+      !/^[a-f0-9]{64}$/.test(manifest.manifestHmacSha256 || "") ||
+      !manifest.collections || typeof manifest.collections !== "object" || Array.isArray(manifest.collections)) {
+    throw new Error("Manifest schema, project ID या signature field valid नहीं है।");
+  }
+  const expectedFiles = Object.values(manifest.collections).map(item => item?.file);
+  if (expectedFiles.some(name => typeof name !== "string" || !/^collection-[a-f0-9]{20}\.json\.enc$/.test(name)) ||
+      new Set(expectedFiles).size !== expectedFiles.length ||
+      files.length !== expectedFiles.length + 1 ||
+      expectedFiles.some(name => !files.some(file => file.name === name))) {
+    throw new Error("Selected files manifest की collection file list से match नहीं करतीं।");
+  }
+
+  // Start OAuth while the click's user gesture is still active.
+  const tokenPromise = getAttendanceDriveToken(authEpoch, expectedUid, expectedOperation);
+  const connectionSnap = await getDoc(doc(db, "driveConnections", expectedUid));
+  assertCurrent();
+  if (!connectionSnap.exists() || connectionSnap.data().connected !== true || !connectionSnap.data().folderId) {
+    throw new Error("पहले इसी Google account में KVS Samadhan Drive connect करें।");
+  }
+  const token = await tokenPromise;
+  assertCurrent();
+  const headers = { Authorization: "Bearer " + token };
+  const rootFolderId = connectionSnap.data().folderId;
+  const query = "'" + rootFolderId + "' in parents and name='Backup' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+  const listResponse = await fetch("https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(query) +
+    "&fields=files(id,name,mimeType,parents)&pageSize=100", { headers });
+  assertCurrent();
+  const listing = await listResponse.json();
+  assertCurrent();
+  if (!listResponse.ok) throw new Error("Drive Backup folder lookup failed: " + (listing.error?.message || listResponse.status));
+  const backupFolder = (listing.files || []).find(item => item.name === "Backup" &&
+    item.mimeType === "application/vnd.google-apps.folder" && item.parents?.includes(rootFolderId));
+  if (!backupFolder) throw new Error("KVS Samadhan/Backup folder नहीं मिला। Drive reconnect करके subfolders setup करें।");
+
+  const runName = "FINAL_BACKUP_" + new Date().toISOString().replace(/[:.]/g, "-");
+  const folderResponse = await fetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,parents,webViewLink", {
+    method: "POST", headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({ name: runName, mimeType: "application/vnd.google-apps.folder", parents: [backupFolder.id] })
+  });
+  assertCurrent();
+  const runFolder = await folderResponse.json();
+  assertCurrent();
+  if (!folderResponse.ok || !runFolder.id || runFolder.name !== runName ||
+      runFolder.mimeType !== "application/vnd.google-apps.folder" || !runFolder.parents?.includes(backupFolder.id)) {
+    throw new Error("New backup folder creation could not be verified: " + (runFolder.error?.message || "Drive metadata mismatch"));
+  }
+
+  const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
+  let uploaded = 0;
+  for (const file of files) {
+    assertCurrent();
+    if (encryptedProjectBackupStatus) encryptedProjectBackupStatus.textContent =
+      "Uploading " + (uploaded + 1) + "/" + files.length + ": " + file.name;
+    const metadata = { name: file.name, parents: [runFolder.id], mimeType: "application/octet-stream" };
+    let uploadResponse;
+    if (file.size <= 5 * 1024 * 1024) {
+      const boundary = "kvs_samadhan_backup_" + crypto.randomUUID().replace(/-/g, "");
+      const body = new Blob([
+        "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n",
+        JSON.stringify(metadata),
+        "\r\n--" + boundary + "\r\nContent-Type: application/octet-stream\r\n\r\n",
+        file,
+        "\r\n--" + boundary + "--"
+      ], { type: "multipart/related; boundary=" + boundary });
+      uploadResponse = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,mimeType,parents,size", {
+        method: "POST", headers, body
+      });
+    } else {
+      const sessionResponse = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name,mimeType,parents,size", {
+        method: "POST",
+        headers: {
+          ...headers, "Content-Type": "application/json",
+          "X-Upload-Content-Type": "application/octet-stream",
+          "X-Upload-Content-Length": String(file.size)
+        },
+        body: JSON.stringify(metadata)
+      });
+      assertCurrent();
+      if (!sessionResponse.ok) {
+        const errorBody = await sessionResponse.json().catch(() => ({}));
+        throw new Error("Drive upload session failed: " + (errorBody.error?.message || sessionResponse.status));
+      }
+      const sessionUrl = sessionResponse.headers.get("Location");
+      if (!sessionUrl || !sessionUrl.startsWith("https://www.googleapis.com/upload/drive/")) {
+        throw new Error("Google Drive did not return a valid resumable upload URL.");
+      }
+      uploadResponse = await fetch(sessionUrl, {
+        method: "PUT", headers: { ...headers, "Content-Type": "application/octet-stream" }, body: file
+      });
+    }
+    assertCurrent();
+    const uploadedFile = await uploadResponse.json().catch(() => ({}));
+    assertCurrent();
+    if (!uploadResponse.ok || !uploadedFile.id || uploadedFile.name !== file.name ||
+        uploadedFile.mimeType !== "application/octet-stream" || !uploadedFile.parents?.includes(runFolder.id) ||
+        Number(uploadedFile.size) !== file.size) {
+      throw new Error("Drive upload verification failed for " + file.name + ": " +
+        (uploadedFile.error?.message || uploadResponse.status));
+    }
+
+    const downloadResponse = await fetch("https://www.googleapis.com/drive/v3/files/" +
+      encodeURIComponent(uploadedFile.id) + "?alt=media", { headers });
+    assertCurrent();
+    if (!downloadResponse.ok) throw new Error("Drive read-back verification failed for " + file.name);
+    const remoteHash = hex(await crypto.subtle.digest("SHA-256", await downloadResponse.arrayBuffer()));
+    const localHash = hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+    assertCurrent();
+    if (remoteHash !== localHash) throw new Error("Drive SHA-256 read-back mismatch for " + file.name);
+    uploaded += 1;
+  }
+
+  const link = "https://drive.google.com/drive/u/0/folders/" + encodeURIComponent(runFolder.id);
+  if (encryptedProjectBackupStatus) {
+    encryptedProjectBackupStatus.textContent = "Verified upload complete: " + uploaded +
+      " files. Drive में folder खोलें: " + link;
+  }
+  return { uploaded, link };
+}
+const encryptedBackupUploadButton = document.getElementById("uploadEncryptedProjectBackupBtn");
+if (encryptedBackupUploadButton) encryptedBackupUploadButton.addEventListener("click", async () => {
+  if (auth.currentUser?.uid !== ADMIN_UID) {
+    if (encryptedProjectBackupStatus) encryptedProjectBackupStatus.textContent = "Admin access required.";
+    return;
+  }
+  encryptedBackupUploadButton.disabled = true;
+  try {
+    const result = await uploadEncryptedProjectBackup();
+    if (encryptedProjectBackupStatus) {
+      encryptedProjectBackupStatus.textContent = "Verified upload complete: " + result.uploaded + " files. " + result.link;
+    }
+  } catch (error) {
+    if (encryptedProjectBackupStatus) encryptedProjectBackupStatus.textContent =
+      "Upload stopped: " + (error.message || error) + ". पहले से upload हुई files delete नहीं की गईं।";
+  } finally {
+    encryptedBackupUploadButton.disabled = false;
+  }
+});
 function attendanceFileStorageKey(uid) {
   return "samadhanAttendanceMasterFile:" + uid;
 }
