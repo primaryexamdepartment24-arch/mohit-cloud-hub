@@ -140,6 +140,7 @@ The current `firestore.rules` includes:
 - Restore to `mohit-cloud-hub` or the source project is blocked in code. Live restore requires a separate non-production target and two explicit confirmation variables.
 - Collection payloads use AES-256-GCM. The manifest is plaintext metadata; the encryption key must be kept separately.
 - Cloud upload is not configured. No Cloud Storage bucket or Drive destination was selected, and no paid storage/billing change was authorized. See `FINAL_BACKUP/README.md`.
+- The recursive Admin SDK export is not a transactionally consistent point-in-time snapshot. Concurrent writes can be observed at different times; use an approved write freeze/maintenance window or a supported snapshot/export facility for a strict recovery point. Subcollections under deleted/non-existent parent documents are not discoverable by the current traversal.
 
 Recommended backup controls to configure in Google Cloud/Firebase:
 1. Choose a Cloud Storage bucket in the correct project/region and apply least-privilege IAM.
