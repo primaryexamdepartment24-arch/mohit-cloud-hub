@@ -52,6 +52,10 @@ test('restore requires only the explicit non-production confirmation and always 
     dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'source-project',
     env: confirmation
   }), /Production\/source restore target is blocked/);
+  assert.throws(() => enforceRestoreSafety({
+    dryRun: false, sourceProjectId: 'mohit-cloud-hub', targetProjectId: 'separate-test-project',
+    env: confirmation
+  }), /Production\/source restore target is blocked/);
 });
 
 test('restore guard blocks production project ID and project number even with non-prod confirmation', () => {
@@ -124,6 +128,17 @@ test('Firestore special values use structural duck-typing and reject invalid Tim
   assert.equal(serialized.location.__finalBackupType, 'geopoint');
   assert.equal(serialized.timestamp.__finalBackupType, 'timestamp');
   assert.equal(serialized.reference.__finalBackupType, 'reference');
+
+  const restored = deserializeFirestore(serialized, {
+    doc(documentPath) { return { path: documentPath }; }
+  }, { Timestamp, GeoPoint });
+  assert.ok(restored.timestamp instanceof Timestamp);
+  assert.equal(restored.timestamp.seconds, timestampLike.seconds);
+  assert.equal(restored.timestamp.nanoseconds, timestampLike.nanoseconds);
+  assert.ok(restored.location instanceof GeoPoint);
+  assert.equal(restored.location.latitude, geoPointLike.latitude);
+  assert.equal(restored.location.longitude, geoPointLike.longitude);
+  assert.deepEqual(restored.reference, { path: 'students/student-2' });
 
   const invalidTimestamp = Object.assign(Object.create({
     toDate() { return new Date(0); }
@@ -257,6 +272,17 @@ test('export and restore CLI --dry-run subprocesses do not load credentials or w
     });
     assert.equal(exportResult.status, 0, exportResult.stderr || exportResult.stdout);
     assert.match(exportResult.stdout, /DRY-RUN: configuration validated/);
+
+    const verifyResult = spawnSync(process.execPath, [
+      new URL('../scripts/verify-backup.mjs', import.meta.url).pathname,
+      bundleDir, '--dry-run'
+    ], {
+      encoding: 'utf8',
+      env: { ...cleanEnv, BACKUP_INPUT_DIR: bundleDir },
+      timeout: 15000
+    });
+    assert.equal(verifyResult.status, 0, verifyResult.stderr || verifyResult.stdout);
+    assert.match(verifyResult.stdout, /PASS: manifest, encryption, collection counts and SHA-256 verified/);
 
     const restoreResult = spawnSync(process.execPath, [
       new URL('../scripts/restore-firestore.mjs', import.meta.url).pathname,
