@@ -10,7 +10,7 @@ const scriptDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(scriptDir, '..');
 const distDir = resolve(rootDir, 'dist');
 const whitelist = Object.freeze([
-  'index.html', '_headers', 'manifest.webmanifest', 'sw.js',
+  'index.html', 'backup-v2-constants.js', '_headers', 'manifest.webmanifest', 'sw.js',
   'icon.svg', 'icon-192.png', 'icon-512.png',
 ]);
 const fail = (message) => {
@@ -60,7 +60,7 @@ for (const asset of whitelist) {
   }
 }
 
-// Fail closed: exactly seven regular files, no directories or symlinks.
+// Fail closed: exactly eight regular files, no directories or symlinks.
 const entries = readdirSync(distDir, { withFileTypes: true });
 const produced = entries.map((entry) => entry.name).sort();
 const expected = [...whitelist].sort();
@@ -86,4 +86,4 @@ for (const name of produced) {
   }
   console.log(`  - ${name} (${statSync(resolve(distDir, name)).size} bytes)`);
 }
-console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging key injected; six assets SHA-256 identical.`);
+console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging key injected; seven assets SHA-256 identical.`);
