@@ -84,3 +84,10 @@ test('synthetic seeder refuses to run unless both emulator hosts are loopback an
   assert.equal(production.status, 1);
   assert.match(production.stderr, /project ID must be a demo-/);
 });
+
+
+test('cleanup dry-run source never emits UID, email, or document-path fingerprints', async () => {
+  const source = await fs.readFile(new URL('../scripts/staging-cleanup-dry-run.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /createHash|firestoreFingerprints|authAccountFingerprints|fingerprint\(/);
+  assert.match(source, /identifiers: 'not emitted; counts only'/);
+});

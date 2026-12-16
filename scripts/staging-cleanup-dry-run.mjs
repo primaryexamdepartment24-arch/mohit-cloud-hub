@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import { validateBundle } from './backup-core.mjs';
 import { validateAuthBundle } from './auth-backup-core.mjs';
 
@@ -11,17 +10,16 @@ try {
   ]);
   if (manifest.sourceProjectId !== 'kvs-samadhan-test-src' || authManifest.sourceProjectId !== manifest.sourceProjectId) throw new Error('[STAGING_CLEANUP] Backup source mismatch; proposal blocked.');
   const parsed = JSON.parse(plaintext), users = Array.isArray(parsed) ? parsed : parsed.users;
-  const fingerprint = value => crypto.createHash('sha256').update(value).digest('hex').slice(0, 16);
-  const inventoryByCollection = Object.entries(manifest.collections).map(([collectionPath, meta]) => ({ collectionFingerprint: fingerprint(collectionPath), documentCount: meta.documentCount }));
-  const firestoreCandidates = records.map(record => fingerprint(record.path));
-  const authCandidates = users.map((user, index) => fingerprint(String(user.localId || user.uid || user.email || ('account-' + index))));
+  // Report counts only. Even one-way hashes of UIDs, emails, or document paths
+  // can be dictionary-attacked; the cleanup preview has no need to expose them.
+  const collectionDocumentCounts = Object.values(manifest.collections).map(meta => meta.documentCount);
   console.log(JSON.stringify({
     mode: 'DRY_RUN_ONLY',
     sourceProjectId: manifest.sourceProjectId,
     firestoreBackup: { status: 'VERIFIED', collectionCount: Object.keys(manifest.collections).length, documentCount: records.length },
     authBackup: { status: 'VERIFIED', userCount: users.length },
-    inventoryByCollection,
-    proposedDeletionScope: { firestoreDocuments: records.length, authAccounts: users.length, identifiers: 'redacted SHA-256 fingerprints only', firestoreFingerprints: firestoreCandidates.slice(0, 1000), authAccountFingerprints: authCandidates.slice(0, 1000), fingerprintListTruncated: records.length > 1000 || users.length > 1000 },
+    collectionDocumentCounts,
+    proposedDeletionScope: { firestoreDocuments: records.length, authAccounts: users.length, identifiers: 'not emitted; counts only' },
     deletionExecuted: false,
     approvalRequired: 'Separate explicit owner approval specifying exact staging scope; this utility has no delete capability.'
   }, null, 2));

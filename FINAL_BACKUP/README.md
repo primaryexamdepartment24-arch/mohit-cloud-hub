@@ -85,7 +85,7 @@ The browser password field is admin-only, cleared immediately after reading, and
 - All fixture emails use the reserved .invalid domain and are not Google OAuth identities.
 - fixtures/firestore.rules.emulator uses a dedicated emulator-only admin UID; never deploy it or replace production rules with it.
 - scripts/seed-synthetic-emulators.mjs loads these fixtures only when both emulator hosts resolve to loopback and the project ID begins with demo-. Run it with FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099, FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 and GCLOUD_PROJECT=demo-kvs-samadhan; it refuses production and non-loopback targets.
-- staging-cleanup-dry-run.mjs requires both verified encrypted Firestore and Auth bundles from the same staging source. It reports counts and redacted SHA-256 fingerprints only. It has no Firebase initialization or delete capability and refuses production targets.
+- staging-cleanup-dry-run.mjs requires both verified encrypted Firestore and Auth bundles from the same staging source. It reports aggregate counts only; it does not emit UIDs, emails, document paths, or hashes of those identifiers. It has no Firebase initialization or delete capability and refuses production targets.
 - Cleanup requires a separate explicit owner approval that names the exact staging scope. No real staging records are modified by this preparation.
 
 ## Step 3 execution status
