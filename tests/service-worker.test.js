@@ -92,10 +92,9 @@ test("offline static fallback ignores query strings and stays in the current app
   const response = await responsePromise;
   assert.equal(response, cached);
   assert.deepEqual(harness.openedCaches, ["mohit-cloud-hub-v82-cache-scope"]);
-  assert.deepEqual(harness.cacheMatches, [{
-    key: url,
-    options: { ignoreSearch: true }
-  }]);
+  assert.equal(harness.cacheMatches.length, 1);
+  assert.equal(harness.cacheMatches[0].key, url);
+  assert.equal(harness.cacheMatches[0].options.ignoreSearch, true);
 });
 
 test("offline navigation falls back to the cached app shell", async () => {
