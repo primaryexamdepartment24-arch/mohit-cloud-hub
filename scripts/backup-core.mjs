@@ -4,8 +4,8 @@ import path from 'node:path';
 
 export const LEGACY_SCHEMA_VERSION = 1;
 export const SCHEMA_VERSION = 2;
-const V2_ENCRYPTION_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-ENCRYPTION-V2\\0';
-const V2_MANIFEST_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0';
+const V2_ENCRYPTION_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-ENCRYPTION-V2\0';
+const V2_MANIFEST_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0';
 export const PRODUCTION_PROJECT_ID = 'mohit-cloud-hub';
 export const PRODUCTION_PROJECT_NUMBER = '572884166400';
 
@@ -140,7 +140,7 @@ function encryptionKey(env = process.env) {
 export function manifestMacV1(manifest, env = process.env) {
   const { manifestHmacSha256, ...unsigned } = manifest;
   return crypto.createHmac('sha256', encryptionKey(env))
-    .update('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-V1\\0')
+    .update('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-V1\0')
     .update(stableStringify(unsigned))
     .digest('hex');
 }
@@ -170,7 +170,7 @@ export function encryptText(plainText, env = process.env) {
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
     const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
     return JSON.stringify({ algorithm: 'aes-256-gcm', iv: iv.toString('base64'),
-      authTag: cipher.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64') }, null, 2) + '\\n';
+      authTag: cipher.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64') }, null, 2) + '\n';
   } finally { key.fill(0); }
 }
 
@@ -182,7 +182,7 @@ function encryptTextV2(plainText, env, salt) {
     const encrypted = Buffer.concat([cipher.update(plainText, 'utf8'), cipher.final()]);
     return JSON.stringify({ formatVersion: 2, keyDerivation: 'HKDF-SHA-256',
       kdfSalt: salt.toString('base64'), algorithm: 'aes-256-gcm', iv: iv.toString('base64'),
-      authTag: cipher.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64') }, null, 2) + '\\n';
+      authTag: cipher.getAuthTag().toString('base64'), ciphertext: encrypted.toString('base64') }, null, 2) + '\n';
   } finally { key.fill(0); }
 }
 

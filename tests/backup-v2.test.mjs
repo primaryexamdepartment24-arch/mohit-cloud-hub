@@ -37,7 +37,7 @@ test('V2 manifest signature verifies with Web Crypto HKDF/HMAC', async () => {
     const imported = await crypto.webcrypto.subtle.importKey('raw', raw, 'HKDF', false, ['deriveKey']);
     const hmacKey = await crypto.webcrypto.subtle.deriveKey({
       name: 'HKDF', hash: 'SHA-256', salt,
-      info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0')
+      info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0')
     }, imported, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['verify']);
     const signature = Uint8Array.from(manifestHmacSha256.match(/.{2}/g), p => parseInt(p, 16));
     assert.equal(await crypto.webcrypto.subtle.verify('HMAC', hmacKey, signature,
