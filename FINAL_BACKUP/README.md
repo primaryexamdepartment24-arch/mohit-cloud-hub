@@ -39,7 +39,7 @@ CONFIRM_LIVE_PROD_BACKUP='I_UNDERSTAND_LIVE_PROD' \
 npm run backup:export
 ```
 
-The resulting `manifest.json` contains schema version, UTC generation time, source project ID, and per-collection document counts and SHA-256 hashes. Each collection's document paths and serialized data are stored in an AES-256-GCM encrypted `.json.enc` file. Firestore timestamps, dates, GeoPoints, document references, bytes, and bigint values use explicit tagged serialization.
+The resulting `manifest.json` contains schema version, UTC generation time, source project ID, per-collection document counts and SHA-256 hashes, plus an HMAC-SHA-256 signature keyed from the backup encryption key. This authenticates the manifest itself so collection entries cannot be silently removed or edited. Each collection's document paths and serialized data are stored in an AES-256-GCM encrypted `.json.enc` file. Bundle creation uses a staging directory and atomic rename; an existing destination is never overwritten. Firestore timestamps (with seconds/nanoseconds precision), dates, GeoPoints, document references, bytes, bigint and special numeric values use explicit tagged serialization. Ordinary user objects that contain the reserved type marker are escaped.
 
 ## Restore dry-run and non-production restore
 
@@ -59,10 +59,10 @@ A restore writes document paths found in the bundle; it does not delete destinat
 
 ## Cloud storage
 
-This commit creates encrypted bundle files locally. It does **not** automatically upload to Google Cloud Storage or Google Drive. No bucket, Drive destination, retention policy, billing mode, or cloud credentials were specified; silently creating or using cloud storage could incur charges or expose data. The encrypted bundle can be uploaded manually to an owner-controlled private destination after access controls, retention, region, and cost are approved. Upload only the encrypted collection files and manifest; keep the encryption key separate.
+This commit creates encrypted bundle files locally. It does **not** automatically upload to Google Cloud Storage or Google Drive. The Google Drive connector is currently unavailable in this ChatGPT environment, and no bucket, Drive destination, retention policy, billing mode, or cloud credentials were specified. Silently creating or using cloud storage could incur charges or expose data. The encrypted bundle can be uploaded manually to an owner-controlled private destination after access controls, retention, region, and cost are approved. Upload only the encrypted collection files and manifest; keep the encryption key separate.
 
 ## Known scope limits
 
-- Firestore document data and nested subcollections are covered.
+- Firestore document data and nested subcollections discoverable through each existing document reference are covered. Firestore subcollections beneath deleted/non-existent parent documents cannot be enumerated by this traversal and require a separate inventory/export method.
 - Firebase Authentication users, Storage object bytes, security rules/indexes, Google Drive contents, OAuth secrets, and app configuration are not exported by these scripts.
 - A successful dry-run is not proof of a successful live export or restore. Disaster-recovery status remains **not fully verified** until a real export and restore into a separate non-production project are independently reviewed.
