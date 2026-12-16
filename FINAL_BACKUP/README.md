@@ -4,7 +4,7 @@ This tooling is intentionally separate from the application runtime. It does not
 
 ## Safety model
 
-- Export defaults to dry-run. Dry-run validates configuration only: it does not load credentials, call Firestore, or write files.
+- Export is fail-closed: without the explicit dry-run flag or the live-export confirmation token, it exits without connecting. Dry-run validates configuration only: it does not load credentials, call Firestore, or write files.
 - A live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD`. This is a deliberate high-risk opt-in. Do not run it as part of routine CI.
 - Restore dry-run validates the manifest, decrypts every collection file, verifies document counts and SHA-256 checksums, and makes **no Firestore connection or writes**.
 - Live restore is blocked unconditionally when the target is `mohit-cloud-hub` or the source project. A non-production target and both explicit confirmation variables are required.
@@ -63,6 +63,6 @@ This commit creates encrypted bundle files locally. It does **not** automaticall
 
 ## Known scope limits
 
-- Firestore document data and nested subcollections discoverable through each existing document reference are covered. Firestore subcollections beneath deleted/non-existent parent documents cannot be enumerated by this traversal and require a separate inventory/export method.
+- Firestore document data and nested subcollections discoverable through each existing document reference are covered. Firestore subcollections beneath deleted/non-existent parent documents cannot be enumerated by this traversal and require a separate inventory/export method. This Admin SDK traversal is not a point-in-time database snapshot: concurrent writes during export may result in records observed at slightly different times. For a strict consistent recovery point, arrange an approved write freeze/maintenance window or use a supported snapshot/export facility after checking billing and plan requirements.
 - Firebase Authentication users, Storage object bytes, security rules/indexes, Google Drive contents, OAuth secrets, and app configuration are not exported by these scripts.
 - A successful dry-run is not proof of a successful live export or restore. Disaster-recovery status remains **not fully verified** until a real export and restore into a separate non-production project are independently reviewed.
