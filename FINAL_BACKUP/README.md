@@ -92,15 +92,3 @@ The browser password field is admin-only, cleared immediately after reading, and
 
 Code and fixtures are preparation only. No staging export, Auth export, account inventory against a live service, PII modification, deletion, restore, merge or deployment has been executed.
 
-
-## Synthetic emulator fixtures and cleanup dry-run
-
-- fixtures/staging-synthetic-data.json contains five synthetic Auth identities and dummy documents for accessRequests, databaseAccess, userStorage, driveConnections and communitySharedFiles.
-- All fixture emails use the reserved .invalid domain and are not Google OAuth identities.
-- fixtures/firestore.rules.emulator uses a dedicated emulator-only admin UID; never deploy it or replace production rules with it.
-- staging-cleanup-dry-run.mjs requires both verified encrypted Firestore and Auth bundles from the same staging source. It reports counts and redacted SHA-256 fingerprints only. It has no Firebase initialization or delete capability and refuses production targets.
-- Cleanup requires separate explicit owner approval naming the exact staging scope. No real staging records are modified by this preparation.
-
-## Step 3 execution status
-
-Preparation code and fixtures are intended for CI and local synthetic tests only. No staging data was exported, no live Auth inventory was queried, no PII was modified or deleted, and no restore, merge or deployment was executed.
