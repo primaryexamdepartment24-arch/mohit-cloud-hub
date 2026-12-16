@@ -9,8 +9,6 @@
   const escapeRegexLiteral = value => Array.from(value, character =>
     regexMetaCharacters.has(character) ? slash + character : character
   ).join("");
-    regexMetaCharacters.has(character) ? "\\\\" + character : character
-  ).join("");
   const encryptedCollectionFilename = new RegExp(
     "^" + escapeRegexLiteral(collectionPrefix) + "[a-f0-9]{20}" +
     escapeRegexLiteral(collectionSuffix) + "$"
