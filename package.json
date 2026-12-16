@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "build:cloudflare": "node scripts/build-cloudflare-staging.mjs",
-    "test": "node --test scripts/build-cloudflare-staging.test.mjs && mocha --timeout 15000 tests/firestore.rules.test.js"
+    "test": "node --test scripts/build-cloudflare-staging.test.mjs tests/backup.test.mjs && mocha --timeout 15000 tests/firestore.rules.test.js",
+    "backup:export": "node scripts/export-firestore.mjs",
+    "backup:verify": "node scripts/verify-backup.mjs",
+    "backup:restore": "node scripts/restore-firestore.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
@@ -14,5 +17,8 @@
   },
   "overrides": {
     "tar": "8.1.8"
+  },
+  "dependencies": {
+    "firebase-admin": "13.5.0"
   }
 }
