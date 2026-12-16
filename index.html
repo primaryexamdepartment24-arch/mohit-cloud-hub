@@ -3090,18 +3090,20 @@ async function uploadEncryptedProjectBackup() {
     throw new Error("Selected files manifest की collection file list से match नहीं करतीं।");
   }
 
-  // Verify encrypted bytes against the authenticated manifest before any Drive lookup/folder creation.
-  const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
-  const selectedByName = new Map(files.map(file => [file.name, file]));
-  for (const metadata of Object.values(manifest.collections)) {
-    if (!/^[a-f0-9]{64}$/.test(metadata?.fileSha256 || "")) {
-      throw new Error("Manifest में encrypted file SHA-256 missing/invalid है; इस backup को दोबारा generate करें।");
-    }
-    const selectedFile = selectedByName.get(metadata.file);
-    const localHash = hex(await crypto.subtle.digest("SHA-256", await selectedFile.arrayBuffer()));
+  // Verify each selected encrypted file against its authenticated manifest hash before Drive access.
+  const hex = buffer =>
+    Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
+
+  const expectedHashByFile = new Map(
+    Object.values(manifest.collections).map(entry => [entry.file, entry.fileSha256])
+  );
+
+  for (const file of files) {
+    if (file.name === "manifest.json") continue;
     assertCurrent();
-    if (localHash !== metadata.fileSha256) {
-      throw new Error("Pre-upload SHA-256 mismatch for " + metadata.file + "; Drive upload रोक दिया गया।");
+    const localSha256 = hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+    if (localSha256 !== expectedHashByFile.get(file.name)) {
+      throw new Error("Encrypted file SHA-256 mismatch with manifest.json: " + file.name);
     }
   }
 
