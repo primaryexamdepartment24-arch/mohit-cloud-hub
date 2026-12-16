@@ -21,10 +21,23 @@ try {
     const app = initializeApp({ credential: applicationDefault(), projectId: targetProjectId });
     const db = getFirestore(app);
     const batchLimit = 400;
+    // Preflight the complete destination before the first write. This avoids a
+    // predictable partial restore when paths already exist. Batch.create below
+    // remains the race-safe no-overwrite guard if another writer appears later.
+    for (let offset = 0; offset < records.length; offset += batchLimit) {
+      const refs = records.slice(offset, offset + batchLimit).map(record => db.doc(record.path));
+      const existing = await db.getAll(...refs);
+      const conflicts = existing.filter(snapshot => snapshot.exists).map(snapshot => snapshot.ref.path);
+      if (conflicts.length) {
+        throw new Error('[FINAL_BACKUP] Restore destination is not empty at bundle paths; refusing overwrite: ' + conflicts.slice(0, 10).join(', '));
+      }
+    }
     for (let offset = 0; offset < records.length; offset += batchLimit) {
       const batch = db.batch();
       for (const record of records.slice(offset, offset + batchLimit)) {
-        batch.set(db.doc(record.path), deserializeFirestore(record.data, db, firestoreTypes));
+        // create() is atomic per batch and fails rather than overwriting a document
+        // created after the preflight check.
+        batch.create(db.doc(record.path), deserializeFirestore(record.data, db, firestoreTypes));
       }
       await batch.commit();
     }
