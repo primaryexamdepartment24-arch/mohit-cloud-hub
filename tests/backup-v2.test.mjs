@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { encryptText, manifestMacV1, sha256, stableStringify, validateBundle, writeBundle } from '../scripts/backup-core.mjs';
+import { deserializeFirestore, encryptText, manifestMacV1, sha256, stableStringify, validateBundle, writeBundle } from '../scripts/backup-core.mjs';
 
 const raw = Buffer.alloc(32, 41);
 const env = { BACKUP_ENCRYPTION_KEY: raw.toString('base64') };
@@ -79,4 +79,18 @@ test('V1 authenticated bundles remain readable', async () => {
     assert.equal(result.manifest.schemaVersion, 1);
     assert.deepEqual(result.records[0].data, { legacy: true });
   } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+
+test('DocumentReference deserialization rejects malformed and non-document paths before db.doc', () => {
+  let calls = 0;
+  const db = { doc(path) { calls += 1; return { path }; } };
+  for (const path of ['', '/students/a', 'students', 'students//a', 'students/../a', 'students/a/']) {
+    assert.throws(() => deserializeFirestore({ __finalBackupType: 'reference', path }, db, {}),
+      /Invalid tagged DocumentReference path/);
+  }
+  assert.equal(calls, 0);
+  assert.deepEqual(deserializeFirestore({ __finalBackupType: 'reference', path: 'students/a' }, db, {}),
+    { path: 'students/a' });
+  assert.equal(calls, 1);
 });

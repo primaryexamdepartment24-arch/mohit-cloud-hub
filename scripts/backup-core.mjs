@@ -41,6 +41,12 @@ export function stableStringify(value) {
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
 }
 
+function isValidDocumentReferencePath(documentPath) {
+  if (typeof documentPath !== 'string' || !documentPath || documentPath.startsWith('/') || documentPath.endsWith('/')) return false;
+  const parts = documentPath.split('/');
+  return parts.length % 2 === 0 && parts.every(part => part && part !== '.' && part !== '..');
+}
+
 const isGeoPointLike = value =>
   typeof value.latitude === "number" &&
   Number.isFinite(value.latitude) &&
@@ -50,10 +56,9 @@ const isGeoPointLike = value =>
   typeof value.path !== "string";
 
 const isDocumentReferenceLike = value =>
-  typeof value.path === "string" &&
-  value.path.length > 0 &&
+  isValidDocumentReferencePath(value.path) &&
   typeof value.id === "string" &&
-  value.id.length > 0 &&
+  value.id === value.path.split('/').at(-1) &&
   typeof value.firestore === "object" &&
   value.firestore !== null &&
   typeof value.collection === "function";
@@ -109,7 +114,9 @@ export function deserializeFirestore(value, db, firestoreTypes) {
     case 'date': return new Date(value.value);
     case 'timestamp': return new firestoreTypes.Timestamp(value.seconds, value.nanoseconds);
     case 'geopoint': return new firestoreTypes.GeoPoint(value.latitude, value.longitude);
-    case 'reference': return db.doc(value.path);
+    case 'reference':
+      if (!isValidDocumentReferencePath(value.path)) throw new Error('Invalid tagged DocumentReference path.');
+      return db.doc(value.path);
     case 'bytes': return Buffer.from(value.base64, 'base64');
     case 'bigint': return BigInt(value.value);
     case 'number':
