@@ -5,12 +5,12 @@ import { enforceExportSafety, isDryRun, serializeFirestore, writeBundle } from '
 
 const dryRun = isDryRun();
 try {
-  enforceExportSafety({ dryRun });
   const projectId = process.env.FIRESTORE_SOURCE_PROJECT_ID;
   if (!projectId) throw new Error('[FINAL_BACKUP] Set FIRESTORE_SOURCE_PROJECT_ID explicitly.');
-  const outputDir = path.resolve(process.env.BACKUP_OUTPUT_DIR || './FINAL_BACKUP/export');
+  enforceExportSafety({ dryRun, projectId });
+  const outputDir = path.resolve(process.env.BACKUP_OUTPUT_DIR || './FINAL_BACKUP/staging-firestore');
   if (dryRun) {
-    console.log('[FINAL_BACKUP] DRY-RUN: configuration validated; no credentials loaded, no API calls, no files written.');
+    console.log('[FINAL_BACKUP] DRY-RUN PASS: configuration validated; no credentials loaded, no API calls, no files written.');
     console.log(JSON.stringify({ projectId, outputDir }, null, 2));
   } else {
     if (!process.env.BACKUP_ENCRYPTION_KEY) throw new Error('[FINAL_BACKUP] Encrypted export requires BACKUP_ENCRYPTION_KEY.');

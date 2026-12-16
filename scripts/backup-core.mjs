@@ -6,6 +6,7 @@ export const LEGACY_SCHEMA_VERSION = 1;
 export const SCHEMA_VERSION = 2;
 const V2_ENCRYPTION_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-ENCRYPTION-V2\0';
 const V2_MANIFEST_INFO = 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0';
+export const STAGING_PROJECT_ID = 'kvs-samadhan-test-src';
 export const PRODUCTION_PROJECT_ID = 'mohit-cloud-hub';
 export const PRODUCTION_PROJECT_NUMBER = '572884166400';
 
@@ -13,10 +14,23 @@ export function isDryRun(argv = process.argv, env = process.env) {
   return argv.includes('--dry-run') || env.BACKUP_DRY_RUN === '1';
 }
 
-export function enforceExportSafety({ dryRun, env = process.env }) {
-  const allowLiveProd = env.CONFIRM_LIVE_PROD_BACKUP === 'I_UNDERSTAND_LIVE_PROD';
-  if (!dryRun && !allowLiveProd) {
-    throw new Error('[FINAL_BACKUP] Refusing live execution. Pass --dry-run (or BACKUP_DRY_RUN=1) for verification.');
+export function enforceExportSafety({ dryRun, projectId, env = process.env }) {
+  if (dryRun) return;
+  if (projectId !== STAGING_PROJECT_ID) {
+    throw new Error('[FINAL_BACKUP] Live export is restricted to the approved staging project.');
+  }
+  if (env.CONFIRM_STAGING_EXPORT !== 'I_UNDERSTAND_STAGING_EXPORT') {
+    throw new Error('[FINAL_BACKUP] Staging export requires CONFIRM_STAGING_EXPORT=I_UNDERSTAND_STAGING_EXPORT.');
+  }
+}
+
+export function enforceAuthExportSafety({ dryRun, projectId, env = process.env }) {
+  if (dryRun) return;
+  if (projectId !== STAGING_PROJECT_ID) {
+    throw new Error('[AUTH_BACKUP] Live Auth export is restricted to the approved staging project.');
+  }
+  if (env.CONFIRM_STAGING_AUTH_EXPORT !== 'I_UNDERSTAND_STAGING_AUTH_EXPORT') {
+    throw new Error('[AUTH_BACKUP] Staging Auth export requires CONFIRM_STAGING_AUTH_EXPORT=I_UNDERSTAND_STAGING_AUTH_EXPORT.');
   }
 }
 
