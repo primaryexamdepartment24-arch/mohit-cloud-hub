@@ -11,13 +11,14 @@ const repoRoot = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const buildScript = join(repoRoot, 'scripts', 'build-cloudflare-staging.mjs');
 const productionKey = 'AIzaSyCTEL8sfT9FsHZoe3CjmdZB-CSp4PlzvbU';
 const validStagingKey = 'AIza0123456789ABCDEFGHIJKLMNOPQRSTUVWXY';
-const assets = ['index.html', '_headers', 'manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const assets = ['index.html', 'backup-v2-constants.js', '_headers', 'manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'kvs-staging-build-'));
   mkdirSync(join(root, 'scripts'));
   cpSync(buildScript, join(root, 'scripts', 'build-cloudflare-staging.mjs'));
+  writeFileSync(join(root, 'backup-v2-constants.js'), 'globalThis.KVS_SAMADHAN_BACKUP_V2 = {};');
   const html = `<!doctype html><script>const firebaseConfig = { apiKey: "${productionKey}", authDomain: "mohit-cloud-hub.firebaseapp.com", projectId: "mohit-cloud-hub", storageBucket: "mohit-cloud-hub.firebasestorage.app" };</script>`;
   writeFileSync(join(root, 'index.html'), html);
   for (const name of assets.slice(1)) writeFileSync(join(root, name), Buffer.from(`fixture:${name}`));
@@ -61,7 +62,7 @@ test('6. production API key is absent from generated dist/index.html', () => {
   try { assert.equal(run(f.root, validStagingKey).status, 0); assert.equal(readFileSync(join(f.root, 'dist/index.html'), 'utf8').includes(productionKey), false); }
   finally { cleanup(f.root); }
 });
-test('7. other six whitelisted assets are byte-identical', () => {
+test('7. other seven whitelisted assets are byte-identical', () => {
   const f = fixture();
   try { assert.equal(run(f.root, validStagingKey).status, 0); for (const name of assets.slice(1)) assert.equal(sha256(readFileSync(join(f.root, name))), sha256(readFileSync(join(f.root, 'dist', name))), name); }
   finally { cleanup(f.root); }
