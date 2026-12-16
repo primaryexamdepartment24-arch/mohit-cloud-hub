@@ -4,11 +4,12 @@ This tooling is intentionally separate from the application runtime. It does not
 
 ## Safety model
 
-- Export is fail-closed: without the explicit dry-run flag or the live-export confirmation token, it exits without connecting. Dry-run validates configuration only: it does not load credentials, call Firestore, or write files.
-- A live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD`. This is a deliberate high-risk opt-in. Do not run it as part of routine CI.
-- Restore dry-run validates the manifest, decrypts every collection file, verifies document counts and SHA-256 checksums, and makes **no Firestore connection or writes**.
-- Live restore is blocked unconditionally when the target is `mohit-cloud-hub`, project number `572884166400`, or the bundle's `sourceProjectId`. A separate non-production target requires only `CONFIRM_NON_PROD_RESTORE=I_UNDERSTAND_NON_PROD_RESTORE`; `CONFIRM_LIVE_PROD_RESTORE` is not required.
-- No live export or restore has been run or verified by this commit.
+- Live Firestore export is restricted to FIRESTORE_SOURCE_PROJECT_ID=kvs-samadhan-test-src and CONFIRM_STAGING_EXPORT=I_UNDERSTAND_STAGING_EXPORT.
+- Live Firebase Authentication export has a separate confirmation: CONFIRM_STAGING_AUTH_EXPORT=I_UNDERSTAND_STAGING_AUTH_EXPORT. Both live export paths reject production and unknown project IDs.
+- The legacy generic CONFIRM_LIVE_PROD_BACKUP token grants no export permission.
+- Dry-run validates configuration only: no credentials, Firebase CLI, API calls, or file writes.
+- Restore dry-run verifies the bundle without Firestore writes. Live restore remains create-only and blocks production ID, project number, and source project.
+- No live export, Auth export, cleanup, deletion, restore, merge, or deployment is performed by CI or this preparation work.
 
 ## Requirements
 
@@ -22,24 +23,30 @@ This tooling is intentionally separate from the application runtime. It does not
 ## Dry-run commands
 
 ```sh
-npm run backup:export -- --dry-run
+FIRESTORE_SOURCE_PROJECT_ID='kvs-samadhan-test-src' npm run backup:export -- --dry-run
 BACKUP_INPUT_DIR='./FINAL_BACKUP/export' BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' npm run backup:verify -- --dry-run
 BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' npm run backup:restore -- --dry-run
 ```
 
 `backup:verify` is local-only: it reads the bundle, authenticates the manifest, decrypts collection files, and verifies hashes; it never initializes Firestore or contacts Google Drive. Its `--dry-run` argument is included in the CLI subprocess test as an explicit verification invocation. For export dry-run, set `FIRESTORE_SOURCE_PROJECT_ID` and optionally `BACKUP_OUTPUT_DIR`. For verification/restore, set `BACKUP_INPUT_DIR` or pass the bundle directory as the first argument.
 
-## Live export (not executed here)
+## Live staging export (not executed here)
 
-```sh
-FIRESTORE_SOURCE_PROJECT_ID='mohit-cloud-hub' \
-BACKUP_OUTPUT_DIR='./FINAL_BACKUP/export' \
-BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' \
-CONFIRM_LIVE_PROD_BACKUP='I_UNDERSTAND_LIVE_PROD' \
-npm run backup:export
-```
+Dry-run only:
 
-The resulting V2 manifest uses schema version 2, a random 16-byte salt and HKDF-SHA-256. Separate domain-separated 32-byte subkeys are derived for AES-256-GCM encryption and HMAC-SHA-256 manifest authentication. The HMAC authenticates canonical manifest metadata before it is trusted. Each encrypted collection envelope records V2 and the salt. The CLI remains backward-readable for authenticated V1 bundles; new exports always write V2. Bundle creation uses a staging directory and atomic rename; an existing destination is never overwritten. Firestore timestamps (with seconds/nanoseconds precision), dates, GeoPoints, document references, bytes, bigint and special numeric values use explicit tagged serialization. Ordinary user objects that contain the reserved type marker are escaped.
+FIRESTORE_SOURCE_PROJECT_ID='kvs-samadhan-test-src' npm run backup:export -- --dry-run
+
+A real export is not authorized by this task. If separately approved, it requires the exact staging project ID, CONFIRM_STAGING_EXPORT=I_UNDERSTAND_STAGING_EXPORT, a dedicated least-privilege staging identity, and an external 32-byte encryption key. Production and unknown project IDs are rejected regardless of confirmation values.
+
+## Firebase Authentication backup preparation
+
+Auth export is separate from Firestore and may contain emails, UIDs, provider data and password-hash configuration. The script writes Firebase CLI plaintext only inside a private temporary directory (0700), encrypts the JSON with AES-256-GCM (0600), verifies decryption, checksum and account count, then removes the temporary directory. A live Auth export requires its own separate staging-only confirmation and has not been executed.
+
+Dry-run only:
+
+FIRESTORE_SOURCE_PROJECT_ID='kvs-samadhan-test-src' npm run backup:auth -- --dry-run
+
+Keep BACKUP_ENCRYPTION_KEY outside the repository and separate from backup files. Do not upload Auth backups to Drive or cloud storage until destination encryption and access controls are separately reviewed.
 
 ## Restore dry-run and non-production restore
 
@@ -83,3 +90,16 @@ The browser password field is admin-only, cleared immediately after reading, and
 ## Step 3 execution status
 
 Code and fixtures are preparation only. No staging export, Auth export, account inventory against a live service, PII modification, deletion, restore, merge or deployment has been executed.
+
+
+## Synthetic emulator fixtures and cleanup dry-run
+
+- fixtures/staging-synthetic-data.json contains five synthetic Auth identities and dummy documents for accessRequests, databaseAccess, userStorage, driveConnections and communitySharedFiles.
+- All fixture emails use the reserved .invalid domain and are not Google OAuth identities.
+- fixtures/firestore.rules.emulator uses a dedicated emulator-only admin UID; never deploy it or replace production rules with it.
+- staging-cleanup-dry-run.mjs requires both verified encrypted Firestore and Auth bundles from the same staging source. It reports counts and redacted SHA-256 fingerprints only. It has no Firebase initialization or delete capability and refuses production targets.
+- Cleanup requires separate explicit owner approval naming the exact staging scope. No real staging records are modified by this preparation.
+
+## Step 3 execution status
+
+Preparation code and fixtures are intended for CI and local synthetic tests only. No staging data was exported, no live Auth inventory was queried, no PII was modified or deleted, and no restore, merge or deployment was executed.
