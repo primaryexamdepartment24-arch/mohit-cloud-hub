@@ -47,14 +47,14 @@ test('restore requires only the explicit non-production confirmation and always 
     sourceProjectId: 'other-source-project',
     targetProjectId: 'mohit-cloud-hub',
     env: { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' }
-  }), /Production\\/source restore target is blocked/);
+  }), /Production\/source restore target is blocked/);
 
   assert.throws(() => enforceRestoreSafety({
     dryRun: false,
     sourceProjectId: 'staging-source-project',
     targetProjectId: 'staging-source-project',
     env: { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' }
-  }), /Production\\/source restore target is blocked/);
+  }), /Production\/source restore target is blocked/);
 
   assert.doesNotThrow(() => enforceRestoreSafety({
     dryRun: false,
