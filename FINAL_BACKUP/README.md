@@ -1,0 +1,68 @@
+# FINAL_BACKUP — encrypted Firestore export and restore
+
+This tooling is intentionally separate from the application runtime. It does not run during the web build and does not change Firebase Rules, Hosting, OAuth, or production settings.
+
+## Safety model
+
+- Export defaults to dry-run. Dry-run validates configuration only: it does not load credentials, call Firestore, or write files.
+- A live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD`. This is a deliberate high-risk opt-in. Do not run it as part of routine CI.
+- Restore dry-run validates the manifest, decrypts every collection file, verifies document counts and SHA-256 checksums, and makes **no Firestore connection or writes**.
+- Live restore is blocked unconditionally when the target is `mohit-cloud-hub` or the source project. A non-production target and both explicit confirmation variables are required.
+- No live export or restore has been run or verified by this commit.
+
+## Requirements
+
+- Node.js 20 or newer.
+- Install dependencies with `npm install`.
+- For a live export/restore only, use a dedicated service identity with the minimum Firestore permissions and Application Default Credentials. Do not commit credentials or service-account JSON.
+- Create a 32-byte encryption key outside the repository, for example:
+  `openssl rand -base64 32`
+- Store `BACKUP_ENCRYPTION_KEY` in a secure secret manager or offline password manager. Never store it beside the backup.
+
+## Dry-run commands
+
+```sh
+npm run backup:export -- --dry-run
+BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' npm run backup:verify
+BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' npm run backup:restore -- --dry-run
+```
+
+For export dry-run, set `FIRESTORE_SOURCE_PROJECT_ID` and optionally `BACKUP_OUTPUT_DIR`. For verification/restore dry-run, set `BACKUP_INPUT_DIR` or pass the bundle directory as the first argument.
+
+## Live export (not executed here)
+
+```sh
+FIRESTORE_SOURCE_PROJECT_ID='mohit-cloud-hub' \
+BACKUP_OUTPUT_DIR='./FINAL_BACKUP/export' \
+BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' \
+CONFIRM_LIVE_PROD_BACKUP='I_UNDERSTAND_LIVE_PROD' \
+npm run backup:export
+```
+
+The resulting `manifest.json` contains schema version, UTC generation time, source project ID, and per-collection document counts and SHA-256 hashes. Each collection's document paths and serialized data are stored in an AES-256-GCM encrypted `.json.enc` file. Firestore timestamps, dates, GeoPoints, document references, bytes, and bigint values use explicit tagged serialization.
+
+## Restore dry-run and non-production restore
+
+```sh
+BACKUP_INPUT_DIR='./FINAL_BACKUP/export' \
+BACKUP_ENCRYPTION_KEY='<base64-32-byte-key>' \
+npm run backup:restore -- --dry-run
+```
+
+After an independently approved non-production Firebase project exists, a live restore additionally requires:
+
+- `FIRESTORE_TARGET_PROJECT_ID` set to that separate project (never `mohit-cloud-hub`).
+- `CONFIRM_LIVE_PROD_RESTORE=RESTORE_LIVE_PROD_CONFIRMED` (legacy high-friction gate retained as requested).
+- `CONFIRM_NON_PROD_RESTORE=I_UNDERSTAND_NON_PROD_RESTORE`.
+
+A restore writes document paths found in the bundle; it does not delete destination documents absent from the bundle. Review destination contents and project identity before any live test.
+
+## Cloud storage
+
+This commit creates encrypted bundle files locally. It does **not** automatically upload to Google Cloud Storage or Google Drive. No bucket, Drive destination, retention policy, billing mode, or cloud credentials were specified; silently creating or using cloud storage could incur charges or expose data. The encrypted bundle can be uploaded manually to an owner-controlled private destination after access controls, retention, region, and cost are approved. Upload only the encrypted collection files and manifest; keep the encryption key separate.
+
+## Known scope limits
+
+- Firestore document data and nested subcollections are covered.
+- Firebase Authentication users, Storage object bytes, security rules/indexes, Google Drive contents, OAuth secrets, and app configuration are not exported by these scripts.
+- A successful dry-run is not proof of a successful live export or restore. Disaster-recovery status remains **not fully verified** until a real export and restore into a separate non-production project are independently reviewed.
