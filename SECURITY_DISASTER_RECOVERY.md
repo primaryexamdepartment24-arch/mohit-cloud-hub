@@ -241,7 +241,7 @@ Firestore batch commits are not globally atomic. If a restore stops after one or
 3. Isolate the target from application users and treat it as partial.
 4. Preferred recovery: use a fresh, empty non-production project/database, re-verify the bundle, restore from the beginning, and validate counts/representative records.
 5. If retaining the same target is unavoidable, inventory every document written by the interrupted run and compare full contents against the authenticated bundle. Never overwrite a conflict or delete uncertain data without explicit owner-approved recovery.
-6. Current script does not implement automatic resume/rollback; the documented safe route is a fresh isolated target.
+6. The restore engine reports the number of fully committed batches when a later batch fails, stops immediately, and does not attempt rollback, delete, overwrite, or blind resume. Use a fresh isolated target for recovery. A deterministic synthetic fault-injection suite is in `tests/restore-recovery.test.mjs`: it injects a failure on batch 2, verifies batch 1 remains committed, verifies the error reports one committed batch, confirms no delete/rollback path is invoked, then verifies a fresh empty synthetic target can restore the full bundle from the beginning. It also verifies a preflight conflict aborts before the first commit. These are local fake-adapter tests, not a live Firestore drill.
 
 ### Export consistency
 The Admin SDK traversal is not a point-in-time snapshot and cannot enumerate subcollections beneath deleted/non-existent parents. Use an approved write-freeze/maintenance window or supported snapshot/export facility for a consistent recovery point.
