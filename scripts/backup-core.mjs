@@ -4,6 +4,7 @@ import path from 'node:path';
 
 export const SCHEMA_VERSION = 1;
 export const PRODUCTION_PROJECT_ID = 'mohit-cloud-hub';
+export const PRODUCTION_PROJECT_NUMBER = '572884166400';
 
 export function isDryRun(argv = process.argv, env = process.env) {
   return argv.includes('--dry-run') || env.BACKUP_DRY_RUN === '1';
@@ -19,7 +20,7 @@ export function enforceExportSafety({ dryRun, env = process.env }) {
 export function enforceRestoreSafety({ dryRun, sourceProjectId, targetProjectId, env = process.env }) {
   if (dryRun) return;
   if (!targetProjectId) throw new Error('[FINAL_BACKUP] Set FIRESTORE_TARGET_PROJECT_ID explicitly.');
-  if (targetProjectId === PRODUCTION_PROJECT_ID || targetProjectId === sourceProjectId) {
+  if (targetProjectId === PRODUCTION_PROJECT_ID || targetProjectId === PRODUCTION_PROJECT_NUMBER || targetProjectId === sourceProjectId) {
     throw new Error('[FINAL_BACKUP] Production/source restore target is blocked. Restore only to a separate non-production project.');
   }
   if (env.CONFIRM_LIVE_PROD_RESTORE !== 'RESTORE_LIVE_PROD_CONFIRMED') {
