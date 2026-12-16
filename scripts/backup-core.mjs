@@ -63,19 +63,19 @@ export function serializeFirestore(value) {
   return out;
 }
 
-export function deserializeFirestore(value, firestore) {
-  if (Array.isArray(value)) return value.map(v => deserializeFirestore(v, firestore));
+export function deserializeFirestore(value, db, firestoreTypes) {
+  if (Array.isArray(value)) return value.map(v => deserializeFirestore(v, db, firestoreTypes));
   if (!value || typeof value !== 'object') return value;
   switch (value.__finalBackupType) {
     case 'date': return new Date(value.value);
-    case 'timestamp': return firestore.Timestamp.fromMillis(value.seconds * 1000 + value.nanoseconds / 1e6);
-    case 'geopoint': return new firestore.GeoPoint(value.latitude, value.longitude);
-    case 'reference': return firestore().doc(value.path);
-    case 'bytes': return firestore.Blob.fromBase64(value.base64);
+    case 'timestamp': return firestoreTypes.Timestamp.fromMillis(value.seconds * 1000 + value.nanoseconds / 1e6);
+    case 'geopoint': return new firestoreTypes.GeoPoint(value.latitude, value.longitude);
+    case 'reference': return db.doc(value.path);
+    case 'bytes': return firestoreTypes.Blob.fromBase64(value.base64);
     case 'bigint': return BigInt(value.value);
     default: {
       const out = {};
-      for (const [key, child] of Object.entries(value)) out[key] = deserializeFirestore(child, firestore);
+      for (const [key, child] of Object.entries(value)) out[key] = deserializeFirestore(child, db, firestoreTypes);
       return out;
     }
   }
