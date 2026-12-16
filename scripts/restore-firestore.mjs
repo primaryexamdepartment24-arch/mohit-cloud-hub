@@ -20,7 +20,7 @@ try {
   } else {
     const app = initializeApp({ credential: applicationDefault(), projectId: targetProjectId });
     const db = getFirestore(app);
-        const batchLimit = 400;
+    const batchLimit = 400;
     for (let offset = 0; offset < records.length; offset += batchLimit) {
       const batch = db.batch();
       for (const record of records.slice(offset, offset + batchLimit)) {
