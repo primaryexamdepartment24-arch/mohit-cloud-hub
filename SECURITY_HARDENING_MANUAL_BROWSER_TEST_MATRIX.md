@@ -75,6 +75,9 @@
 | BAK-06 | Partial upload failure | Interrupt network after one file uploads | UI reports failure and does not delete completed files; retry creates a new timestamped folder rather than overwriting prior files | NOT RUN |
 | BAK-07 | Wrong source project | Select a bundle whose manifest sourceProjectId differs from the app Firebase project ID | Upload is rejected before Drive API writes | NOT RUN |
 | BAK-08 | Read-back mismatch | Simulate a failed or altered remote download in a controlled test harness | Upload is not reported as complete unless every file's SHA-256 read-back matches | NOT RUN |
+| BAK-09 | V2 manifest authentication | Select a fresh V2 synthetic bundle and enter its master key locally | Web Crypto HKDF/HMAC verifies the canonical manifest before OAuth or any Drive lookup/write | NOT RUN |
+| BAK-10 | Wrong key / manifest tampering | Enter a wrong key, then separately alter sourceProjectId, collection list, filename or fileSha256 without recomputing HMAC | Upload fails at HMAC verification; no OAuth token request, Drive lookup, folder creation or upload occurs | NOT RUN |
+| BAK-11 | Ephemeral key handling | Enter the key and start upload; inspect browser storage and the password field after submit | Password field is cleared immediately; no key is written to localStorage/sessionStorage, Firestore, Drive or logs | NOT RUN |
 
 **Safety note:** Do not run these tests against the owner's real Drive backup folder until a synthetic test account/folder or explicit owner-approved test destination is available. The uploader has not yet been manually tested.
 

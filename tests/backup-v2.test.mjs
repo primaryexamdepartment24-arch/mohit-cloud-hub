@@ -94,3 +94,19 @@ test('DocumentReference deserialization rejects malformed and non-document paths
     { path: 'students/a' });
   assert.equal(calls, 1);
 });
+
+
+test('browser uploader verifies V2 manifest HMAC before any Drive OAuth or write path', async () => {
+  const html = await fs.readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const start = html.indexOf('async function uploadEncryptedProjectBackup()');
+  const end = html.indexOf('const encryptedBackupUploadButton', start);
+  assert.ok(start >= 0 && end > start);
+  const uploader = html.slice(start, end);
+  const verifyAt = uploader.indexOf('crypto.subtle.verify("HMAC"');
+  const oauthAt = uploader.indexOf('getAttendanceDriveToken(');
+  const driveLookupAt = uploader.indexOf('getDoc(doc(db, "driveConnections"');
+  assert.ok(verifyAt >= 0 && oauthAt > verifyAt && driveLookupAt > verifyAt);
+  assert.match(uploader, /Manifest HMAC verification failed/);
+  assert.match(uploader, /keyInput\.value = ""/);
+  assert.doesNotMatch(uploader, /localStorage|sessionStorage/);
+});
