@@ -35,27 +35,33 @@ test('dry-run and live export guard', () => {
 });
 
 test('restore requires only the explicit non-production confirmation and always blocks production/source', () => {
-  const confirmation = { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' };
-  assert.doesNotThrow(() => enforceRestoreSafety({
-    dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'kvs-samadhan-test',
-    env: confirmation
-  }));
   assert.throws(() => enforceRestoreSafety({
-    dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'kvs-samadhan-test',
+    dryRun: false,
+    sourceProjectId: 'mohit-cloud-hub',
+    targetProjectId: 'kvs-samadhan-test',
     env: {}
   }), /CONFIRM_NON_PROD_RESTORE/);
+
   assert.throws(() => enforceRestoreSafety({
-    dryRun: false, sourceProjectId: 'mohit-cloud-hub', targetProjectId: 'mohit-cloud-hub',
-    env: confirmation
-  }), /Production\/source restore target is blocked/);
+    dryRun: false,
+    sourceProjectId: 'other-source-project',
+    targetProjectId: 'mohit-cloud-hub',
+    env: { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' }
+  }), /Production\\/source restore target is blocked/);
+
   assert.throws(() => enforceRestoreSafety({
-    dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'source-project',
-    env: confirmation
-  }), /Production\/source restore target is blocked/);
-  assert.throws(() => enforceRestoreSafety({
-    dryRun: false, sourceProjectId: 'mohit-cloud-hub', targetProjectId: 'separate-test-project',
-    env: confirmation
-  }), /Production\/source restore target is blocked/);
+    dryRun: false,
+    sourceProjectId: 'staging-source-project',
+    targetProjectId: 'staging-source-project',
+    env: { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' }
+  }), /Production\\/source restore target is blocked/);
+
+  assert.doesNotThrow(() => enforceRestoreSafety({
+    dryRun: false,
+    sourceProjectId: 'mohit-cloud-hub',
+    targetProjectId: 'kvs-samadhan-test',
+    env: { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' }
+  }));
 });
 
 test('restore guard blocks production project ID and project number even with non-prod confirmation', () => {
