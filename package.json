@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build:cloudflare": "node scripts/build-cloudflare-staging.mjs",
-    "test": "mocha --timeout 15000 tests/firestore.rules.test.js"
+    "test": "node --test scripts/build-cloudflare-staging.test.mjs && mocha --timeout 15000 tests/firestore.rules.test.js"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
