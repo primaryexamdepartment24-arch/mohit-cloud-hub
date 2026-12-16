@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import '../backup-v2-constants.js';
 
 export const LEGACY_SCHEMA_VERSION = 1;
 export const SCHEMA_VERSION = 2;
@@ -236,7 +237,7 @@ export function sha256(text) {
 }
 
 export function recordsFileName(collectionPath) {
-  return 'collection-' + crypto.createHash('sha256').update(collectionPath).digest('hex').slice(0, 20) + '.json.enc';
+  return COLLECTION_FILE_PREFIX + crypto.createHash('sha256').update(collectionPath).digest('hex').slice(0, 20) + COLLECTION_FILE_SUFFIX;
 }
 
 function validateCollectionPath(collectionPath) {
@@ -333,7 +334,7 @@ export async function validateBundle(bundleDir, env = process.env) {
     const meta = manifest.collections[collectionPath];
     if (!meta || !Number.isInteger(meta.documentCount) || meta.documentCount < 0 ||
         typeof meta.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(meta.sha256) ||
-        meta.file !== recordsFileName(collectionPath)) {
+        meta.file !== recordsFileName(collectionPath) || !isEncryptedCollectionFilename(meta.file)) {
       throw new Error('[FINAL_BACKUP] Invalid manifest entry: ' + collectionPath);
     }
     const encryptedPayload = await fs.readFile(path.join(bundleDir, meta.file), 'utf8');
