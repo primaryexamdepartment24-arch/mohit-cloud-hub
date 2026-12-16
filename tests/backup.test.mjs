@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { GeoPoint, Timestamp } from 'firebase-admin/firestore';
 import {
   decryptText, deserializeFirestore, encryptText, enforceExportSafety, enforceRestoreSafety,
   isDryRun, serializeFirestore, sha256, stableStringify, validateBundle, writeBundle
@@ -32,26 +34,32 @@ test('dry-run and live export guard', () => {
   assert.doesNotThrow(() => enforceExportSafety({ dryRun: false, env: { CONFIRM_LIVE_PROD_BACKUP: 'I_UNDERSTAND_LIVE_PROD' } }));
 });
 
-test('restore always blocks production and requires explicit non-prod confirmations', () => {
+test('restore requires only the explicit non-production confirmation and always blocks production/source', () => {
+  const confirmation = { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' };
+  assert.doesNotThrow(() => enforceRestoreSafety({
+    dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'kvs-samadhan-test',
+    env: confirmation
+  }));
+  assert.throws(() => enforceRestoreSafety({
+    dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'kvs-samadhan-test',
+    env: {}
+  }), /CONFIRM_NON_PROD_RESTORE/);
   assert.throws(() => enforceRestoreSafety({
     dryRun: false, sourceProjectId: 'mohit-cloud-hub', targetProjectId: 'mohit-cloud-hub',
-    env: { CONFIRM_LIVE_PROD_RESTORE: 'RESTORE_LIVE_PROD_CONFIRMED', CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' }
+    env: confirmation
   }), /Production\/source restore target is blocked/);
   assert.throws(() => enforceRestoreSafety({
-    dryRun: false, sourceProjectId: 'mohit-cloud-hub', targetProjectId: 'kvs-samadhan-test',
-    env: { CONFIRM_LIVE_PROD_RESTORE: 'RESTORE_LIVE_PROD_CONFIRMED' }
-  }), /CONFIRM_NON_PROD_RESTORE/);
+    dryRun: false, sourceProjectId: 'source-project', targetProjectId: 'source-project',
+    env: confirmation
+  }), /Production\/source restore target is blocked/);
 });
 
-test('restore guard blocks production project ID and project number even with both confirmations', () => {
-  const confirmations = {
-    CONFIRM_LIVE_PROD_RESTORE: 'RESTORE_LIVE_PROD_CONFIRMED',
-    CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE'
-  };
+test('restore guard blocks production project ID and project number even with non-prod confirmation', () => {
+  const confirmation = { CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE' };
   for (const targetProjectId of ['mohit-cloud-hub', '572884166400']) {
     assert.throws(() => enforceRestoreSafety({
       dryRun: false, sourceProjectId: 'separate-source-project', targetProjectId,
-      env: confirmations
+      env: confirmation
     }), /Production\/source restore target is blocked/);
   }
 });
@@ -62,6 +70,36 @@ test('Admin SDK binary Buffer fields round-trip as Buffer values', () => {
   const restored = deserializeFirestore(serialized, {}, {});
   assert.equal(Buffer.isBuffer(restored), true);
   assert.deepEqual(restored, original);
+});
+
+test('Timestamp, GeoPoint and DocumentReference values round-trip using structural serialization', () => {
+  const originalTimestamp = new Timestamp(1765843200, 123456789);
+  const originalGeoPoint = new GeoPoint(28.6139, 77.2090);
+  const originalReference = {
+    path: 'students/student-1',
+    id: 'student-1',
+    firestore: {},
+    collection() {},
+    isEqual() { return true; }
+  };
+  const serialized = serializeFirestore({
+    timestamp: originalTimestamp,
+    location: originalGeoPoint,
+    reference: originalReference
+  });
+  assert.equal(serialized.timestamp.__finalBackupType, 'timestamp');
+  assert.equal(serialized.location.__finalBackupType, 'geopoint');
+  assert.equal(serialized.reference.__finalBackupType, 'reference');
+  const restored = deserializeFirestore(serialized, {
+    doc(documentPath) { return { path: documentPath }; }
+  }, { Timestamp, GeoPoint });
+  assert.ok(restored.timestamp instanceof Timestamp);
+  assert.equal(restored.timestamp.seconds, originalTimestamp.seconds);
+  assert.equal(restored.timestamp.nanoseconds, originalTimestamp.nanoseconds);
+  assert.ok(restored.location instanceof GeoPoint);
+  assert.equal(restored.location.latitude, originalGeoPoint.latitude);
+  assert.equal(restored.location.longitude, originalGeoPoint.longitude);
+  assert.deepEqual(restored.reference, { path: 'students/student-1' });
 });
 
 test('reserved type marker in ordinary user data round-trips safely', () => {
@@ -111,6 +149,31 @@ test('bundle is encrypted, atomic, authenticated and validates counts and hashes
   }
 });
 
+test('bundle rejects corrupted encrypted .json.enc bytes before decrypting', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-corrupt-'));
+  const dir = path.join(root, 'bundle');
+  try {
+    await writeBundle({
+      outputDir: dir, sourceProjectId: 'source-project',
+      collections: [{ path: 'students', documents: [{ path: 'students/a', data: { name: 'A' } }] }],
+      env: { BACKUP_ENCRYPTION_KEY: key }
+    });
+    const manifest = JSON.parse(await fs.readFile(path.join(dir, 'manifest.json'), 'utf8'));
+    const entry = manifest.collections.students;
+    assert.match(entry.fileSha256, /^[a-f0-9]{64}$/);
+    const encryptedPath = path.join(dir, entry.file);
+    const encrypted = await fs.readFile(encryptedPath);
+    encrypted[0] ^= 0xff;
+    await fs.writeFile(encryptedPath, encrypted);
+    await assert.rejects(
+      validateBundle(dir, { BACKUP_ENCRYPTION_KEY: key }),
+      /Encrypted file SHA-256 mismatch: students/
+    );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test('bundle rejects invalid collection/document paths and duplicate records', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-invalid-'));
   try {
@@ -127,6 +190,45 @@ test('bundle rejects invalid collection/document paths and duplicate records', a
       ] }],
       env: { BACKUP_ENCRYPTION_KEY: key }
     }), /Invalid or duplicate document path/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('export and restore CLI --dry-run subprocesses do not load credentials or write to Firestore', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-cli-dry-run-'));
+  const bundleDir = path.join(root, 'bundle');
+  const cleanEnv = {
+    PATH: process.env.PATH || '',
+    BACKUP_ENCRYPTION_KEY: key
+  };
+  try {
+    await writeBundle({
+      outputDir: bundleDir, sourceProjectId: 'source-project',
+      collections: [{ path: 'students', documents: [{ path: 'students/a', data: { name: 'A' } }] }],
+      env: { BACKUP_ENCRYPTION_KEY: key }
+    });
+    const exportResult = spawnSync(process.execPath, [
+      new URL('../scripts/export-firestore.mjs', import.meta.url).pathname, '--dry-run'
+    ], {
+      encoding: 'utf8',
+      env: { PATH: cleanEnv.PATH, FIRESTORE_SOURCE_PROJECT_ID: 'demo-kvs-samadhan' },
+      timeout: 15000
+    });
+    assert.equal(exportResult.status, 0, exportResult.stderr || exportResult.stdout);
+    assert.match(exportResult.stdout, /DRY-RUN: configuration validated/);
+
+    const restoreResult = spawnSync(process.execPath, [
+      new URL('../scripts/restore-firestore.mjs', import.meta.url).pathname,
+      bundleDir, '--dry-run'
+    ], {
+      encoding: 'utf8',
+      env: { ...cleanEnv, BACKUP_INPUT_DIR: bundleDir },
+      timeout: 15000
+    });
+    assert.equal(restoreResult.status, 0, restoreResult.stderr || restoreResult.stdout);
+    assert.match(restoreResult.stdout, /DRY-RUN PASS/);
+    assert.match(restoreResult.stdout, /Firestore was not initialized and no writes occurred/);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

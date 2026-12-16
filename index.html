@@ -3090,6 +3090,21 @@ async function uploadEncryptedProjectBackup() {
     throw new Error("Selected files manifest की collection file list से match नहीं करतीं।");
   }
 
+  // Verify encrypted bytes against the authenticated manifest before any Drive lookup/folder creation.
+  const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
+  const selectedByName = new Map(files.map(file => [file.name, file]));
+  for (const metadata of Object.values(manifest.collections)) {
+    if (!/^[a-f0-9]{64}$/.test(metadata?.fileSha256 || "")) {
+      throw new Error("Manifest में encrypted file SHA-256 missing/invalid है; इस backup को दोबारा generate करें।");
+    }
+    const selectedFile = selectedByName.get(metadata.file);
+    const localHash = hex(await crypto.subtle.digest("SHA-256", await selectedFile.arrayBuffer()));
+    assertCurrent();
+    if (localHash !== metadata.fileSha256) {
+      throw new Error("Pre-upload SHA-256 mismatch for " + metadata.file + "; Drive upload रोक दिया गया।");
+    }
+  }
+
   // Start OAuth while the click's user gesture is still active.
   const tokenPromise = getAttendanceDriveToken(authEpoch, expectedUid, expectedOperation);
   const connectionSnap = await getDoc(doc(db, "driveConnections", expectedUid));
@@ -3125,7 +3140,6 @@ async function uploadEncryptedProjectBackup() {
     throw new Error("New backup folder creation could not be verified: " + (runFolder.error?.message || "Drive metadata mismatch"));
   }
 
-  const hex = buffer => Array.from(new Uint8Array(buffer), byte => byte.toString(16).padStart(2, "0")).join("");
   let uploaded = 0;
   for (const file of files) {
     assertCurrent();

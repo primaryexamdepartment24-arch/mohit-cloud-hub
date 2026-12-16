@@ -57,10 +57,12 @@ export function serializeFirestore(value) {
   if (value && typeof value.toMillis === 'function' && typeof value.toDate === 'function') {
     return { __finalBackupType: 'timestamp', seconds: value.seconds, nanoseconds: value.nanoseconds };
   }
-  if (typeof value.latitude === 'number' && typeof value.longitude === 'number' && value.constructor?.name === 'GeoPoint') {
+  if (typeof value.latitude === 'number' && typeof value.longitude === 'number' &&
+      typeof value.isEqual === 'function' && typeof value.path !== 'string') {
     return { __finalBackupType: 'geopoint', latitude: value.latitude, longitude: value.longitude };
   }
-  if (value && typeof value.path === 'string' && value.constructor?.name === 'DocumentReference') {
+  if (typeof value.path === 'string' && typeof value.id === 'string' &&
+      value.firestore && typeof value.collection === 'function') {
     return { __finalBackupType: 'reference', path: value.path };
   }
   if (value && typeof value.toBase64 === 'function' && value.constructor?.name === 'Bytes') {
@@ -198,8 +200,14 @@ export async function writeBundle({ outputDir, sourceProjectId, collections, gen
       const fileName = recordsFileName(entry.path);
       if (usedFiles.has(fileName)) throw new Error('Backup collection filename collision.');
       usedFiles.add(fileName);
-      await fs.writeFile(path.join(stagingDir, fileName), encryptText(payload, env), { flag: 'wx', mode: 0o600 });
-      collectionManifest[entry.path] = { documentCount: records.length, sha256: sha256(payload), file: fileName };
+      const encryptedPayload = encryptText(payload, env);
+      await fs.writeFile(path.join(stagingDir, fileName), encryptedPayload, { flag: 'wx', mode: 0o600 });
+      collectionManifest[entry.path] = {
+        documentCount: records.length,
+        sha256: sha256(payload),
+        fileSha256: sha256(encryptedPayload),
+        file: fileName
+      };
     }
     const manifest = { schemaVersion: SCHEMA_VERSION, generatedAt, sourceProjectId, collections: collectionManifest };
     manifest.manifestHmacSha256 = manifestMac(manifest, env);
@@ -239,7 +247,14 @@ export async function validateBundle(bundleDir, env = process.env) {
         meta.file !== recordsFileName(collectionPath)) {
       throw new Error('[FINAL_BACKUP] Invalid manifest entry: ' + collectionPath);
     }
-    const plaintext = decryptText(await fs.readFile(path.join(bundleDir, meta.file), 'utf8'), env);
+    const encryptedPayload = await fs.readFile(path.join(bundleDir, meta.file), 'utf8');
+    if (meta.fileSha256 !== undefined) {
+      if (typeof meta.fileSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(meta.fileSha256) ||
+          sha256(encryptedPayload) !== meta.fileSha256) {
+        throw new Error('[FINAL_BACKUP] Encrypted file SHA-256 mismatch: ' + collectionPath);
+      }
+    }
+    const plaintext = decryptText(encryptedPayload, env);
     if (sha256(plaintext) !== meta.sha256) throw new Error('[FINAL_BACKUP] SHA-256 mismatch: ' + collectionPath);
     const parsed = JSON.parse(plaintext);
     if (parsed.collectionPath !== collectionPath || !Array.isArray(parsed.documents) ||
