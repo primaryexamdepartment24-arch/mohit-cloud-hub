@@ -58,15 +58,21 @@ test('bundle is encrypted, atomic, authenticated and validates counts and hashes
     await writeBundle({
       outputDir: dir, sourceProjectId: 'mohit-cloud-hub',
       generatedAt: '2026-12-16T00:00:00.000Z',
-      collections: [{ path: 'students', documents: [
-        { path: 'students/a', data: { name: 'A' } },
-        { path: 'students/b', data: { name: 'B' } }
-      ] }],
+      collections: [
+        { path: 'students', documents: [
+          { path: 'students/a', data: { name: 'A' } },
+          { path: 'students/b', data: { name: 'B' } }
+        ] },
+        { path: 'students/a/notes', documents: [
+          { path: 'students/a/notes/n1', data: { note: 'nested record' } }
+        ] }
+      ],
       env: { BACKUP_ENCRYPTION_KEY: key }
     });
     const result = await validateBundle(dir, { BACKUP_ENCRYPTION_KEY: key });
-    assert.equal(result.records.length, 2);
+    assert.equal(result.records.length, 3);
     assert.equal(result.manifest.collections.students.documentCount, 2);
+    assert.equal(result.manifest.collections['students/a/notes'].documentCount, 1);
     assert.match(result.manifest.collections.students.sha256, /^[a-f0-9]{64}$/);
     await assert.rejects(validateBundle(dir, { BACKUP_ENCRYPTION_KEY: otherKey }));
     await assert.rejects(writeBundle({
