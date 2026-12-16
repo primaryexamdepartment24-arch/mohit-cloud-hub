@@ -26,9 +26,9 @@ jobs:
         run: |
           set -euo pipefail
           KVS_STAGING_FIREBASE_API_KEY=AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA npm run build:cloudflare
-          test "$(find dist -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 7
+          test "$(find dist -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 8
           test "$(find dist -mindepth 1 -maxdepth 1 | wc -l)" -eq 7
-          for f in _headers manifest.webmanifest sw.js icon.svg icon-192.png icon-512.png; do
+          for f in backup-v2-constants.js _headers manifest.webmanifest sw.js icon.svg icon-192.png icon-512.png; do
             cmp -s "$f" "dist/$f"
           done
           for blocked in SECURITY_HARDENING_CHATGPT_AUDIT.md SECURITY_DISASTER_RECOVERY.md SECURITY_HARDENING_MANUAL_BROWSER_TEST_MATRIX.md firestore.rules mohit_cloud_hub_pwa_files.zip tests package.json package-lock.json scripts .github .git; do
