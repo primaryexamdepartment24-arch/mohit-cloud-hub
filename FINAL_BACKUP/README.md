@@ -55,7 +55,7 @@ After an independently approved non-production Firebase project exists, a live r
 - `CONFIRM_LIVE_PROD_RESTORE=RESTORE_LIVE_PROD_CONFIRMED` (legacy high-friction gate retained as requested).
 - `CONFIRM_NON_PROD_RESTORE=I_UNDERSTAND_NON_PROD_RESTORE`.
 
-A restore writes document paths found in the bundle; it does not delete destination documents absent from the bundle. Review destination contents and project identity before any live test.
+Restore is create-only: it preflights all bundle document paths and refuses to proceed if any target document already exists; each write uses Firestore batch.create() as a race-safe no-overwrite guard. It does not delete destination documents absent from the bundle. A failure in a later batch can still leave earlier batches committed, so use a fresh disposable non-production project and treat the restore as non-transactional across batches. Production project ID `mohit-cloud-hub` and project number `572884166400` are both blocked.
 
 ## Cloud storage
 
