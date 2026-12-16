@@ -4,7 +4,10 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import '../backup-v2-constants.js';
 import { deserializeFirestore, encryptText, manifestMacV1, sha256, stableStringify, validateBundle, writeBundle } from '../scripts/backup-core.mjs';
+
+const BACKUP_V2 = globalThis.KVS_SAMADHAN_BACKUP_V2;
 
 const raw = Buffer.alloc(32, 41);
 const env = { BACKUP_ENCRYPTION_KEY: raw.toString('base64') };
@@ -122,16 +125,22 @@ test('browser uploader verifies V2 manifest HMAC before any Drive OAuth or write
   const driveLookupAt = uploader.indexOf('getDoc(doc(db, "driveConnections"');
   assert.ok(verifyAt >= 0 && oauthAt > verifyAt && driveLookupAt > verifyAt);
   assert.match(uploader, /Manifest HMAC verification failed/);
+  assert.ok(uploader.includes('globalThis.KVS_SAMADHAN_BACKUP_V2.manifestHkdfInfo'));
   const slash = String.fromCharCode(92);
   const manifestInfo = 'MANIFEST-HMAC-V2' + slash + '0';
   const doubleEscapedManifestInfo = 'MANIFEST-HMAC-V2' + slash + slash + '0';
   assert.ok(uploader.includes(manifestInfo), 'browser HKDF info label matches the Node V2 derivation domain');
   assert.ok(!uploader.includes(doubleEscapedManifestInfo), 'browser HKDF info label must not contain a literal backslash-zero');
+  assert.equal(BACKUP_V2.manifestHkdfInfo, manifestInfo.replace('MANIFEST-HMAC-V2', 'KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2'));
+  assert.equal(BACKUP_V2.isEncryptedCollectionFilename('collection-0123456789abcdefabcd.json.enc'), true);
+  for (const invalid of ['collection-0123456789abcdefabcdXjsonXenc', 'collection-0123456789abcdefabcd.jsonXenc', 'collection-0123456789abcdefabcdXjson.enc', 'collection-0123456789abcdefabcg.json.enc', '../collection-0123456789abcdefabcd.json.enc']) {
+    assert.equal(BACKUP_V2.isEncryptedCollectionFilename(invalid), false, 'reject invalid encrypted filename: ' + invalid);
+  }
   const escapedDot = slash + '.';
-  const filenamePattern = '/^collection-[a-f0-9]{20}' + escapedDot + 'json' + escapedDot + 'enc$/';
+  const filenamePattern = 'isEncryptedCollectionFilename(name)';
   const doubleEscapedDot = slash + slash + '.';
   const doubleEscapedFilenamePattern = '/^collection-[a-f0-9]{20}' + doubleEscapedDot + 'json' + doubleEscapedDot + 'enc$/';
-  assert.ok(uploader.includes(filenamePattern), 'browser uploader accepts the actual encrypted collection filename format');
+  assert.ok(uploader.includes(filenamePattern), 'browser uploader uses shared encrypted filename validator');
   assert.ok(!uploader.includes(doubleEscapedFilenamePattern), 'filename regex must not require literal backslashes');
   assert.match(uploader, /keyInput\.value = ""/);
   assert.doesNotMatch(uploader, /localStorage|sessionStorage/);
