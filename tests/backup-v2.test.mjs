@@ -40,8 +40,23 @@ test('V2 manifest signature verifies with Web Crypto HKDF/HMAC', async () => {
       info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0')
     }, imported, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['verify']);
     const signature = Uint8Array.from(manifestHmacSha256.match(/.{2}/g), p => parseInt(p, 16));
+    const canonical = new TextEncoder().encode(stableStringify(unsigned));
+    assert.equal(await crypto.webcrypto.subtle.verify('HMAC', hmacKey, signature, canonical), true,
+      'browser Web Crypto accepts an authentic V2 manifest');
+
+    const tampered = { ...unsigned, sourceProjectId: 'tampered-source' };
     assert.equal(await crypto.webcrypto.subtle.verify('HMAC', hmacKey, signature,
-      new TextEncoder().encode(stableStringify(unsigned))), true);
+      new TextEncoder().encode(stableStringify(tampered))), false,
+      'browser Web Crypto rejects a manifest after metadata tampering');
+
+    const wrongImported = await crypto.webcrypto.subtle.importKey('raw', Buffer.alloc(32, 42),
+      'HKDF', false, ['deriveKey']);
+    const wrongHmacKey = await crypto.webcrypto.subtle.deriveKey({
+      name: 'HKDF', hash: 'SHA-256', salt,
+      info: new TextEncoder().encode('KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0')
+    }, wrongImported, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['verify']);
+    assert.equal(await crypto.webcrypto.subtle.verify('HMAC', wrongHmacKey, signature, canonical), false,
+      'browser Web Crypto rejects a manifest with the wrong master key');
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
 
