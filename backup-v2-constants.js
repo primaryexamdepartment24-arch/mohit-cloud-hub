@@ -1,10 +1,10 @@
 // Shared browser/Node constants for authenticated V2 backup bundles.
 // Keep the HKDF domain separator and filename grammar defined exactly once.
 (() => {
-  const manifestHkdfInfo = "KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\\0";
+  const manifestHkdfInfo = "KVS-SAMADHAN-FINAL-BACKUP-MANIFEST-HMAC-V2\0";
   const collectionPrefix = "collection-";
   const collectionSuffix = ".json.enc";
-  const escapeRegexLiteral = value => value.replace(/[.*+?^$\\{\\}()|[\\]\\\\]/g, "\\\\$&");
+  const escapeRegexLiteral = value => value.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&").replace(/-/g, "\\-");
   const encryptedCollectionFilename = new RegExp(
     "^" + escapeRegexLiteral(collectionPrefix) + "[a-f0-9]{20}" +
     escapeRegexLiteral(collectionSuffix) + "$"
