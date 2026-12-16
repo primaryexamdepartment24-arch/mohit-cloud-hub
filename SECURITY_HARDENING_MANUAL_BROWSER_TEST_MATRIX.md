@@ -63,6 +63,21 @@
 | CHAT-04 | Sender identity | Send from Teacher A and Teacher B | UI shows UID-derived pseudonyms; client-supplied senderName is not stored or trusted | NOT RUN |
 | CHAT-05 | Adversarial direct writes | Attempt state-only, message-only, mismatched UID and occupied-slot tampering from staging clients | Firestore Rules deny invalid writes | NOT RUN |
 
+## Encrypted FINAL_BACKUP Google Drive uploader
+
+| ID | Scenario | Steps | Expected result | Status |
+|---|---|---|---|---|
+| BAK-01 | Admin-only visibility | Sign in as Admin, then sign in as an ordinary approved teacher | Backup uploader is visible only to Admin; teacher cannot invoke upload handler | NOT RUN |
+| BAK-02 | Bundle allow-list | Select a bundle missing manifest.json, with an extra plain .json file, duplicate names, or a file not listed in the manifest | Upload is rejected before Drive folder creation or file upload | NOT RUN |
+| BAK-03 | Small synthetic bundle | Use a dedicated test Google Drive account and synthetic encrypted bundle with one small collection file | A new timestamped folder is created under KVS Samadhan/Backup; manifest and encrypted file upload; each remote file is downloaded and SHA-256 matches local | NOT RUN |
+| BAK-04 | Large encrypted file | Use a synthetic encrypted file larger than 5 MiB | Resumable upload completes; remote read-back SHA-256 matches | NOT RUN |
+| BAK-05 | Account switch during upload | Start upload as staging Admin; switch Firebase account while a Drive request is pending | Further operations stop; no data is uploaded under another account; any already completed files remain in the original timestamped folder | NOT RUN |
+| BAK-06 | Partial upload failure | Interrupt network after one file uploads | UI reports failure and does not delete completed files; retry creates a new timestamped folder rather than overwriting prior files | NOT RUN |
+| BAK-07 | Wrong source project | Select a bundle whose manifest sourceProjectId differs from the app Firebase project ID | Upload is rejected before Drive API writes | NOT RUN |
+| BAK-08 | Read-back mismatch | Simulate a failed or altered remote download in a controlled test harness | Upload is not reported as complete unless every file's SHA-256 read-back matches | NOT RUN |
+
+**Safety note:** Do not run these tests against the owner's real Drive backup folder until a synthetic test account/folder or explicit owner-approved test destination is available. The uploader has not yet been manually tested.
+
 ## Service Worker and offline behavior
 
 | ID | Scenario | Steps | Expected result | Status |
