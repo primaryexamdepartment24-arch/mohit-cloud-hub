@@ -43,6 +43,19 @@ test('restore always blocks production and requires explicit non-prod confirmati
   }), /CONFIRM_NON_PROD_RESTORE/);
 });
 
+test('restore guard blocks production project ID and project number even with both confirmations', () => {
+  const confirmations = {
+    CONFIRM_LIVE_PROD_RESTORE: 'RESTORE_LIVE_PROD_CONFIRMED',
+    CONFIRM_NON_PROD_RESTORE: 'I_UNDERSTAND_NON_PROD_RESTORE'
+  };
+  for (const targetProjectId of ['mohit-cloud-hub', '572884166400']) {
+    assert.throws(() => enforceRestoreSafety({
+      dryRun: false, sourceProjectId: 'separate-source-project', targetProjectId,
+      env: confirmations
+    }), /Production\/source restore target is blocked/);
+  }
+});
+
 test('Admin SDK binary Buffer fields round-trip as Buffer values', () => {
   const original = Buffer.from([0, 1, 127, 128, 255]);
   const serialized = serializeFirestore(original);
