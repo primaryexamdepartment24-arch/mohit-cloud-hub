@@ -38,6 +38,30 @@ export function stableStringify(value) {
   return '{' + Object.keys(value).sort().map(k => JSON.stringify(k) + ':' + stableStringify(value[k])).join(',') + '}';
 }
 
+const isGeoPointLike = value =>
+  typeof value.latitude === "number" &&
+  Number.isFinite(value.latitude) &&
+  typeof value.longitude === "number" &&
+  Number.isFinite(value.longitude) &&
+  typeof value.isEqual === "function" &&
+  typeof value.path !== "string";
+
+const isDocumentReferenceLike = value =>
+  typeof value.path === "string" &&
+  value.path.length > 0 &&
+  typeof value.id === "string" &&
+  value.id.length > 0 &&
+  typeof value.firestore === "object" &&
+  value.firestore !== null &&
+  typeof value.collection === "function";
+
+const isTimestampLike = value =>
+  typeof value.seconds === "number" &&
+  Number.isFinite(value.seconds) &&
+  typeof value.nanoseconds === "number" &&
+  Number.isFinite(value.nanoseconds) &&
+  typeof value.toDate === "function";
+
 export function serializeFirestore(value) {
   if (value === null || typeof value !== 'object') {
     if (typeof value === 'bigint') return { __finalBackupType: 'bigint', value: value.toString() };
@@ -54,15 +78,13 @@ export function serializeFirestore(value) {
   if (Buffer.isBuffer(value) || value instanceof Uint8Array) {
     return { __finalBackupType: 'bytes', base64: Buffer.from(value).toString('base64') };
   }
-  if (value && typeof value.toMillis === 'function' && typeof value.toDate === 'function') {
+  if (isTimestampLike(value)) {
     return { __finalBackupType: 'timestamp', seconds: value.seconds, nanoseconds: value.nanoseconds };
   }
-  if (typeof value.latitude === 'number' && typeof value.longitude === 'number' &&
-      typeof value.isEqual === 'function' && typeof value.path !== 'string') {
+  if (isGeoPointLike(value)) {
     return { __finalBackupType: 'geopoint', latitude: value.latitude, longitude: value.longitude };
   }
-  if (typeof value.path === 'string' && typeof value.id === 'string' &&
-      value.firestore && typeof value.collection === 'function') {
+  if (isDocumentReferenceLike(value)) {
     return { __finalBackupType: 'reference', path: value.path };
   }
   if (value && typeof value.toBase64 === 'function' && value.constructor?.name === 'Bytes') {

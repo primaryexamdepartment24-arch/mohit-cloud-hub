@@ -102,6 +102,45 @@ test('Timestamp, GeoPoint and DocumentReference values round-trip using structur
   assert.deepEqual(restored.reference, { path: 'students/student-1' });
 });
 
+test('Firestore special values use structural duck-typing and reject invalid Timestamp fields', () => {
+  const geoPointLike = Object.assign(Object.create({
+    isEqual() { return true; }
+  }), { latitude: 28.6139, longitude: 77.2090 });
+  const timestampLike = Object.assign(Object.create({
+    toDate() { return new Date(0); }
+  }), { seconds: 1765843200, nanoseconds: 123456789 });
+  const referenceLike = {
+    path: 'students/student-2',
+    id: 'student-2',
+    firestore: {},
+    collection() {}
+  };
+
+  const serialized = serializeFirestore({
+    location: geoPointLike,
+    timestamp: timestampLike,
+    reference: referenceLike
+  });
+  assert.equal(serialized.location.__finalBackupType, 'geopoint');
+  assert.equal(serialized.timestamp.__finalBackupType, 'timestamp');
+  assert.equal(serialized.reference.__finalBackupType, 'reference');
+
+  const invalidTimestamp = Object.assign(Object.create({
+    toDate() { return new Date(0); }
+  }), { seconds: Infinity, nanoseconds: 0 });
+  const invalidGeoPoint = Object.assign(Object.create({
+    isEqual() { return true; }
+  }), { latitude: Infinity, longitude: 77.2090 });
+  const invalidSerialized = serializeFirestore({
+    timestamp: invalidTimestamp,
+    location: invalidGeoPoint
+  });
+  assert.notEqual(invalidSerialized.timestamp.__finalBackupType, 'timestamp');
+  assert.equal(invalidSerialized.timestamp.seconds.__finalBackupType, 'number');
+  assert.notEqual(invalidSerialized.location.__finalBackupType, 'geopoint');
+  assert.equal(invalidSerialized.location.latitude.__finalBackupType, 'number');
+});
+
 test('reserved type marker in ordinary user data round-trips safely', () => {
   const original = { __finalBackupType: 'date', value: 'this is ordinary user text' };
   const serialized = serializeFirestore(original);
