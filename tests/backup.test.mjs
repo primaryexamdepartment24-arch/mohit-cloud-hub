@@ -4,14 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import {
-  decryptText, encryptText, enforceExportSafety, enforceRestoreSafety,
-  isDryRun, sha256, stableStringify, validateBundle, writeBundle
+  decryptText, deserializeFirestore, encryptText, enforceExportSafety, enforceRestoreSafety,
+  isDryRun, serializeFirestore, sha256, stableStringify, validateBundle, writeBundle
 } from '../scripts/backup-core.mjs';
 
 const key = Buffer.alloc(32, 7).toString('base64');
+const otherKey = Buffer.alloc(32, 8).toString('base64');
 
-test('stable JSON sorts object keys', () => {
+test('stable JSON sorts object keys and rejects non-JSON values', () => {
   assert.equal(stableStringify({ z: 1, a: 2 }), '{"a":2,"z":1}');
+  assert.throws(() => stableStringify(undefined), /not JSON serializable/);
 });
 
 test('AES-256-GCM round trip and tamper detection', () => {
@@ -20,6 +22,7 @@ test('AES-256-GCM round trip and tamper detection', () => {
   const envelope = JSON.parse(encrypted);
   envelope.ciphertext = Buffer.alloc(5).toString('base64');
   assert.throws(() => decryptText(JSON.stringify(envelope), { BACKUP_ENCRYPTION_KEY: key }));
+  assert.throws(() => decryptText(encrypted, { BACKUP_ENCRYPTION_KEY: otherKey }));
 });
 
 test('dry-run and live export guard', () => {
@@ -40,8 +43,17 @@ test('restore always blocks production and requires explicit non-prod confirmati
   }), /CONFIRM_NON_PROD_RESTORE/);
 });
 
-test('bundle manifest, encrypted collection and hashes validate', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-'));
+test('reserved type marker in ordinary user data round-trips safely', () => {
+  const original = { __finalBackupType: 'date', value: 'this is ordinary user text' };
+  const serialized = serializeFirestore(original);
+  assert.equal(serialized.__finalBackupType, 'map');
+  const restored = deserializeFirestore(serialized, {}, {});
+  assert.deepEqual(restored, original);
+});
+
+test('bundle is encrypted, atomic, authenticated and validates counts and hashes', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-'));
+  const dir = path.join(root, 'bundle');
   try {
     await writeBundle({
       outputDir: dir, sourceProjectId: 'mohit-cloud-hub',
@@ -56,14 +68,45 @@ test('bundle manifest, encrypted collection and hashes validate', async () => {
     assert.equal(result.records.length, 2);
     assert.equal(result.manifest.collections.students.documentCount, 2);
     assert.match(result.manifest.collections.students.sha256, /^[a-f0-9]{64}$/);
-    await assert.rejects(validateBundle(dir, { BACKUP_ENCRYPTION_KEY: Buffer.alloc(32, 8).toString('base64') }));
+    await assert.rejects(validateBundle(dir, { BACKUP_ENCRYPTION_KEY: otherKey }));
+    await assert.rejects(writeBundle({
+      outputDir: dir, sourceProjectId: 'mohit-cloud-hub', collections: [],
+      env: { BACKUP_ENCRYPTION_KEY: key }
+    }), /already exists/);
+
+    const manifestPath = path.join(dir, 'manifest.json');
+    const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
+    delete manifest.collections.students;
+    await fs.writeFile(manifestPath, JSON.stringify(manifest));
+    await assert.rejects(validateBundle(dir, { BACKUP_ENCRYPTION_KEY: key }), /Manifest authentication failed/);
   } finally {
-    await fs.rm(dir, { recursive: true, force: true });
+    await fs.rm(root, { recursive: true, force: true });
   }
 });
 
-test('manifest rejects invalid path/count metadata', async () => {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-invalid-'));
+test('bundle rejects invalid collection/document paths and duplicate records', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-invalid-'));
+  try {
+    await assert.rejects(writeBundle({
+      outputDir: path.join(root, 'bad-collection'), sourceProjectId: 'p',
+      collections: [{ path: 'students/a', documents: [] }],
+      env: { BACKUP_ENCRYPTION_KEY: key }
+    }), /Invalid collection path/);
+    await assert.rejects(writeBundle({
+      outputDir: path.join(root, 'bad-docs'), sourceProjectId: 'p',
+      collections: [{ path: 'students', documents: [
+        { path: 'students/a', data: { name: 'A' } },
+        { path: 'students/a', data: { name: 'duplicate' } }
+      ] }],
+      env: { BACKUP_ENCRYPTION_KEY: key }
+    }), /Invalid or duplicate document path/);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('manifest rejects invalid metadata', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'final-backup-invalid-manifest-'));
   try {
     await fs.writeFile(path.join(dir, 'manifest.json'), JSON.stringify({
       schemaVersion: 1, generatedAt: 'now', sourceProjectId: 'p',
