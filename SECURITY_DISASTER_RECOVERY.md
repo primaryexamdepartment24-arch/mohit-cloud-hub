@@ -25,6 +25,7 @@
 5. **Security test suite:** `tests/firestore.rules.test.js`.
 6. **CI workflow:** `.github/workflows/firestore-rules-tests.yml`.
 7. **Node test tooling:** `package.json`.
+8. **Encrypted Firestore backup tooling:** `scripts/backup-core.mjs`, `scripts/export-firestore.mjs`, `scripts/verify-backup.mjs`, `scripts/restore-firestore.mjs`, and `tests/backup.test.mjs`.
 
 The GitHub repository contains source code and configuration. It is not a backup of live Firestore documents, Google Drive file contents, Google account state, or GitHub/Firebase secrets.
 
@@ -128,7 +129,17 @@ The current `firestore.rules` includes:
 
 ## 7. Firestore data recovery: not yet verified
 
-**Important status:** This repository inspection does not establish that scheduled Firestore exports/backups are enabled, nor does it prove that a recent export exists or can be restored. Do not tell anyone that database backup is active until it has been configured and a test restore has succeeded.
+**Important status:** Encrypted Firestore export, verification, and guarded restore scripts have now been added on the `security-hardening` branch. GitHub Actions passed the repository test workflow for commit `587639f4b4abcf2296958236aeefda50a953e61f`, including the backup unit tests through `npm test`, dependency audit, staging build checks, and Firestore Rules Emulator tests. This is code/test validation only: no live Firestore export, cloud upload, or restore has been run. Therefore no recent production data backup is yet confirmed, and a successful test restore is still pending. Do not tell anyone that database backup is active until a real encrypted export has been completed and a restore into a separate non-production project has succeeded.
+
+### Added encrypted backup tooling (security-hardening only)
+
+- `npm run backup:export -- --dry-run`: configuration-only validation; no credentials/API calls/files.
+- `npm run backup:verify`: decrypts local bundle files and validates manifest, counts, and SHA-256.
+- `npm run backup:restore -- --dry-run`: validates bundle without initializing Firestore or writing data.
+- Live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD` and a 32-byte base64 `BACKUP_ENCRYPTION_KEY`.
+- Restore to `mohit-cloud-hub` or the source project is blocked in code. Live restore requires a separate non-production target and two explicit confirmation variables.
+- Collection payloads use AES-256-GCM. The manifest is plaintext metadata; the encryption key must be kept separately.
+- Cloud upload is not configured. No Cloud Storage bucket or Drive destination was selected, and no paid storage/billing change was authorized. See `FINAL_BACKUP/README.md`.
 
 Recommended backup controls to configure in Google Cloud/Firebase:
 1. Choose a Cloud Storage bucket in the correct project/region and apply least-privilege IAM.
