@@ -107,3 +107,24 @@ Audit references:
 - Exact pinned Firebase CLI 15.39.0 exporter source: https://github.com/firebase/firebase-tools/blob/v15.39.0/src/accountExporter.ts
 - Firebase CLI export documentation and SCRYPT limitation: https://firebase.google.com/docs/auth/import-export-users-cli
 - Admin SDK import record fields: https://firebase.google.com/docs/reference/admin/node/firebase-admin.auth.userimportrecord
+
+
+## Independent security review checklist (required; not yet completed)
+
+The reviewer must be independent of the implementation author and must inspect the exact PR head commit, not only this design note. Record the reviewed commit SHA, reviewer identity, date, findings, severity, evidence, and disposition. A CI pass is not an independent review.
+
+Review these areas explicitly:
+
+1. **Backup authenticity and confidentiality:** verify key derivation, manifest HMAC, AES-GCM handling, nonce/IV requirements, plaintext and ciphertext hashes, path handling, overwrite protection, and secret-buffer cleanup. Confirm no key, hash parameter, credential, token, or personal record is logged or committed.
+2. **Export fidelity:** compare the pinned Firebase CLI export implementation and documented limitations with the restore mapper. Verify SCRYPT-only password preservation, provider allowlist behavior, MFA fail-closed behavior, tenant-ID limitation, custom claims, and metadata semantics.
+3. **Preflight and target identity:** verify production/source project blocks, explicit target selection, exact confirmation checks, complete pagination, empty-directory checks, and clear handling of concurrent account creation. Confirm the operational isolation limitation is not represented as a technical lock.
+4. **Import failure semantics:** verify one-call/no-retry behavior, partial failure handling, timeout/unknown-outcome handling, and that a failed or uncertain import cannot be mistaken for success.
+5. **Post-import verification:** verify exact UID-set and field comparisons, pagination, mismatch reporting, and absence of PII/secrets in output.
+6. **Cleanup and test quality:** inspect cleanup behavior when individual buffer fills, SDK app deletion, or logging fails. Confirm synthetic tests exercise those failures and do not rely on production credentials or projects.
+7. **Operational readiness:** confirm no production, Firestore, Drive, OAuth, deployment, or live Auth action is implied by the code or workflow. Identify every manual approval and isolation prerequisite.
+
+Required reviewer outcome: explicit APPROVE or REQUEST_CHANGES with a written rationale and any residual risks. Any unresolved critical/high finding blocks further integration. A review by another account controlled by the same project owner does not count as independent.
+
+## Repository visibility and source-exposure note
+
+At the time of the latest read-only check, this GitHub repository was **Public**. Draft PR status does not make repository contents private. This note and the source files in the branch are therefore publicly readable. No visibility change is made by this PR. Before any repository-visibility change, separately verify and preserve the current source/backup, confirm Cloudflare Pages access and deployment behavior, and obtain explicit owner approval. Do not assume that changing GitHub visibility alone protects already deployed frontend assets or previously published source maps/bundles.
