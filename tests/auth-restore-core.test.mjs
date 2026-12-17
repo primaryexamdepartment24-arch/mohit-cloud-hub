@@ -152,3 +152,43 @@ test('Auth record mapping validates all timestamps before allocating password bu
     { localId: 'uid-bad-time', createdAt: 'not-a-date' }
   ]), /Invalid createdAt timestamp/);
 });
+
+
+test('Auth record mapping zeroes every allocated password buffer if a later allocation fails', () => {
+  const hash = Buffer.from('synthetic-hash').toString('base64');
+  const salt = Buffer.from('synthetic-salt').toString('base64');
+  const allocated = [];
+  let calls = 0;
+  const decodeBase64 = value => {
+    calls++;
+    if (calls === 3) throw new Error('synthetic allocation failure');
+    const buffer = Buffer.from(value, 'base64');
+    allocated.push(buffer);
+    return buffer;
+  };
+
+  assert.throws(() => buildAuthImportRecords([
+    { localId: 'uid-one', passwordHash: hash, salt },
+    { localId: 'uid-two', passwordHash: hash, salt }
+  ], { decodeBase64 }), /synthetic allocation failure/);
+
+  assert.equal(allocated.length, 2);
+  assert.ok(allocated.every(buffer => buffer.every(byte => byte === 0)));
+});
+
+test('Auth record mapping clears a hash buffer if salt allocation fails immediately after it', () => {
+  const hash = Buffer.from('synthetic-hash').toString('base64');
+  const allocated = [];
+  const decodeBase64 = value => {
+    if (allocated.length === 1) throw new Error('synthetic salt allocation failure');
+    const buffer = Buffer.from(value, 'base64');
+    allocated.push(buffer);
+    return buffer;
+  };
+
+  assert.throws(() => buildAuthImportRecords([
+    { localId: 'uid-one', passwordHash: hash, salt: Buffer.from('salt').toString('base64') }
+  ], { decodeBase64 }), /synthetic salt allocation failure/);
+  assert.equal(allocated.length, 1);
+  assert.ok(allocated[0].every(byte => byte === 0));
+});
