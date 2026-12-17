@@ -18,35 +18,60 @@ const fail = (message) => {
   process.exit(1);
 };
 
-// Validate the staging key before changing dist/. Never print the key.
-const stagingApiKey = process.env.KVS_STAGING_FIREBASE_API_KEY?.trim();
-if (!stagingApiKey || !/^AIza[0-9A-Za-z_-]{35}$/.test(stagingApiKey)) {
-  fail('KVS_STAGING_FIREBASE_API_KEY is missing or invalid.');
+// Require a complete, separate Firebase staging configuration before touching dist/.
+const stagingConfig = {
+  apiKey: process.env.KVS_STAGING_FIREBASE_API_KEY?.trim(),
+  authDomain: process.env.KVS_STAGING_FIREBASE_AUTH_DOMAIN?.trim(),
+  projectId: process.env.KVS_STAGING_FIREBASE_PROJECT_ID?.trim(),
+  storageBucket: process.env.KVS_STAGING_FIREBASE_STORAGE_BUCKET?.trim(),
+  messagingSenderId: process.env.KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID?.trim(),
+  appId: process.env.KVS_STAGING_FIREBASE_APP_ID?.trim(),
+};
+const required = Object.entries(stagingConfig);
+if (required.some(([, value]) => !value)) {
+  fail('complete staging Firebase config is required (apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId).');
 }
-
-// Validate every source before touching generated output. lstat rejects symlinks.
-for (const asset of whitelist) {
-  const source = resolve(rootDir, asset);
-  if (!existsSync(source) || !lstatSync(source).isFile()) {
-    fail(`required regular source file missing: ${asset}`);
-  }
+if (!/^AIza[0-9A-Za-z_-]{35}$/.test(stagingConfig.apiKey) ||
+    !/^[a-z0-9-]+\.firebaseapp\.com$/.test(stagingConfig.authDomain) ||
+    !/^[a-z0-9-]+$/.test(stagingConfig.projectId) ||
+    !/^[a-z0-9-]+\.(?:appspot\.com|firebasestorage\.app)$/.test(stagingConfig.storageBucket) ||
+    !/^\d{8,15}$/.test(stagingConfig.messagingSenderId) ||
+    !new RegExp('^1:' + stagingConfig.messagingSenderId + ':web:[0-9a-f]+$', 'i').test(stagingConfig.appId)) {
+  fail('one or more staging Firebase config values have an invalid format.');
+}
+if (stagingConfig.projectId === 'mohit-cloud-hub' ||
+    stagingConfig.authDomain === 'mohit-cloud-hub.firebaseapp.com' ||
+    stagingConfig.storageBucket.startsWith('mohit-cloud-hub.') ||
+    stagingConfig.messagingSenderId === '572884166400' ||
+    stagingConfig.appId.startsWith('1:572884166400:')) {
+  fail('staging Firebase config must not identify the production project.');
 }
 
 const sourceHtml = readFileSync(resolve(rootDir, 'index.html'), 'utf8');
-const apiKeyPattern = /(\bapiKey\s*:\s*)(["'])([^"'\r\n]+)(\2)/g;
-const matches = [...sourceHtml.matchAll(apiKeyPattern)];
-if (matches.length !== 1 || !/^AIza[0-9A-Za-z_-]{35}$/.test(matches[0][3])) {
-  fail('could not identify exactly one valid Firebase apiKey in source index.html.');
+const stagedHtml = sourceHtml.replace(
+  /(const\s+firebaseConfig\s*=\s*\{)([\s\S]*?)(\}\s*;)/,
+  (whole, open, body, close) => {
+    let next = body;
+    for (const [key, value] of Object.entries(stagingConfig)) {
+      const pattern = new RegExp('(\\b' + key + '\\s*:\\s*)(["\\'])([^"\\'\\r\\n]+)(\\2)');
+      const found = [...next.matchAll(pattern)];
+      if (found.length !== 1) fail('could not identify exactly one Firebase ' + key + ' in source config.');
+      next = next.replace(pattern, (_match, prefix, quote) => prefix + quote + value + quote);
+    }
+    return open + next + close;
+  }
+);
+if (stagedHtml === sourceHtml ||
+    Object.values(stagingConfig).some(value => !stagedHtml.includes(value))) {
+  fail('staging Firebase config substitution verification failed.');
 }
-const productionApiKey = matches[0][3];
-if (stagingApiKey === productionApiKey) {
-  fail('staging API key must differ from the source production API key.');
-}
-const stagedHtml = sourceHtml.replace(apiKeyPattern, (_match, prefix, quote) =>
-  `${prefix}${quote}${stagingApiKey}${quote}`);
-if (stagedHtml === sourceHtml || !stagedHtml.includes(stagingApiKey) ||
-    stagedHtml.includes(productionApiKey)) {
-  fail('staging HTML API-key substitution verification failed.');
+const productionMarkers = [
+  'mohit-cloud-hub.firebaseapp.com', 'projectId: "mohit-cloud-hub"',
+  'mohit-cloud-hub.firebasestorage.app', '572884166400',
+  '1:572884166400:web:e7b98b87cce0bb921ff5e5',
+];
+if (productionMarkers.some(marker => stagedHtml.includes(marker))) {
+  fail('production Firebase identifiers remain in generated staging HTML.');
 }
 
 // Only generated dist/ is removed and recreated.
@@ -77,8 +102,9 @@ for (const name of produced) {
   const outputBytes = readFileSync(resolve(distDir, name));
   if (name === 'index.html') {
     if (outputBytes.toString('utf8') !== stagedHtml ||
-        !outputBytes.toString('utf8').includes(stagingApiKey) ||
-        outputBytes.toString('utf8').includes(productionApiKey)) {
+        Object.values(stagingConfig).some(value => !outputBytes.toString('utf8').includes(value)) ||
+        outputBytes.toString('utf8').includes('mohit-cloud-hub.firebaseapp.com') ||
+        outputBytes.toString('utf8').includes('572884166400')) {
       fail('dist/index.html staging transformation verification failed.');
     }
   } else if (sha256(sourceBytes) !== sha256(outputBytes)) {
@@ -86,4 +112,4 @@ for (const name of produced) {
   }
   console.log(`  - ${name} (${statSync(resolve(distDir, name)).size} bytes)`);
 }
-console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging key injected; seven assets SHA-256 identical.`);
+console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; complete isolated staging Firebase config injected; seven assets SHA-256 identical.`);
