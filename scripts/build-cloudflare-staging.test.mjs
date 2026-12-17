@@ -81,6 +81,29 @@ test('production project identifiers cannot be supplied as staging config', () =
   try { const r = run(f.root, { ...staging, projectId: production.projectId }); assert.notEqual(r.status, 0); assert.match(r.stderr, /must not identify the production project/); }
   finally { cleanup(f.root); }
 });
+test('production OAuth client, Picker key, and Admin UID cannot be reused', () => {
+  for (const key of ['googleOAuthClientId', 'googlePickerApiKey', 'adminUid']) {
+    const f = fixture();
+    try {
+      const r = run(f.root, { ...staging, [key]: production[key] });
+      assert.notEqual(r.status, 0, key);
+      assert.match(r.stderr, /must be separate from production/);
+      assert.equal(existsSync(join(f.root, 'dist')), false);
+    } finally { cleanup(f.root); }
+  }
+});
+test('full output leak scan rejects production markers and preserves previous dist', () => {
+  const f = fixture();
+  try {
+    mkdirSync(join(f.root, 'dist'));
+    writeFileSync(join(f.root, 'dist', 'keep.txt'), 'previous-good-build');
+    writeFileSync(join(f.root, 'sw.js'), '/* stale production project marker 572884166400 */');
+    const r = run(f.root);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /production identifier remains in dist candidate file: sw.js/);
+    assert.equal(readFileSync(join(f.root, 'dist', 'keep.txt'), 'utf8'), 'previous-good-build');
+  } finally { cleanup(f.root); }
+});
 test('valid complete staging configuration completes the build', () => {
   const f = fixture();
   try { const r = run(f.root); assert.equal(r.status, 0, r.stderr || r.stdout); assert.match(r.stdout, /PASS/); }
