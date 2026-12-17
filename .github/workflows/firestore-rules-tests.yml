@@ -25,13 +25,25 @@ jobs:
       - name: Build and verify Cloudflare staging whitelist
         run: |
           set -euo pipefail
-          KVS_STAGING_FIREBASE_API_KEY=AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA npm run build:cloudflare
+          KVS_STAGING_FIREBASE_API_KEY=AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \
+          KVS_STAGING_FIREBASE_AUTH_DOMAIN=ci-staging.firebaseapp.com \
+          KVS_STAGING_FIREBASE_PROJECT_ID=ci-staging-project \
+          KVS_STAGING_FIREBASE_STORAGE_BUCKET=ci-staging-project.firebasestorage.app \
+          KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID=999000111222 \
+          KVS_STAGING_FIREBASE_APP_ID=1:999000111222:web:abcdef123456 \
+          KVS_STAGING_GOOGLE_OAUTH_CLIENT_ID=999000111222-ci.apps.googleusercontent.com \
+          KVS_STAGING_GOOGLE_PICKER_API_KEY=AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA \
+          NODE_VERSION=24 npm run build:cloudflare
           test "$(find dist -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 8
           test "$(find dist -mindepth 1 -maxdepth 1 | wc -l)" -eq 8
-          for f in backup-v2-constants.js _headers manifest.webmanifest sw.js icon.svg icon-192.png icon-512.png; do
+          for f in backup-v2-constants.js _headers manifest.webmanifest icon.svg icon-192.png icon-512.png; do
             cmp -s "$f" "dist/$f"
           done
-          for blocked in SECURITY_HARDENING_CHATGPT_AUDIT.md SECURITY_DISASTER_RECOVERY.md SECURITY_HARDENING_MANUAL_BROWSER_TEST_MATRIX.md firestore.rules mohit_cloud_hub_pwa_files.zip tests package.json package-lock.json scripts .github .git; do
+          grep -F 'const CACHE_PREFIX = "ci-staging-project-";' dist/sw.js
+          grep -F 'const CACHE_NAME = "ci-staging-project-v83-cache-scope";' dist/sw.js
+          ! grep -F 'mohit-cloud-hub-' dist/sw.js
+          ! grep -F 'mohit-cloud-hub' dist/index.html
+          for blocked in SECURITY_HARDENING_CHATGPT_AUDIT.md SECURITY_DISASTER_RECOVERY.md SECURITY_HARDENING_MANUAL_BROWSER_TEST_MATRIX.md firestore.rules firestore.staging.rules mohit_cloud_hub_pwa_files.zip tests package.json package-lock.json scripts .github .git; do
             test ! -e "dist/$blocked"
           done
           echo "CLOUDFLARE_WHITELIST_AND_EXCLUSION_CHECKS_PASS"
