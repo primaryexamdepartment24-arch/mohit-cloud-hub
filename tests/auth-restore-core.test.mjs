@@ -131,3 +131,15 @@ test('Auth payload rejects MFA enrollments until MFA import mapping is implement
   assert.throws(() => validateAuthImportPayload([{ localId: 'mfa-user', mfaInfo: [{ mfaEnrollmentId: 'factor-1' }] }]), /does not yet support importing MFA factors/);
   assert.doesNotThrow(() => validateAuthImportPayload([{ localId: 'no-mfa-user', mfaInfo: [] }]));
 });
+
+
+test('Auth import mapping omits null optional email and phone fields accepted by validation', () => {
+  const [record] = buildAuthImportRecords([{
+    localId: 'uid-null-optionals', email: null, phoneNumber: null
+  }]);
+  assert.equal(Object.hasOwn(record, 'email'), false);
+  assert.equal(Object.hasOwn(record, 'phoneNumber'), false);
+  assert.doesNotThrow(() => validateAuthImportPayload([{
+    localId: 'uid-null-optionals', email: null, phoneNumber: null
+  }]));
+});
