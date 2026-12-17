@@ -97,11 +97,11 @@ export function buildAuthImportRecords(users) {
   return users.map(user => {
     const record = {
       uid: user.localId,
-      ...(user.email !== undefined ? { email: user.email } : {}),
+      ...(user.email !== undefined && user.email !== null ? { email: user.email } : {}),
       ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
       ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
       ...(user.photoUrl !== undefined ? { photoURL: user.photoUrl } : {}),
-      ...(user.phoneNumber !== undefined ? { phoneNumber: user.phoneNumber } : {}),
+      ...(user.phoneNumber !== undefined && user.phoneNumber !== null ? { phoneNumber: user.phoneNumber } : {}),
       ...(user.disabled !== undefined ? { disabled: user.disabled } : {}),
       ...(user.providerUserInfo ? { providerData: user.providerUserInfo.map(provider => ({
         ...(provider.rawId !== undefined ? { uid: provider.rawId } : {}),
