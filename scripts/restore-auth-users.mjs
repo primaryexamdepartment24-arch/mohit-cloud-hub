@@ -153,7 +153,8 @@ async function main() {
       hash.saltSeparator.fill(0);
     }
     if (app) {
-      try { await app.delete(); }\n      catch { console.error('[AUTH_RESTORE] Admin app cleanup failed; this is not evidence that the import failed. Inspect the target before any further action; do not retry automatically.'); }
+      try { await app.delete(); }
+      catch { console.error('[AUTH_RESTORE] Admin app cleanup failed; this is not evidence that the import failed. Inspect the target before any further action; do not retry automatically.'); }
     }
   }
 }
