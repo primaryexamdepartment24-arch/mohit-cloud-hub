@@ -82,7 +82,7 @@ test('generated dist/index.html contains all staging config and no production id
   try {
     assert.equal(run(f.root).status, 0);
     const output = readFileSync(join(f.root, 'dist/index.html'), 'utf8');
-    const firebaseConfig = output.match(/const\\s+firebaseConfig\\s*=\\s*\\{[\\s\\S]*?\\}\\s*;/)?.[0] ?? '';
+    const firebaseConfig = output.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
     assert.ok(firebaseConfig);
     for (const value of Object.values(staging)) assert.ok(firebaseConfig.includes(value));
     for (const value of Object.values(production)) assert.equal(firebaseConfig.includes(value), false);
