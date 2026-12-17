@@ -70,3 +70,112 @@ test('Auth restore runner requires explicit target-specific and isolation approv
   };
   await expectFailure(process.execPath, ['scripts/restore-auth-users.mjs'], { cwd: process.cwd(), env }, /Operational isolation confirmation is required/);
 });
+
+
+import { runAuthRestoreWithClient } from '../scripts/auth-restore-runner-core.mjs';
+
+function fakeLifecycle({ pages, importResult, importError, afterUsers, appProjectId = 'kvs-samadhan-auth-restore-test' } = {}) {
+  let listCalls = 0;
+  let importCalls = 0;
+  let deleteCalls = 0;
+  const auth = {
+    async listUsers() {
+      listCalls++;
+      const item = pages?.[listCalls - 1];
+      if (item instanceof Error) throw item;
+      if (!item) return { users: afterUsers || [] };
+      return item;
+    },
+    async importUsers() {
+      importCalls++;
+      if (importError) throw importError;
+      return importResult || { successCount: 1, failureCount: 0, errors: [] };
+    }
+  };
+  const app = {
+    options: { projectId: appProjectId },
+    async delete() { deleteCalls++; }
+  };
+  return { auth, app, counts: () => ({ listCalls, importCalls, deleteCalls }) };
+}
+
+const quietLogger = { log() {}, error() {} };
+const projectId = 'kvs-samadhan-auth-restore-test';
+const records = [{ uid: 'synthetic-user-1' }];
+
+test('runner paginates target directory and imports exactly once after two empty preflights', async () => {
+  const fake = fakeLifecycle({
+    pages: [
+      { users: [], pageToken: 'page-2' }, { users: [] },
+      { users: [] }, { users: [] },
+      { users: [{ uid: 'synthetic-user-1' }] }
+    ],
+    afterUsers: [{ uid: 'synthetic-user-1' }]
+  });
+  const result = await runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger });
+  assert.equal(result.writesPerformed, true);
+  assert.deepEqual(fake.counts(), { listCalls: 5, importCalls: 1, deleteCalls: 0 });
+});
+
+test('runner refuses a non-empty target before importing', async () => {
+  const fake = fakeLifecycle({ pages: [{ users: [{ uid: 'existing-user' }] }] });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /Target Auth directory is not empty/
+  );
+  assert.equal(fake.counts().importCalls, 0);
+});
+
+test('runner fails closed when target pagination fails', async () => {
+  const fake = fakeLifecycle({ pages: [new Error('synthetic pagination failure')] });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /synthetic pagination failure/
+  );
+  assert.equal(fake.counts().importCalls, 0);
+});
+
+test('runner stops on partial import and never retries', async () => {
+  const fake = fakeLifecycle({
+    pages: [{ users: [] }, { users: [] }],
+    importResult: { successCount: 1, failureCount: 1, errors: [{ error: 'synthetic' }] }
+  });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /partial\/failed import/
+  );
+  assert.equal(fake.counts().importCalls, 1);
+});
+
+test('runner treats an import timeout as uncertain and never retries', async () => {
+  const fake = fakeLifecycle({
+    pages: [{ users: [] }, { users: [] }],
+    importError: new Error('synthetic timeout')
+  });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /synthetic timeout/
+  );
+  assert.equal(fake.counts().importCalls, 1);
+});
+
+test('runner rejects post-import UID/profile verification mismatch', async () => {
+  const fake = fakeLifecycle({
+    pages: [{ users: [] }, { users: [] }, { users: [{ uid: 'wrong-user' }] }],
+    afterUsers: [{ uid: 'wrong-user' }]
+  });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /Post-import.*verification mismatch/
+  );
+  assert.equal(fake.counts().importCalls, 1);
+});
+
+test('runner rejects a mismatched Firebase project before listing or importing', async () => {
+  const fake = fakeLifecycle({ appProjectId: 'unexpected-project' });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /does not match/
+  );
+  assert.deepEqual(fake.counts(), { listCalls: 0, importCalls: 0, deleteCalls: 0 });
+});
