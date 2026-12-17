@@ -1,0 +1,96 @@
+import { PRODUCTION_PROJECT_ID, PRODUCTION_PROJECT_NUMBER, STAGING_PROJECT_ID } from './backup-core.mjs';
+
+export const AUTH_RESTORE_CONFIRMATION = 'I_UNDERSTAND_NON_PROD_AUTH_RESTORE';
+export const AUTH_IMPORT_MAX_USERS = 1000;
+
+export function enforceAuthRestoreSafety({ dryRun, sourceProjectId, targetProjectId, confirmation }) {
+  if (typeof sourceProjectId !== 'string' || sourceProjectId !== STAGING_PROJECT_ID) {
+    throw new Error('[AUTH_RESTORE] Backup source is not the approved staging project.');
+  }
+  if (typeof targetProjectId !== 'string' || !targetProjectId.trim()) {
+    throw new Error('[AUTH_RESTORE] Set FIREBASE_AUTH_TARGET_PROJECT_ID explicitly.');
+  }
+  if ([PRODUCTION_PROJECT_ID, PRODUCTION_PROJECT_NUMBER, STAGING_PROJECT_ID].includes(targetProjectId)) {
+    throw new Error('[AUTH_RESTORE] Production and source projects are blocked as restore targets.');
+  }
+  if (!dryRun && confirmation !== AUTH_RESTORE_CONFIRMATION) {
+    throw new Error('[AUTH_RESTORE] Exact non-production confirmation is required.');
+  }
+}
+
+export function validateAuthImportPayload(parsed) {
+  const users = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.users) ? parsed.users : null;
+  if (!users) throw new Error('[AUTH_RESTORE] Unsupported Firebase Auth export JSON structure.');
+  if (users.length > AUTH_IMPORT_MAX_USERS) {
+    throw new Error('[AUTH_RESTORE] More than 1000 users: refusing multi-batch restore.');
+  }
+  const seenUids = new Set();
+  const seenEmails = new Set();
+  const seenPhones = new Set();
+  for (const user of users) {
+    if (!user || typeof user !== 'object' || Array.isArray(user) ||
+        typeof user.localId !== 'string' || !user.localId.trim()) {
+      throw new Error('[AUTH_RESTORE] Every account must have a non-empty localId.');
+    }
+    if (seenUids.has(user.localId)) throw new Error('[AUTH_RESTORE] Duplicate UID in backup.');
+    seenUids.add(user.localId);
+    if (user.email !== undefined && user.email !== null) {
+      if (typeof user.email !== 'string' || !user.email.trim()) throw new Error('[AUTH_RESTORE] Invalid email field.');
+      const email = user.email.trim().toLowerCase();
+      if (seenEmails.has(email)) throw new Error('[AUTH_RESTORE] Duplicate email in backup.');
+      seenEmails.add(email);
+    }
+    if (user.phoneNumber !== undefined && user.phoneNumber !== null) {
+      if (typeof user.phoneNumber !== 'string' || !user.phoneNumber.trim()) throw new Error('[AUTH_RESTORE] Invalid phone number field.');
+      if (seenPhones.has(user.phoneNumber)) throw new Error('[AUTH_RESTORE] Duplicate phone number in backup.');
+      seenPhones.add(user.phoneNumber);
+    }
+    const hasHash = typeof user.passwordHash === 'string' && user.passwordHash.length > 0;
+    const hasSalt = typeof user.salt === 'string' && user.salt.length > 0;
+    if (hasHash !== hasSalt) throw new Error('[AUTH_RESTORE] Password hash and salt must either both exist or both be absent.');
+    if (user.providerUserInfo !== undefined && !Array.isArray(user.providerUserInfo)) {
+      throw new Error('[AUTH_RESTORE] Invalid provider metadata.');
+    }
+    if (user.customAttributes !== undefined && user.customAttributes !== '') {
+      if (typeof user.customAttributes !== 'string') throw new Error('[AUTH_RESTORE] Invalid custom claims encoding.');
+      let claims;
+      try { claims = JSON.parse(user.customAttributes); } catch { throw new Error('[AUTH_RESTORE] Invalid custom claims JSON.'); }
+      if (!claims || typeof claims !== 'object' || Array.isArray(claims)) throw new Error('[AUTH_RESTORE] Custom claims must be a JSON object.');
+    }
+  }
+  return { users, userCount: users.length, hasPasswordHashes: users.some(user => typeof user.passwordHash === 'string' && user.passwordHash.length > 0) };
+}
+
+export function buildAuthImportRecords(users) {
+  return users.map(user => {
+    const record = {
+      uid: user.localId,
+      ...(user.email !== undefined ? { email: user.email } : {}),
+      ...(user.emailVerified !== undefined ? { emailVerified: Boolean(user.emailVerified) } : {}),
+      ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
+      ...(user.photoUrl !== undefined ? { photoURL: user.photoUrl } : {}),
+      ...(user.phoneNumber !== undefined ? { phoneNumber: user.phoneNumber } : {}),
+      ...(user.disabled !== undefined ? { disabled: Boolean(user.disabled) } : {}),
+      ...(user.providerUserInfo ? { providerData: user.providerUserInfo.map(provider => ({
+        ...(provider.rawId !== undefined ? { uid: provider.rawId } : {}),
+        ...(provider.providerId !== undefined ? { providerId: provider.providerId } : {}),
+        ...(provider.email !== undefined ? { email: provider.email } : {}),
+        ...(provider.displayName !== undefined ? { displayName: provider.displayName } : {}),
+        ...(provider.photoUrl !== undefined ? { photoURL: provider.photoUrl } : {}),
+        ...(provider.phoneNumber !== undefined ? { phoneNumber: provider.phoneNumber } : {})
+      })) } : {})
+    };
+    if (typeof user.passwordHash === 'string' && user.passwordHash.length > 0) {
+      record.passwordHash = Buffer.from(user.passwordHash, 'base64');
+      record.passwordSalt = Buffer.from(user.salt, 'base64');
+    }
+    if (user.customAttributes) record.customClaims = JSON.parse(user.customAttributes);
+    if (user.createdAt || user.lastSignedInAt) {
+      record.metadata = {
+        ...(user.createdAt ? { creationTime: String(user.createdAt) } : {}),
+        ...(user.lastSignedInAt ? { lastSignInTime: String(user.lastSignedInAt) } : {})
+      };
+    }
+    return record;
+  });
+}
