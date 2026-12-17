@@ -37,7 +37,7 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 ## Implemented runner gates (draft; not yet live-validated)
 
 - Encrypted Auth bundle validation, manifest HMAC, encrypted/plaintext hashes, JSON parsing, user-count checks, and record validation occur before Firebase Admin SDK is dynamically loaded.
-- Empty exports and exports over 1000 users are rejected. Password hash and salt must be paired and valid standard Base64.
+- Empty exports and exports over 1000 users are rejected. Password hash and salt must be paired, valid standard Base64, and correctly typed; malformed optional profile/provider fields are rejected before SDK initialization.
 - Dry-run does not load Firebase credentials, initialize the SDK, make network calls, or write data.
 - Live mode requires the exact restore confirmation, a second confirmation matching the exact target project ID, and separate operational-isolation and sole-operator confirmations.
 - The runner dynamically initializes Firebase Admin against the explicitly configured target, verifies the configured project ID, paginates the entire Auth directory, and requires it to be empty. It repeats the empty-directory check immediately before one `importUsers()` call.
