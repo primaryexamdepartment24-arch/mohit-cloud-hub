@@ -178,3 +178,37 @@ test('runner rejects a mismatched Firebase project before listing or importing',
   );
   assert.deepEqual(fake.counts(), { listCalls: 0, importCalls: 0, deleteCalls: 0 });
 });
+
+
+test('runner rejects a repeated pagination token and never imports', async () => {
+  const fake = fakeLifecycle({
+    pages: [{ users: [], pageToken: 'repeat-token' }, { users: [], pageToken: 'repeat-token' }]
+  });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /Repeated pagination token/
+  );
+  assert.equal(fake.counts().importCalls, 0);
+});
+
+test('runner fails closed when a later target pagination page errors', async () => {
+  const fake = fakeLifecycle({
+    pages: [{ users: [], pageToken: 'page-2' }, new Error('synthetic second-page failure')]
+  });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /synthetic second-page failure/
+  );
+  assert.equal(fake.counts().importCalls, 0);
+});
+
+test('runner refuses import if target becomes non-empty during the second preflight', async () => {
+  const fake = fakeLifecycle({
+    pages: [{ users: [] }, { users: [{ uid: 'concurrent-user' }] }]
+  });
+  await assert.rejects(
+    runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger }),
+    /changed after preflight/
+  );
+  assert.equal(fake.counts().importCalls, 0);
+});
