@@ -91,3 +91,16 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 ## Acceptance gate
 
 This document is a design checkpoint only. Implementation must be added on a separate reviewable branch, pass automated tests, receive independent review, and be exercised only against a dedicated empty non-production target after separate explicit approval. No staging or production import is authorized by this document.
+
+
+## Export-format fidelity boundary (independent audit finding)
+
+The current exporter invokes the Firebase CLI `auth:export --format=json`; it does not use a custom Admin SDK serializer. Firebase's documented CLI JSON schema includes UID, email, email verification, password hash/salt, display name, photo URL, creation/last-sign-in timestamps, phone number, and provider-user information. The documented schema does not define MFA enrollment data or tenant IDs. The Admin SDK import record supports `multiFactor` and `tenantId`, but this runner does not map or verify those fields. Therefore this workflow must not be described as a full-fidelity export/restore for projects that use MFA or Identity Platform tenants.
+
+The runner can map `disabled` and `customAttributes` only if those properties are present in the encrypted JSON, but the documented Firebase CLI JSON schema does not list them. The current exporter does not independently fetch these fields through the Admin SDK. Consequently, preservation of disabled-account state and custom claims is not established by the current CLI export path, even though the restore mapper can consume those optional properties if present. Before accepting this workflow for any project that relies on these fields, implement a separately audited exporter and round-trip tests, or explicitly document and accept the omission. Do not infer preservation from the restore-side mapper alone.
+
+This limitation is separate from password compatibility: Firebase CLI exports password material only for SCRYPT-hashed accounts; other password algorithms are exported with empty hash/salt fields. A successful account import therefore does not prove every user can sign in with their original password. End-user sign-in checks remain mandatory in an isolated synthetic integration test.
+
+Audit references (official Firebase documentation):
+- CLI JSON export schema and SCRYPT export limitation: https://firebase.google.com/docs/auth/import-export-users-cli
+- Admin SDK import record fields, including `multiFactor` and `tenantId`: https://firebase.google.com/docs/reference/admin/node/firebase-admin.auth.userimportrecord
