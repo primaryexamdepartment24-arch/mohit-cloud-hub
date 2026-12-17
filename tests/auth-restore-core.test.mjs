@@ -4,7 +4,8 @@ import {
   AUTH_RESTORE_CONFIRMATION,
   enforceAuthRestoreSafety,
   validateAuthImportPayload,
-  buildAuthImportRecords
+  buildAuthImportRecords,
+  verifyImportedAuthUsers
 } from '../scripts/auth-restore-core.mjs';
 import { STAGING_PROJECT_ID } from '../scripts/backup-core.mjs';
 
@@ -85,4 +86,27 @@ test('Auth payload rejects empty exports and malformed Base64 password material'
   assert.throws(() => validateAuthImportPayload([{
     localId: 'u1', passwordHash: Buffer.from('hash').toString('base64'), salt: 'not-base64!'
   }]), /valid standard Base64/);
+});
+
+test('Auth post-import verification checks profile, provider data, claims and metadata', () => {
+  const [expected] = buildAuthImportRecords([{
+    localId: 'uid-verify', email: 'verify@example.invalid', emailVerified: true,
+    displayName: 'Synthetic', photoUrl: 'https://example.invalid/photo.png',
+    phoneNumber: '+10000000001', disabled: false,
+    providerUserInfo: [{ rawId: 'provider-uid', providerId: 'google.com', email: 'verify@example.invalid' }],
+    customAttributes: '{"role":"teacher"}',
+    createdAt: '1700000000000', lastSignedInAt: '1700000001000'
+  }]);
+  const actual = {
+    uid: expected.uid, email: expected.email, emailVerified: expected.emailVerified,
+    displayName: expected.displayName, photoURL: expected.photoURL,
+    phoneNumber: expected.phoneNumber, disabled: expected.disabled,
+    providerData: expected.providerData, customClaims: expected.customClaims,
+    metadata: expected.metadata
+  };
+  assert.deepEqual(verifyImportedAuthUsers([expected], [actual]), { exactUidSet: true, mismatchCount: 0 });
+  assert.equal(verifyImportedAuthUsers([expected], [{ ...actual, disabled: true }]).exactUidSet, false);
+  assert.equal(verifyImportedAuthUsers([expected], [{ ...actual, customClaims: { role: 'admin' } }]).exactUidSet, false);
+  assert.equal(verifyImportedAuthUsers([expected], [{ ...actual, providerData: [] }]).exactUidSet, false);
+  assert.equal(verifyImportedAuthUsers([expected], []).exactUidSet, false);
 });
