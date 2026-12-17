@@ -123,13 +123,11 @@ async function main() {
     }
 
     const after = await listAllUsers(auth);
-    const expectedUids = new Set(records.map(user => user.uid));
-    const actualUids = new Set(after.map(user => user.uid));
     const verification = verifyImportedAuthUsers(records, after);
     if (!verification.exactUidSet) {
       throw new Error('[AUTH_RESTORE] Post-import account/profile/provider/claims verification mismatch (' + verification.mismatchCount + ' checks). Do not retry; isolate and inspect this target manually.');
     }
-    console.log('[AUTH_RESTORE] Import and post-import UID/count verification succeeded:', JSON.stringify({
+    console.log('[AUTH_RESTORE] Import and post-import account/profile/provider/claims verification succeeded:', JSON.stringify({
       targetProjectId,
       importedUserCount: records.length,
       verifiedUserCount: after.length,
