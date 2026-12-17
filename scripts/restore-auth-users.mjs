@@ -54,16 +54,22 @@ function decodeBase64Secret(value, name, allowEmpty = false) {
 }
 
 function readScryptConfig(env) {
-  const key = decodeBase64Secret(env.FIREBASE_AUTH_SCRYPT_KEY, 'SCRYPT key');
-  const saltSeparator = decodeBase64Secret(env.FIREBASE_AUTH_SCRYPT_SALT_SEPARATOR ?? '', 'SCRYPT salt separator', true);
-  const rounds = Number(env.FIREBASE_AUTH_SCRYPT_ROUNDS);
-  const memoryCost = Number(env.FIREBASE_AUTH_SCRYPT_MEMORY_COST);
-  if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isSafeInteger(memoryCost) || memoryCost < 1) {
-    key.fill(0);
-    saltSeparator.fill(0);
-    throw new Error('[AUTH_RESTORE] Valid SCRYPT rounds and memory cost are required when password hashes are present.');
+  let key;
+  let saltSeparator;
+  try {
+    key = decodeBase64Secret(env.FIREBASE_AUTH_SCRYPT_KEY, 'SCRYPT key');
+    saltSeparator = decodeBase64Secret(env.FIREBASE_AUTH_SCRYPT_SALT_SEPARATOR ?? '', 'SCRYPT salt separator', true);
+    const rounds = Number(env.FIREBASE_AUTH_SCRYPT_ROUNDS);
+    const memoryCost = Number(env.FIREBASE_AUTH_SCRYPT_MEMORY_COST);
+    if (!Number.isSafeInteger(rounds) || rounds < 1 || !Number.isSafeInteger(memoryCost) || memoryCost < 1) {
+      throw new Error('[AUTH_RESTORE] Valid SCRYPT rounds and memory cost are required when password hashes are present.');
+    }
+    return { algorithm: 'SCRYPT', key, saltSeparator, rounds, memoryCost };
+  } catch (error) {
+    key?.fill(0);
+    saltSeparator?.fill(0);
+    throw error;
   }
-  return { algorithm: 'SCRYPT', key, saltSeparator, rounds, memoryCost };
 }
 
 async function main() {
@@ -96,9 +102,10 @@ async function main() {
 
   assertTargetSpecificApproval(targetProjectId, process.env);
   const hash = payload.hasPasswordHashes ? readScryptConfig(process.env) : undefined;
-  const records = buildAuthImportRecords(payload.users);
+  let records;
   let app;
   try {
+    records = buildAuthImportRecords(payload.users);
     const { applicationDefault, initializeApp } = await import('firebase-admin/app');
     const { getAuth } = await import('firebase-admin/auth');
     app = initializeApp({ credential: applicationDefault(), projectId: targetProjectId, name: 'kvs-samadhan-auth-restore' });
