@@ -53,7 +53,7 @@ const stagedHtml = sourceHtml.replace(
   (whole, open, body, close) => {
     let next = body;
     for (const [key, value] of Object.entries(stagingConfig)) {
-      const pattern = new RegExp('(\\b' + key + '\\s*:\\s*)(["\\'])([^"\\'\\r\\n]+)(\\2)');
+      const pattern = new RegExp("(\\\\b" + key + "\\\\s*:\\\\s*)([\\\"'])([^\\\"'\\\\r\\\\n]+)(\\\\2)", "g");
       const found = [...next.matchAll(pattern)];
       if (found.length !== 1) fail('could not identify exactly one Firebase ' + key + ' in source config.');
       next = next.replace(pattern, (_match, prefix, quote) => prefix + quote + value + quote);
