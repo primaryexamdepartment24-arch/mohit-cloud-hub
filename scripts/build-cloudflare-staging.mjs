@@ -91,7 +91,8 @@ let stagedHtml = sourceHtml.replace(
     let next = body;
     // Firebase Analytics is not used by this app; strip the production measurement ID.
     next = next.replace(/(?:,\s*measurementId\s*:\s*[\"'][^\"'\r\n]+[\"']|measurementId\s*:\s*[\"'][^\"'\r\n]+[\"']\s*,?)/g, '');
-    for (const [key, value] of Object.entries(stagingConfig)) {
+    for (const key of ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId']) {
+      const value = stagingConfig[key];
       const pattern = new RegExp("(\\b" + key + "\\s*:\\s*)([\"'])([^\"'\\r\\n]+)(\\2)", "g");
       const found = [...next.matchAll(pattern)];
       if (found.length !== 1) fail('could not identify exactly one Firebase ' + key + ' in source config.');
