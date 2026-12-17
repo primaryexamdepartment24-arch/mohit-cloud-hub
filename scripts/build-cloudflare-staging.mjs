@@ -81,7 +81,8 @@ function validateEnvironment(env) {
 
   const adminUid = typeof env.KVS_STAGING_ADMIN_UID === 'string'
     ? env.KVS_STAGING_ADMIN_UID.trim() : '';
-  if (adminUid && (adminUid.length > 128 || adminUid === 'mOg50zvwuFSDOldEtBM8AtwNhdB3')) {
+  if (adminUid && (!/^[A-Za-z0-9_-]{1,128}$/.test(adminUid) ||
+      adminUid === 'mOg50zvwuFSDOldEtBM8AtwNhdB3')) {
     throw new Error('KVS_STAGING_ADMIN_UID is invalid or matches the Production Admin UID.');
   }
   return { ...values, KVS_STAGING_ADMIN_UID: adminUid, CF_PAGES_URL: pagesOrigin };
