@@ -36,8 +36,8 @@ export function validateAuthImportPayload(parsed) {
   const seenPhones = new Set();
   for (const user of users) {
     if (!user || typeof user !== 'object' || Array.isArray(user) ||
-        typeof user.localId !== 'string' || !user.localId.trim()) {
-      throw new Error('[AUTH_RESTORE] Every account must have a non-empty localId.');
+        typeof user.localId !== 'string' || !user.localId.trim() || user.localId.length > 128) {
+      throw new Error('[AUTH_RESTORE] Every account must have a localId between 1 and 128 characters.');
     }
     if (seenUids.has(user.localId)) throw new Error('[AUTH_RESTORE] Duplicate UID in backup.');
     seenUids.add(user.localId);
