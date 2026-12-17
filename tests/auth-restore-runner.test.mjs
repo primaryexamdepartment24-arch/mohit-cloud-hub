@@ -10,6 +10,15 @@ import { createAuthBundle } from '../scripts/auth-backup-core.mjs';
 
 const run = promisify(execFile);
 
+async function expectFailure(command, args, options, pattern) {
+  try {
+    await run(command, args, options);
+    assert.fail('Expected command to fail.');
+  } catch (error) {
+    assert.match(String(error.stderr || error.message), pattern);
+  }
+}
+
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'auth-restore-runner-test-'));
   t.after(() => fs.rm(root, { recursive: true, force: true }));
@@ -46,10 +55,7 @@ test('Auth restore runner rejects production target before credentials or SDK in
     AUTH_BACKUP_INPUT_DIR: bundleDir,
     FIREBASE_AUTH_TARGET_PROJECT_ID: 'mohit-cloud-hub'
   };
-  await assert.rejects(
-    run(process.execPath, ['scripts/restore-auth-users.mjs', '--dry-run'], { cwd: process.cwd(), env }),
-    /Production and source projects are blocked/
-  );
+  await expectFailure(process.execPath, ['scripts/restore-auth-users.mjs', '--dry-run'], { cwd: process.cwd(), env }, /Production and source projects are blocked/);
 });
 
 test('Auth restore runner requires explicit target-specific and isolation approvals before SDK initialization', async t => {
@@ -62,8 +68,5 @@ test('Auth restore runner requires explicit target-specific and isolation approv
     FIREBASE_AUTH_RESTORE_CONFIRMATION: 'I_UNDERSTAND_NON_PROD_AUTH_RESTORE',
     FIREBASE_AUTH_TARGET_PROJECT_ID_CONFIRMATION: 'kvs-samadhan-auth-restore-test'
   };
-  await assert.rejects(
-    run(process.execPath, ['scripts/restore-auth-users.mjs'], { cwd: process.cwd(), env }),
-    /Operational isolation confirmation is required/
-  );
+  await expectFailure(process.execPath, ['scripts/restore-auth-users.mjs'], { cwd: process.cwd(), env }, /Operational isolation confirmation is required/);
 });
