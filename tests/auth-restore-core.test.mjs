@@ -125,3 +125,9 @@ test('Auth payload rejects UIDs longer than Firebase Auth allows', () => {
   assert.throws(() => validateAuthImportPayload([{ localId: 'u'.repeat(129) }]), /1 and 128 characters/);
   assert.doesNotThrow(() => validateAuthImportPayload([{ localId: 'u'.repeat(128) }]));
 });
+
+
+test('Auth payload rejects MFA enrollments until MFA import mapping is implemented', () => {
+  assert.throws(() => validateAuthImportPayload([{ localId: 'mfa-user', mfaInfo: [{ mfaEnrollmentId: 'factor-1' }] }]), /does not yet support importing MFA factors/);
+  assert.doesNotThrow(() => validateAuthImportPayload([{ localId: 'no-mfa-user', mfaInfo: [] }]));
+});
