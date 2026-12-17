@@ -47,7 +47,22 @@ if (stagingConfig.projectId === 'mohit-cloud-hub' ||
   fail('staging Firebase config must not identify the production project.');
 }
 
+// Validate every source before touching generated output. lstat rejects symlinks.
+for (const asset of whitelist) {
+  const source = resolve(rootDir, asset);
+  if (!existsSync(source) || !lstatSync(source).isFile()) {
+    fail(`required regular source file missing: ${asset}`);
+  }
+}
+
 const sourceHtml = readFileSync(resolve(rootDir, 'index.html'), 'utf8');
+const sourceFirebaseConfig = sourceHtml.match(/const\\s+firebaseConfig\\s*=\\s*\\{[\\s\\S]*?\\}\\s*;/)?.[0] ?? '';
+const sourceApiKeys = [...sourceFirebaseConfig.matchAll(/\\bapiKey\\s*:\\s*(["'])([^"'\\r\\n]+)\\1/g)];
+if (!sourceFirebaseConfig || sourceApiKeys.length !== 1 ||
+    !/^AIza[0-9A-Za-z_-]{35}$/.test(sourceApiKeys[0][2]) ||
+    stagingConfig.apiKey === sourceApiKeys[0][2]) {
+  fail('source Firebase apiKey is missing/invalid or staging apiKey matches production.');
+}
 const stagedHtml = sourceHtml.replace(
   /(const\s+firebaseConfig\s*=\s*\{)([\s\S]*?)(\}\s*;)/,
   (whole, open, body, close) => {
