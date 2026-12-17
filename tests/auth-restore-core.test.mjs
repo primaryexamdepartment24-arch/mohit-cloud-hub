@@ -143,3 +143,12 @@ test('Auth import mapping omits null optional email and phone fields accepted by
     localId: 'uid-null-optionals', email: null, phoneNumber: null
   }]));
 });
+
+test('Auth record mapping validates all timestamps before allocating password buffers', () => {
+  const hash = Buffer.from('synthetic-hash').toString('base64');
+  const salt = Buffer.from('synthetic-salt').toString('base64');
+  assert.throws(() => buildAuthImportRecords([
+    { localId: 'uid-with-hash', passwordHash: hash, salt },
+    { localId: 'uid-bad-time', createdAt: 'not-a-date' }
+  ]), /Invalid createdAt timestamp/);
+});
