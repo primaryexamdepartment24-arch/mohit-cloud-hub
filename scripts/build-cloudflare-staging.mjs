@@ -32,7 +32,7 @@ const stagingConfig = {
 };
 const required = Object.entries(stagingConfig);
 if (required.some(([, value]) => !value)) {
-  fail('complete staging Firebase config is required (apiKey, authDomain, projectId, storageBucket, messagingSenderId, appId).');
+  fail('complete staging Firebase, Google OAuth, Picker, and Admin configuration is required.');
 }
 if (!/^AIza[0-9A-Za-z_-]{35}$/.test(stagingConfig.apiKey) ||
     !/^[a-z0-9-]+\.firebaseapp\.com$/.test(stagingConfig.authDomain) ||
