@@ -1,4 +1,4 @@
-import { PRODUCTION_PROJECT_ID, PRODUCTION_PROJECT_NUMBER, STAGING_PROJECT_ID } from './backup-core.mjs';
+import { PRODUCTION_PROJECT_ID, PRODUCTION_PROJECT_NUMBER, STAGING_PROJECT_ID, stableStringify } from './backup-core.mjs';
 
 export const AUTH_RESTORE_CONFIRMATION = 'I_UNDERSTAND_NON_PROD_AUTH_RESTORE';
 export const AUTH_IMPORT_MAX_USERS = 1000;
@@ -117,4 +117,39 @@ export function buildAuthImportRecords(users) {
     }
     return record;
   });
+}
+
+function normalizedProviderData(providers = []) {
+  return providers.map(provider => ({
+    uid: provider.uid,
+    providerId: provider.providerId,
+    email: provider.email,
+    displayName: provider.displayName,
+    photoURL: provider.photoURL,
+    phoneNumber: provider.phoneNumber
+  })).sort((a, b) => String(a.providerId).localeCompare(String(b.providerId)) || String(a.uid).localeCompare(String(b.uid)));
+}
+
+export function verifyImportedAuthUsers(expectedRecords, actualUsers) {
+  const actualByUid = new Map(actualUsers.map(user => [user.uid, user]));
+  const expectedUids = new Set(expectedRecords.map(user => user.uid));
+  let mismatchCount = actualUsers.length === expectedUids.size ? 0 : 1;
+  const fields = ['email', 'emailVerified', 'displayName', 'photoURL', 'phoneNumber', 'disabled'];
+  for (const expected of expectedRecords) {
+    const actual = actualByUid.get(expected.uid);
+    if (!actual) { mismatchCount++; continue; }
+    for (const field of fields) {
+      if (Object.hasOwn(expected, field) && actual[field] !== expected[field]) mismatchCount++;
+    }
+    if (Object.hasOwn(expected, 'providerData') &&
+        stableStringify(normalizedProviderData(actual.providerData)) !== stableStringify(normalizedProviderData(expected.providerData))) mismatchCount++;
+    if (Object.hasOwn(expected, 'customClaims') &&
+        stableStringify(actual.customClaims || {}) !== stableStringify(expected.customClaims || {})) mismatchCount++;
+    if (expected.metadata) {
+      for (const field of ['creationTime', 'lastSignInTime']) {
+        if (expected.metadata[field] && actual.metadata?.[field] !== expected.metadata[field]) mismatchCount++;
+      }
+    }
+  }
+  return { exactUidSet: mismatchCount === 0, mismatchCount };
 }
