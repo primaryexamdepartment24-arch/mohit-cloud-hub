@@ -43,7 +43,8 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 - The runner dynamically initializes Firebase Admin against the explicitly configured target, verifies the configured project ID, paginates the entire Auth directory, and requires it to be empty. It repeats the empty-directory check immediately before one `importUsers()` call.
 - No batches or automatic retries are used. Partial import errors cause a stop.
 - If password hashes are present, explicit Firebase SCRYPT key, salt separator, rounds, and memory cost must be supplied through protected environment variables. The runner never prints them and clears in-memory buffers after use.
-- Post-import verification currently checks total count and exact UID set only. It does not yet prove password sign-in, provider sign-in, or every profile/claims field. These require isolated integration checks before acceptance.
+- Post-import verification compares total count and exact UID set, plus all imported profile fields (email, verification, display name, photo, phone, disabled), provider metadata, custom claims, and imported creation/last-sign-in metadata where supplied. It still does not prove end-user password sign-in or Google/provider sign-in; those require isolated integration checks before acceptance.
+- Password hash and salt Buffers are cleared in memory in the runner's `finally` path after the import attempt; SCRYPT key and salt-separator Buffers are also cleared.
 - Empty-directory preflight is not atomic. The operational isolation confirmations are a necessary human attestation, not a technical lock against concurrent account creation.
 
 ## Current restore workflow
@@ -53,7 +54,7 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 3. Live mode requires exact target-specific approval and operational isolation attestations.
 4. Initialize Admin SDK against the explicit non-production target; fully paginate and require an empty Auth directory; repeat the check immediately before the single import.
 5. Import at most 1000 records once. Never batch or retry automatically.
-6. Fully paginate after import and compare total count and exact UID set.
+6. Fully paginate after import and compare total count, exact UID set, profile fields, provider metadata, custom claims, and supplied metadata.
 7. On partial failure, timeout, or mismatch, stop and isolate the target for manual investigation. Do not retry.
 
 ## Required automated tests before implementation is accepted
@@ -68,7 +69,7 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 - Target pagination errors and project-ID mismatch abort before import.
 - Successful synthetic import preserves UID, email verification, display name, phone, provider metadata, and password hash semantics.
 - Import failure/timeout never triggers an automatic retry.
-- Post-import count/content mismatch is reported without exposing PII or secrets.
+- Post-import count, UID, profile, provider, claims, and metadata mismatch is reported without exposing PII or secrets.
 - Existing Firestore backup/restore and staging safety tests remain passing.
 
 ## Manual staging test prerequisites
