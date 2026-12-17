@@ -7,6 +7,7 @@ import {
   validateAuthImportPayload
 } from './auth-restore-core.mjs';
 import { runAuthRestoreWithClient } from './auth-restore-runner-core.mjs';
+import { cleanupAuthRestoreResources } from './auth-restore-cleanup.mjs';
 const ISOLATION_CONFIRMATION = 'I_CONFIRM_NO_DEPLOYED_CLIENT_NO_PUBLIC_SIGNUP_NO_OTHER_AUTH_WRITERS';
 const OPERATOR_CONFIRMATION = 'I_AM_THE_SOLE_AUTH_RESTORE_OPERATOR';
 
@@ -99,20 +100,7 @@ async function main() {
     // Never retry: importUsers can partially succeed even when the request reports errors or times out.
     throw error;
   } finally {
-    if (records) {
-      for (const record of records) {
-        record.passwordHash?.fill(0);
-        record.passwordSalt?.fill(0);
-      }
-    }
-    if (hash) {
-      hash.key.fill(0);
-      hash.saltSeparator.fill(0);
-    }
-    if (app) {
-      try { await app.delete(); }
-      catch { console.error('[AUTH_RESTORE] Admin app cleanup failed; this is not evidence that the import failed. Inspect the target before any further action; do not retry automatically.'); }
-    }
+    await cleanupAuthRestoreResources({ records, hash, app });
   }
 }
 
