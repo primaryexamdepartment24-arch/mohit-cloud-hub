@@ -1,13 +1,13 @@
 # Firebase Auth Restore — Safety Design (Draft)
 
-Status: DESIGN ONLY. No Auth import/restore implementation is present in this change.
+Status: IMPLEMENTATION DRAFT. A guarded runner is present, but it is not approved for live use; isolated integration testing and independent review remain mandatory.
 Scope: isolated non-production Firebase Auth recovery for KVS Samadhan.
 
 ## Current verified state
 
 - `scripts/export-auth-users.mjs` exports only from the exact staging source project `kvs-samadhan-test-src`.
 - The Auth export is encrypted and read-back verified by `scripts/auth-backup-core.mjs`.
-- There is no Auth restore/import script or npm command.
+- `scripts/restore-auth-users.mjs` and `npm run backup:auth-restore` now provide a guarded, single-call restore path for an isolated non-production target. This is code-only; no import has been executed.
 - Firestore restore is separate and does not restore Firebase Authentication accounts.
 - Firebase Auth import can overwrite an existing account when the imported UID already exists. Therefore an Auth restore must never be treated as a merge operation.
 
@@ -34,7 +34,7 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 - Before any live restore, the target project must be operationally isolated: no deployed client/app, no public sign-up path, no other operator/service account able to create users, and a single controlled restore operator. If this isolation cannot be demonstrated, do not import.
 - Any per-user import error or uncertain request outcome means stop; never retry automatically.
 
-## Proposed restore workflow
+## Implemented runner gates (draft; not yet live-validated)\n\n- Encrypted Auth bundle validation, manifest HMAC, encrypted/plaintext hashes, JSON parsing, user-count checks, and record validation occur before Firebase Admin SDK is dynamically loaded.\n- Dry-run does not load Firebase credentials, initialize the SDK, make network calls, or write data.\n- Live mode requires the exact restore confirmation, a second confirmation matching the exact target project ID, and separate operational-isolation and sole-operator confirmations.\n- The runner dynamically initializes Firebase Admin against the explicitly configured target, verifies the configured project ID, paginates the entire Auth directory, and requires it to be empty. It repeats the empty-directory check immediately before one `importUsers()` call.\n- More than 1000 users are rejected; no batches or automatic retries are used. Partial import errors cause a stop.\n- If password hashes are present, explicit Firebase SCRYPT key, salt separator, rounds, and memory cost must be supplied through protected environment variables. The runner never prints them and clears in-memory buffers after use.\n- Post-import verification currently checks total count and exact UID set only. It does not yet prove password sign-in, provider sign-in, or every profile/claims field. These require isolated integration checks before acceptance.\n- Empty-directory preflight is not atomic. The operational isolation confirmations are a necessary human attestation, not a technical lock against concurrent account creation.\n\n## Proposed restore workflow
 
 1. Validate command mode and explicit target configuration.
 2. Validate/decrypt the Auth bundle locally and validate every record.
