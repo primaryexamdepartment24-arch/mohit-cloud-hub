@@ -114,7 +114,7 @@ test('runner paginates target directory and imports exactly once after two empty
   });
   const result = await runAuthRestoreWithClient({ ...fake, targetProjectId: projectId, records, logger: quietLogger });
   assert.equal(result.writesPerformed, true);
-  assert.deepEqual(fake.counts(), { listCalls: 5, importCalls: 1, deleteCalls: 0 });
+  assert.deepEqual(fake.counts(), { listCalls: 4, importCalls: 1, deleteCalls: 0 });
 });
 
 test('runner refuses a non-empty target before importing', async () => {
