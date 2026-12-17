@@ -52,7 +52,7 @@ function fixture() {
   cpSync(buildScript, join(root, 'scripts', 'build-cloudflare-staging.mjs'));
   writeFileSync(join(root, 'backup-v2-constants.js'), 'globalThis.KVS_SAMADHAN_BACKUP_V2 = {};');
   const html = '<!doctype html><script>const firebaseConfig = { ' +
-    Object.entries(production).map(([k,v]) => k + ': "' + v + '"').join(', ') +
+    Object.entries(production).filter(([k]) => ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId'].includes(k)).map(([k,v]) => k + ': "' + v + '"').join(', ') +
     ' };\nconst DRIVE_OAUTH_CLIENT_ID = "' + production.googleOAuthClientId + '";\nconst ADMIN_UID = "' + production.adminUid + '";\nwindow.google.picker.PickerBuilder().setDeveloperKey("' + production.googlePickerApiKey + '");</script>';
   writeFileSync(join(root, 'index.html'), html);
   for (const name of assets.slice(1)) writeFileSync(join(root, name), Buffer.from('fixture:' + name));
