@@ -55,10 +55,7 @@ export async function runAuthRestoreWithClient({ auth, app, targetProjectId, rec
     }
 
     const after = await listAllUsers(auth);
-    const verification = await Promise.resolve(
-      // Keep the verifier injectable so tests can exercise mismatch handling without Firebase.
-      verifyImportedAuthUsers(records, after)
-    );
+    const verification = verifyImportedAuthUsers(records, after);
     if (!verification?.exactUidSet) {
       throw new Error('[AUTH_RESTORE] Post-import account/profile/provider/claims verification mismatch (' +
         (verification?.mismatchCount ?? 'unknown') +
