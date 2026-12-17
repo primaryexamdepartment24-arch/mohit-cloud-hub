@@ -34,7 +34,7 @@ export function validateAuthImportPayload(parsed) {
     }
     if (seenUids.has(user.localId)) throw new Error('[AUTH_RESTORE] Duplicate UID in backup.');
     seenUids.add(user.localId);
-    if (user.email !== undefined && user.email !== null) {
+    if (user.emailVerified !== undefined && typeof user.emailVerified !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid emailVerified field.');\n    if (user.disabled !== undefined && typeof user.disabled !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid disabled field.');\n    if (user.email !== undefined && user.email !== null) {
       if (typeof user.email !== 'string' || !user.email.trim()) throw new Error('[AUTH_RESTORE] Invalid email field.');
       const email = user.email.trim().toLowerCase();
       if (seenEmails.has(email)) throw new Error('[AUTH_RESTORE] Duplicate email in backup.');
@@ -61,16 +61,25 @@ export function validateAuthImportPayload(parsed) {
   return { users, userCount: users.length, hasPasswordHashes: users.some(user => typeof user.passwordHash === 'string' && user.passwordHash.length > 0) };
 }
 
+function toFirebaseIsoTimestamp(value, fieldName) {
+  if (value === undefined || value === null || value === '') return undefined;
+  const date = typeof value === 'number' || /^\\d+$/.test(String(value))
+    ? new Date(Number(value))
+    : new Date(String(value));
+  if (!Number.isFinite(date.getTime())) throw new Error('[AUTH_RESTORE] Invalid ' + fieldName + ' timestamp.');
+  return date.toISOString();
+}
+
 export function buildAuthImportRecords(users) {
   return users.map(user => {
     const record = {
       uid: user.localId,
       ...(user.email !== undefined ? { email: user.email } : {}),
-      ...(user.emailVerified !== undefined ? { emailVerified: Boolean(user.emailVerified) } : {}),
+      ...(user.emailVerified !== undefined ? { emailVerified: user.emailVerified } : {}),
       ...(user.displayName !== undefined ? { displayName: user.displayName } : {}),
       ...(user.photoUrl !== undefined ? { photoURL: user.photoUrl } : {}),
       ...(user.phoneNumber !== undefined ? { phoneNumber: user.phoneNumber } : {}),
-      ...(user.disabled !== undefined ? { disabled: Boolean(user.disabled) } : {}),
+      ...(user.disabled !== undefined ? { disabled: user.disabled } : {}),
       ...(user.providerUserInfo ? { providerData: user.providerUserInfo.map(provider => ({
         ...(provider.rawId !== undefined ? { uid: provider.rawId } : {}),
         ...(provider.providerId !== undefined ? { providerId: provider.providerId } : {}),
