@@ -6,6 +6,7 @@ on:
     branches:
       - security-hardening
       - security/firestore-hardening-2026-12
+      - audit/ci-workflow-migration-2026-12-17
   pull_request:
     branches:
       - main
@@ -23,14 +24,35 @@ jobs:
         with:
           node-version: 24
       - name: Build and verify Cloudflare staging whitelist
+        env:
+          # Synthetic CI-only values. Never use production or real staging credentials here.
+          KVS_STAGING_FIREBASE_API_KEY: "AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+          KVS_STAGING_FIREBASE_AUTH_DOMAIN: "kvs-samadhan-staging.firebaseapp.com"
+          KVS_STAGING_FIREBASE_PROJECT_ID: "kvs-samadhan-staging"
+          KVS_STAGING_FIREBASE_STORAGE_BUCKET: "kvs-samadhan-staging.firebasestorage.app"
+          KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID: "123456789012"
+          KVS_STAGING_FIREBASE_APP_ID: "1:123456789012:web:abcdef0123456789"
+          KVS_STAGING_GOOGLE_OAUTH_CLIENT_ID: "123456789012-abcdef0123456789.apps.googleusercontent.com"
+          KVS_STAGING_GOOGLE_PICKER_API_KEY: "AIzaBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+          KVS_STAGING_ADMIN_UID: "staging-admin-uid-0000000000000001"
         run: |
           set -euo pipefail
-          KVS_STAGING_FIREBASE_API_KEY=AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA npm run build:cloudflare
+          npm run build:cloudflare
           test "$(find dist -mindepth 1 -maxdepth 1 -type f | wc -l)" -eq 8
           test "$(find dist -mindepth 1 -maxdepth 1 | wc -l)" -eq 8
-          for f in backup-v2-constants.js _headers manifest.webmanifest sw.js icon.svg icon-192.png icon-512.png; do
+          for f in backup-v2-constants.js _headers manifest.webmanifest icon.svg icon-192.png icon-512.png; do
             cmp -s "$f" "dist/$f"
           done
+
+          # Backward-compatible transition:
+          # - legacy builder keeps sw.js byte-identical;
+          # - isolated builder rewrites the generated cache namespace for staging.
+          if grep -q "kvs-samadhan-staging-" dist/sw.js; then
+            ! grep -q "mohit-cloud-hub" dist/sw.js
+          else
+            cmp -s sw.js dist/sw.js
+          fi
+
           for blocked in SECURITY_HARDENING_CHATGPT_AUDIT.md SECURITY_DISASTER_RECOVERY.md SECURITY_HARDENING_MANUAL_BROWSER_TEST_MATRIX.md firestore.rules mohit_cloud_hub_pwa_files.zip tests package.json package-lock.json scripts .github .git; do
             test ! -e "dist/$blocked"
           done
@@ -44,13 +66,13 @@ jobs:
           import tempfile
 
           html = pathlib.Path("index.html").read_text(encoding="utf-8")
-          scripts = re.findall(r'<script\b([^>]*)>(.*?)</script>', html, re.IGNORECASE | re.DOTALL)
+          scripts = re.findall(r'<script\\b([^>]*)>(.*?)</script>', html, re.IGNORECASE | re.DOTALL)
           checked = 0
           with tempfile.TemporaryDirectory() as temp_dir:
               for index, (attributes, source) in enumerate(scripts):
                   if not source.strip():
                       continue
-                  suffix = ".mjs" if re.search(r"\btype=['\"]module['\"]", attributes, re.IGNORECASE) else ".js"
+                  suffix = ".mjs" if re.search(r"\\btype=['\\"]module['\\"]", attributes, re.IGNORECASE) else ".js"
                   script_path = pathlib.Path(temp_dir) / f"inline-{index}{suffix}"
                   script_path.write_text(source, encoding="utf-8")
                   subprocess.run(["node", "--check", str(script_path)], check=True)
