@@ -50,7 +50,10 @@ export function validateAuthImportPayload(parsed) {
     const hasHash = typeof user.passwordHash === 'string' && user.passwordHash.length > 0;
     const hasSalt = typeof user.salt === 'string' && user.salt.length > 0;
     if (hasHash !== hasSalt) throw new Error('[AUTH_RESTORE] Password hash and salt must either both exist or both be absent.');
-    if (user.providerUserInfo !== undefined && !Array.isArray(user.providerUserInfo)) {
+    if (user.providerUserInfo !== undefined && (!Array.isArray(user.providerUserInfo) ||
+        user.providerUserInfo.some(provider => !provider || typeof provider !== 'object' || Array.isArray(provider) ||
+          typeof provider.rawId !== 'string' || !provider.rawId.trim() ||
+          typeof provider.providerId !== 'string' || !provider.providerId.trim()))) {
       throw new Error('[AUTH_RESTORE] Invalid provider metadata.');
     }
     if (user.customAttributes !== undefined && user.customAttributes !== '') {
@@ -98,8 +101,8 @@ export function buildAuthImportRecords(users) {
     if (user.customAttributes) record.customClaims = JSON.parse(user.customAttributes);
     if (user.createdAt || user.lastSignedInAt) {
       record.metadata = {
-        ...(user.createdAt ? { creationTime: String(user.createdAt) } : {}),
-        ...(user.lastSignedInAt ? { lastSignInTime: String(user.lastSignedInAt) } : {})
+        ...(user.createdAt ? { creationTime: toFirebaseIsoTimestamp(user.createdAt, 'createdAt') } : {}),
+        ...(user.lastSignedInAt ? { lastSignInTime: toFirebaseIsoTimestamp(user.lastSignedInAt, 'lastSignedInAt') } : {})
       };
     }
     return record;
