@@ -4,29 +4,11 @@ import {
   AUTH_RESTORE_CONFIRMATION,
   buildAuthImportRecords,
   enforceAuthRestoreSafety,
-  validateAuthImportPayload,
-  verifyImportedAuthUsers
+  validateAuthImportPayload
 } from './auth-restore-core.mjs';
-
-const PAGE_SIZE = 1000;
+import { runAuthRestoreWithClient } from './auth-restore-runner-core.mjs';
 const ISOLATION_CONFIRMATION = 'I_CONFIRM_NO_DEPLOYED_CLIENT_NO_PUBLIC_SIGNUP_NO_OTHER_AUTH_WRITERS';
 const OPERATOR_CONFIRMATION = 'I_AM_THE_SOLE_AUTH_RESTORE_OPERATOR';
-
-async function listAllUsers(auth) {
-  const users = [];
-  const seenTokens = new Set();
-  let pageToken;
-  do {
-    const page = await auth.listUsers(PAGE_SIZE, pageToken);
-    users.push(...page.users);
-    pageToken = page.pageToken;
-    if (pageToken) {
-      if (seenTokens.has(pageToken)) throw new Error('[AUTH_RESTORE] Repeated pagination token; target directory could not be verified.');
-      seenTokens.add(pageToken);
-    }
-  } while (pageToken);
-  return users;
-}
 
 function assertTargetSpecificApproval(targetProjectId, env) {
   if (env.FIREBASE_AUTH_RESTORE_CONFIRMATION !== AUTH_RESTORE_CONFIRMATION) {
@@ -112,32 +94,7 @@ async function main() {
     if (app.options.projectId !== targetProjectId) throw new Error('[AUTH_RESTORE] Resolved Firebase project does not match the explicitly confirmed target.');
 
     const auth = getAuth(app);
-    const before = await listAllUsers(auth);
-    if (before.length !== 0) throw new Error('[AUTH_RESTORE] Target Auth directory is not empty; refusing all imports.');
-
-    // Re-check the explicit target identity and empty-directory gate immediately before the single import call.
-    if (app.options.projectId !== targetProjectId) throw new Error('[AUTH_RESTORE] Target project identity changed; aborting.');
-    const finalPreflight = await listAllUsers(auth);
-    if (finalPreflight.length !== 0) throw new Error('[AUTH_RESTORE] Target Auth directory changed after preflight; refusing import.');
-
-    const result = await auth.importUsers(records, hash ? { hash } : undefined);
-    const failureCount = Array.isArray(result.errors) ? result.errors.length : 0;
-    if (failureCount > 0 || result.failureCount > 0) {
-      throw new Error('[AUTH_RESTORE] Firebase reported a partial/failed import (' + (result.successCount ?? 'unknown') +
-        ' successes, ' + (result.failureCount ?? failureCount) + ' failures). Do not retry; isolate and inspect this target manually.');
-    }
-
-    const after = await listAllUsers(auth);
-    const verification = verifyImportedAuthUsers(records, after);
-    if (!verification.exactUidSet) {
-      throw new Error('[AUTH_RESTORE] Post-import account/profile/provider/claims verification mismatch (' + verification.mismatchCount + ' checks). Do not retry; isolate and inspect this target manually.');
-    }
-    console.log('[AUTH_RESTORE] Import and post-import account/profile/provider/claims verification succeeded:', JSON.stringify({
-      targetProjectId,
-      importedUserCount: records.length,
-      verifiedUserCount: after.length,
-      writesPerformed: true
-    }));
+    await runAuthRestoreWithClient({ auth, app, targetProjectId, records, hash });
   } catch (error) {
     // Never retry: importUsers can partially succeed even when the request reports errors or times out.
     throw error;
