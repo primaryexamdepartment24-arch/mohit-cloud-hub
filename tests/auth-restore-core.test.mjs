@@ -110,3 +110,12 @@ test('Auth post-import verification checks profile, provider data, claims and me
   assert.equal(verifyImportedAuthUsers([expected], [{ ...actual, providerData: [] }]).exactUidSet, false);
   assert.equal(verifyImportedAuthUsers([expected], []).exactUidSet, false);
 });
+
+test('Auth payload rejects malformed optional profile, hash and provider fields', () => {
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', displayName: 42 }]), /displayName/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', photoUrl: 42 }]), /photoUrl/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', passwordHash: 42, salt: 42 }]), /passwordHash/);
+  assert.throws(() => validateAuthImportPayload([{
+    localId: 'u1', providerUserInfo: [{ rawId: 'p1', providerId: 'google.com', email: 42 }]
+  }]), /provider metadata/);
+});
