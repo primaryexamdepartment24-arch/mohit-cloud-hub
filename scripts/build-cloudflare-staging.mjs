@@ -65,6 +65,13 @@ for (const asset of whitelist) {
   }
 }
 
+const sourceServiceWorker = readFileSync(resolve(rootDir, 'sw.js'), 'utf8');
+const serviceWorkerProjectMarkerCount = sourceServiceWorker.split('mohit-cloud-hub').length - 1;
+if (serviceWorkerProjectMarkerCount !== 2) {
+  fail('could not identify exactly two production cache namespace markers in sw.js.');
+}
+const stagedServiceWorker = sourceServiceWorker.replaceAll('mohit-cloud-hub', stagingConfig.projectId);
+
 const sourceHtml = readFileSync(resolve(rootDir, 'index.html'), 'utf8');
 const sourceFirebaseConfig = sourceHtml.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
 const sourceApiKeys = [...sourceFirebaseConfig.matchAll(/\bapiKey\s*:\s*(["'])([^"'\r\n]+)\1/g)];
@@ -134,6 +141,7 @@ if (existsSync(previousDistDir)) {
 mkdirSync(stageDir, { recursive: true });
 for (const asset of whitelist) {
   if (asset === 'index.html') writeFileSync(resolve(stageDir, asset), stagedHtml, 'utf8');
+  else if (asset === 'sw.js') writeFileSync(resolve(stageDir, asset), stagedServiceWorker, 'utf8');
   else cpSync(resolve(rootDir, asset), resolve(stageDir, asset));
 }
 
@@ -167,6 +175,11 @@ for (const name of produced) {
       rmSync(stageDir, { recursive: true, force: true });
       fail('dist candidate index.html staging transformation verification failed.');
     }
+  } else if (name === 'sw.js') {
+    if (outputText !== stagedServiceWorker || outputText.includes('mohit-cloud-hub')) {
+      rmSync(stageDir, { recursive: true, force: true });
+      fail('dist candidate Service Worker staging cache namespace transformation failed.');
+    }
   } else {
     const sourceBytes = readFileSync(resolve(rootDir, name));
     if (sha256(sourceBytes) !== sha256(outputBytes)) {
@@ -191,4 +204,4 @@ try {
   rmSync(stageDir, { recursive: true, force: true });
   fail('could not safely promote verified staging output: ' + error.message);
 }
-console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging Firebase, Google OAuth, Picker key, and Admin UID injected; seven assets SHA-256 identical.`);
+console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging Firebase, Google OAuth, Picker key, and Admin UID injected; six static assets SHA-256 identical; Service Worker cache namespace isolated.`);
