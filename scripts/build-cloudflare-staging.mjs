@@ -1,6 +1,6 @@
 import {
   cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync,
-  rmSync, statSync, writeFileSync,
+  renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const rootDir = resolve(scriptDir, '..');
 const distDir = resolve(rootDir, 'dist');
+const stageDir = resolve(rootDir, `.dist-staging-${process.pid}`);
+const previousDistDir = resolve(rootDir, `.dist-staging-previous-${process.pid}`);
 const whitelist = Object.freeze([
   'index.html', 'backup-v2-constants.js', '_headers', 'manifest.webmanifest', 'sw.js',
   'icon.svg', 'icon-192.png', 'icon-512.png',
@@ -114,57 +116,79 @@ if (stagedHtml === sourceHtml ||
     stagedHtml.includes(sourceOAuthClientId) || stagedHtml.includes(sourcePickerApiKey) || stagedHtml.includes(sourceAdminUid)) {
   fail('staging Firebase/Google OAuth/Picker/Admin configuration substitution verification failed.');
 }
-const productionMarkers = [
-  'mohit-cloud-hub.firebaseapp.com', 'projectId: "mohit-cloud-hub"',
-  'mohit-cloud-hub.firebasestorage.app', '572884166400',
-  '1:572884166400:web:e7b98b87cce0bb921ff5e5',
-];
 const stagedFirebaseConfig = stagedHtml.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
-if (!stagedFirebaseConfig || productionMarkers.some(marker => stagedFirebaseConfig.includes(marker)) ||
-    stagedFirebaseConfig.includes('G-DQNVHLFPQE')) {
-  fail('production Firebase identifiers remain in generated staging HTML.');
+const productionMarkers = [
+  sourceApiKeys[0][2], sourceOAuthClientId, sourcePickerApiKey, sourceAdminUid,
+  'mohit-cloud-hub', '572884166400', '1:572884166400:web:e7b98b87cce0bb921ff5e5',
+  'G-DQNVHLFPQE',
+];
+if (!stagedFirebaseConfig || productionMarkers.some(marker => stagedFirebaseConfig.includes(marker))) {
+  fail('production Firebase/Google identifiers remain in generated staging HTML.');
 }
 
-// Only generated dist/ is removed and recreated.
-rmSync(distDir, { recursive: true, force: true });
-mkdirSync(distDir, { recursive: true });
+// Build and verify in a sibling temporary directory. Never remove an interrupted previous build.
+rmSync(stageDir, { recursive: true, force: true });
+if (existsSync(previousDistDir)) {
+  fail('a previous dist backup exists; stop for manual recovery instead of deleting it.');
+}
+mkdirSync(stageDir, { recursive: true });
 for (const asset of whitelist) {
-  if (asset === 'index.html') {
-    writeFileSync(resolve(distDir, asset), stagedHtml, 'utf8');
-  } else {
-    cpSync(resolve(rootDir, asset), resolve(distDir, asset));
-  }
+  if (asset === 'index.html') writeFileSync(resolve(stageDir, asset), stagedHtml, 'utf8');
+  else cpSync(resolve(rootDir, asset), resolve(stageDir, asset));
 }
 
-// Fail closed: exactly eight regular files, no directories or symlinks.
-const entries = readdirSync(distDir, { withFileTypes: true });
-const produced = entries.map((entry) => entry.name).sort();
+const entries = readdirSync(stageDir, { withFileTypes: true });
+const produced = entries.map(entry => entry.name).sort();
 const expected = [...whitelist].sort();
-if (entries.length !== expected.length ||
-    entries.some((entry) => !entry.isFile()) ||
+if (entries.length !== expected.length || entries.some(entry => !entry.isFile()) ||
     produced.some((name, index) => name !== expected[index])) {
-  fail('dist/ contents violated the whitelist.');
+  rmSync(stageDir, { recursive: true, force: true });
+  fail('staging output contents violated the whitelist.');
 }
 
-// Verify intentional index transformation and SHA-256 parity for other assets.
-const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+// Full-output leak scan: inspect every generated file, including sw.js and static assets.
+const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 for (const name of produced) {
-  const sourceBytes = readFileSync(resolve(rootDir, name));
-  const outputBytes = readFileSync(resolve(distDir, name));
-  if (name === 'index.html') {
-    const outputHtml = outputBytes.toString('utf8');
-    const outputFirebaseConfig = outputHtml.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
-    if (outputHtml !== stagedHtml || !outputFirebaseConfig ||
-        Object.entries(stagingConfig).filter(([key]) => ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].includes(key)).some(([, value]) => !outputFirebaseConfig.includes(value)) ||
-        !outputHtml.includes(stagingConfig.googleOAuthClientId) || !outputHtml.includes(stagingConfig.googlePickerApiKey) || !outputHtml.includes(stagingConfig.adminUid) ||
-        outputHtml.includes(sourceOAuthClientId) || outputHtml.includes(sourcePickerApiKey) || outputHtml.includes(sourceAdminUid) ||
-        productionMarkers.some(marker => outputFirebaseConfig.includes(marker)) ||
-        outputFirebaseConfig.includes('G-DQNVHLFPQE')) {
-      fail('dist/index.html staging transformation verification failed.');
-    }
-  } else if (sha256(sourceBytes) !== sha256(outputBytes)) {
-    fail(`SHA-256 parity mismatch for ${name}`);
+  const outputPath = resolve(stageDir, name);
+  const outputBytes = readFileSync(outputPath);
+  const outputText = outputBytes.toString('utf8');
+  const leaked = productionMarkers.find(marker => outputText.includes(marker));
+  if (leaked) {
+    rmSync(stageDir, { recursive: true, force: true });
+    fail('production identifier remains in dist candidate file: ' + name);
   }
-  console.log(`  - ${name} (${statSync(resolve(distDir, name)).size} bytes)`);
+  if (name === 'index.html') {
+    const outputFirebaseConfig = outputText.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
+    if (outputText !== stagedHtml || !outputFirebaseConfig ||
+        Object.entries(stagingConfig).filter(([key]) => ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].includes(key)).some(([, value]) => !outputFirebaseConfig.includes(value)) ||
+        !outputText.includes(stagingConfig.googleOAuthClientId) ||
+        !outputText.includes(stagingConfig.googlePickerApiKey) ||
+        !outputText.includes(stagingConfig.adminUid)) {
+      rmSync(stageDir, { recursive: true, force: true });
+      fail('dist candidate index.html staging transformation verification failed.');
+    }
+  } else {
+    const sourceBytes = readFileSync(resolve(rootDir, name));
+    if (sha256(sourceBytes) !== sha256(outputBytes)) {
+      rmSync(stageDir, { recursive: true, force: true });
+      fail('SHA-256 parity mismatch for ' + name);
+    }
+  }
+  console.log('  - ' + name + ' (' + statSync(outputPath).size + ' bytes)');
+}
+
+// Promote only after all checks pass. Roll back if the directory rename fails.
+let movedPrevious = false;
+try {
+  if (existsSync(distDir)) {
+    renameSync(distDir, previousDistDir);
+    movedPrevious = true;
+  }
+  renameSync(stageDir, distDir);
+  if (movedPrevious) rmSync(previousDistDir, { recursive: true, force: true });
+} catch (error) {
+  if (!existsSync(distDir) && movedPrevious && existsSync(previousDistDir)) renameSync(previousDistDir, distDir);
+  rmSync(stageDir, { recursive: true, force: true });
+  fail('could not safely promote verified staging output: ' + error.message);
 }
 console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging Firebase, Google OAuth, Picker key, and Admin UID injected; seven assets SHA-256 identical.`);
