@@ -4,7 +4,8 @@ import {
   AUTH_RESTORE_CONFIRMATION,
   buildAuthImportRecords,
   enforceAuthRestoreSafety,
-  validateAuthImportPayload
+  validateAuthImportPayload,
+  verifyImportedAuthUsers
 } from './auth-restore-core.mjs';
 
 const PAGE_SIZE = 1000;
@@ -97,7 +98,9 @@ async function main() {
   const hash = payload.hasPasswordHashes ? readScryptConfig(process.env) : undefined;
   const records = buildAuthImportRecords(payload.users);
   let app;
+  let records;
   try {
+    records = buildAuthImportRecords(payload.users);
     const { applicationDefault, initializeApp } = await import('firebase-admin/app');
     const { getAuth } = await import('firebase-admin/auth');
     app = initializeApp({ credential: applicationDefault(), projectId: targetProjectId, name: 'kvs-samadhan-auth-restore' });
@@ -122,10 +125,9 @@ async function main() {
     const after = await listAllUsers(auth);
     const expectedUids = new Set(records.map(user => user.uid));
     const actualUids = new Set(after.map(user => user.uid));
-    const exactUidSet = after.length === expectedUids.size &&
-      [...expectedUids].every(uid => actualUids.has(uid));
-    if (!exactUidSet) {
-      throw new Error('[AUTH_RESTORE] Post-import account verification mismatch. Do not retry; isolate and inspect this target manually.');
+    const verification = verifyImportedAuthUsers(records, after);
+    if (!verification.exactUidSet) {
+      throw new Error('[AUTH_RESTORE] Post-import account/profile/provider/claims verification mismatch (' + verification.mismatchCount + ' checks). Do not retry; isolate and inspect this target manually.');
     }
     console.log('[AUTH_RESTORE] Import and post-import UID/count verification succeeded:', JSON.stringify({
       targetProjectId,
@@ -137,6 +139,12 @@ async function main() {
     // Never retry: importUsers can partially succeed even when the request reports errors or times out.
     throw error;
   } finally {
+    if (records) {
+      for (const record of records) {
+        record.passwordHash?.fill(0);
+        record.passwordSalt?.fill(0);
+      }
+    }
     if (hash) {
       hash.key.fill(0);
       hash.saltSeparator.fill(0);
