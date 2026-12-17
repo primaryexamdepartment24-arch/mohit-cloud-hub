@@ -97,7 +97,7 @@ test('full output leak scan rejects production markers and preserves previous di
   try {
     mkdirSync(join(f.root, 'dist'));
     writeFileSync(join(f.root, 'dist', 'keep.txt'), 'previous-good-build');
-    writeFileSync(join(f.root, 'sw.js'), '/* stale production project marker 572884166400 */');
+    writeFileSync(join(f.root, 'sw.js'), 'const CACHE_PREFIX = "mohit-cloud-hub-";\nconst CACHE_NAME = "mohit-cloud-hub-v1-cache-scope"; // 572884166400');
     const r = run(f.root);
     assert.notEqual(r.status, 0);
     assert.match(r.stderr, /production identifier remains in dist candidate file: sw.js/);
