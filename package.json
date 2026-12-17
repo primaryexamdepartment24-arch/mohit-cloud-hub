@@ -4,13 +4,14 @@
   "type": "module",
   "scripts": {
     "build:cloudflare": "node scripts/build-cloudflare-staging.mjs",
-    "test": "node --test scripts/build-cloudflare-staging.test.mjs tests/backup.test.mjs tests/backup-v2.test.mjs tests/restore-recovery.test.mjs tests/staging-pii-safety.test.mjs && mocha --timeout 15000 tests/firestore.rules.test.js",
+    "test": "node --test scripts/build-cloudflare-staging.test.mjs tests/backup.test.mjs tests/backup-v2.test.mjs tests/restore-recovery.test.mjs tests/staging-pii-safety.test.mjs tests/auth-restore-core.test.mjs tests/auth-restore-runner.test.mjs tests/auth-restore-cleanup.test.mjs && mocha --timeout 15000 tests/firestore.rules.test.js",
     "backup:export": "node scripts/export-firestore.mjs",
     "backup:verify": "node scripts/verify-backup.mjs",
     "backup:restore": "node scripts/restore-firestore.mjs",
     "backup:auth": "node scripts/export-auth-users.mjs",
     "backup:cleanup-dry-run": "node scripts/staging-cleanup-dry-run.mjs --dry-run",
-    "emulator:seed-synthetic": "node scripts/seed-synthetic-emulators.mjs"
+    "emulator:seed-synthetic": "node scripts/seed-synthetic-emulators.mjs",
+    "backup:auth-restore": "node scripts/restore-auth-users.mjs"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",
