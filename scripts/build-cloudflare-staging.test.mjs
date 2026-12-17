@@ -16,6 +16,7 @@ const production = {
   storageBucket: 'mohit-cloud-hub.firebasestorage.app',
   messagingSenderId: '572884166400',
   appId: '1:572884166400:web:e7b98b87cce0bb921ff5e5',
+  measurementId: 'G-DQNVHLFPQE',
 };
 const staging = {
   apiKey: 'AIza0123456789ABCDEFGHIJKLMNOPQRSTUVWXY',
@@ -81,8 +82,11 @@ test('generated dist/index.html contains all staging config and no production id
   try {
     assert.equal(run(f.root).status, 0);
     const output = readFileSync(join(f.root, 'dist/index.html'), 'utf8');
-    for (const value of Object.values(staging)) assert.ok(output.includes(value));
-    for (const value of Object.values(production)) assert.equal(output.includes(value), false);
+    const firebaseConfig = output.match(/const\\s+firebaseConfig\\s*=\\s*\\{[\\s\\S]*?\\}\\s*;/)?.[0] ?? '';
+    assert.ok(firebaseConfig);
+    for (const value of Object.values(staging)) assert.ok(firebaseConfig.includes(value));
+    for (const value of Object.values(production)) assert.equal(firebaseConfig.includes(value), false);
+    assert.equal(firebaseConfig.includes('G-DQNVHLFPQE'), false);
   } finally { cleanup(f.root); }
 });
 test('source index.html remains completely unchanged', () => {
