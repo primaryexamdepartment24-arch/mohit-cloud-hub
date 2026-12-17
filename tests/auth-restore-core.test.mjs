@@ -119,3 +119,9 @@ test('Auth payload rejects malformed optional profile, hash and provider fields'
     localId: 'u1', providerUserInfo: [{ rawId: 'p1', providerId: 'google.com', email: 42 }]
   }]), /provider metadata/);
 });
+
+
+test('Auth payload rejects UIDs longer than Firebase Auth allows', () => {
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u'.repeat(129) }]), /1 and 128 characters/);
+  assert.doesNotThrow(() => validateAuthImportPayload([{ localId: 'u'.repeat(128) }]));
+});
