@@ -132,6 +132,16 @@ test("missing source mapping fails closed and preserves existing dist", () => {
   assert.equal(fs.readFileSync(path.join(f.finalDistDir, "keep.txt"), "utf8"), "SAFE");
 });
 
+test("rejects unsafe Admin UID characters before HTML injection", () => {
+  const f = fixture();
+  assert.throws(() => runStagingBuild({
+    env: env({ KVS_STAGING_ADMIN_UID: 'safe";globalThis.pwned=true;//' }),
+    sourceHtmlPath: f.sourceHtmlPath,
+    finalDistDir: f.finalDistDir
+  }), /KVS_STAGING_ADMIN_UID is invalid/);
+  assert.equal(fs.existsSync(f.finalDistDir), false);
+});
+
 test("rejects Production Admin UID and invalid Pages URL", () => {
   const f = fixture();
   assert.throws(() => runStagingBuild({
