@@ -133,10 +133,12 @@ The current `firestore.rules` includes:
 
 ### Added encrypted backup tooling (security-hardening only)
 
+**Current code boundary:** inspect `scripts/backup-core.mjs` before each use. At this revision, live export is staging-only and restore is restricted to a separate non-production target. No production backup or restore has been executed or verified.
+
 - `npm run backup:export -- --dry-run`: configuration-only validation; no credentials/API calls/files.
 - `npm run backup:verify`: decrypts local bundle files and validates manifest, counts, and SHA-256.
 - `npm run backup:restore -- --dry-run`: validates bundle without initializing Firestore or writing data.
-- Live export requires `CONFIRM_LIVE_PROD_BACKUP=I_UNDERSTAND_LIVE_PROD` and a 32-byte base64 `BACKUP_ENCRYPTION_KEY`.
+- Live Firestore/Auth export is restricted by the current scripts to the approved non-production staging source project and requires the staging-export confirmation specified by the script. Production export is blocked in code; the older `CONFIRM_LIVE_PROD_BACKUP` wording must not be followed. A dry-run is not a backup and does not create files or contact Firebase.
 - Restore blocks production project ID `mohit-cloud-hub`, its project number `572884166400`, and the bundle's source project ID. Restore preflights bundle paths and uses create-only writes so existing documents are not overwritten; a later batch failure can still leave earlier batches committed. Live restore requires a separate non-production target and only `CONFIRM_NON_PROD_RESTORE=I_UNDERSTAND_NON_PROD_RESTORE`; no `CONFIRM_LIVE_PROD_RESTORE` variable is required. The target is blocked if it is `mohit-cloud-hub`, project number `572884166400`, or the manifest's `sourceProjectId`.
 - Collection payloads use AES-256-GCM. The manifest is plaintext metadata; the encryption key must be kept separately.
 - An admin-only browser uploader has been added to the `security-hardening` app branch. New manifests record `fileSha256` for every encrypted `.json.enc` file; the uploader computes each local SHA-256 and checks it against the manifest before any Drive folder creation or upload, then reads each uploaded file back and verifies SHA-256. The CLI continues to accept older authenticated manifests without `fileSha256`, using the existing decrypted-payload SHA-256 check. It has not yet passed a manual staging test with the owner's Drive account. No Cloud Storage bucket or billing change was created. See `FINAL_BACKUP/README.md`.
@@ -153,7 +155,27 @@ Recommended backup controls to configure in Google Cloud/Firebase:
 
 Firestore exports are not a substitute for Google Drive file backups. Drive file bytes must be backed up using a separately authorized Drive process. Authentication users, OAuth settings, secrets and GitHub configuration also need separate recovery procedures.
 
-## 8. Secrets and account recovery checklist (keep private)
+## 8. Cloudflare staging build: required isolated configuration
+
+The staging build must not reuse production Firebase or Google integration settings. The current branch-only build requires nine owner-supplied values before it will create `dist/`:
+
+- `KVS_STAGING_FIREBASE_API_KEY`
+- `KVS_STAGING_FIREBASE_AUTH_DOMAIN`
+- `KVS_STAGING_FIREBASE_PROJECT_ID`
+- `KVS_STAGING_FIREBASE_STORAGE_BUCKET`
+- `KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID`
+- `KVS_STAGING_FIREBASE_APP_ID`
+- `KVS_STAGING_GOOGLE_OAUTH_CLIENT_ID`
+- `KVS_STAGING_GOOGLE_PICKER_API_KEY`
+- `KVS_STAGING_ADMIN_UID`
+
+The first six must come from a dedicated staging Firebase web app. The OAuth client ID and Picker API key must belong to a staging Google Cloud configuration with only the required APIs, exact authorized origins, and appropriate HTTP-referrer/API restrictions. The staging Admin UID must belong to the intended administrator identity in the staging Firebase Auth project. Do not copy production values into staging.
+
+CI uses synthetic placeholders only. Those placeholders do not establish a real Firebase project, OAuth consent configuration, API restriction, authorized domain, or working Drive Picker. Owner-side Cloudflare Pages environment variables and Preview testing remain mandatory.
+
+The build replaces the Firebase web config, Google OAuth client ID, Picker developer key, and Admin UID in generated staging HTML. It also changes the generated Service Worker cache namespace to the staging project ID and rewrites the app's self-link away from the production GitHub Pages URL. The build is assembled in a sibling temporary directory, validates the eight-file whitelist, scans every generated file for known production Firebase/Google identifiers, and only then promotes the candidate to `dist/`; if validation fails, the existing `dist/` remains untouched. An interrupted prior-build backup causes a fail-closed stop for manual recovery rather than deletion. It does not change the source `index.html`, source `sw.js`, or production deployment. Browser-delivered configuration values are public identifiers, not secrets; API keys must still be restricted. Never put service-account keys, OAuth client secrets, Drive access tokens, or encryption keys in frontend code or build variables exposed to the browser.
+
+## 9. Secrets and account recovery checklist (keep private)
 
 Do not put actual values in this file. Keep the following in a secure password manager / organization vault and share only through the official console:
 
@@ -169,7 +191,7 @@ Do not put actual values in this file. Keep the following in a secure password m
 
 If a secret is exposed: revoke/rotate it first, inspect audit logs, then update dependent services. Do not paste it into ChatGPT or commit it.
 
-## 9. Recovery order after a major incident
+## 10. Recovery order after a major incident
 
 1. Secure owner accounts and revoke compromised sessions/keys.
 2. Restore GitHub repository source from a reviewed commit/backup.
@@ -182,7 +204,7 @@ If a secret is exposed: revoke/rotate it first, inspect audit logs, then update 
 9. Confirm logs, monitoring, backup schedule and restore drill.
 10. Record the incident, actions, source commit and data export used.
 
-## 10. Post-restore verification checklist
+## 11. Post-restore verification checklist
 
 - [ ] Live URL loads without JavaScript syntax/runtime error.
 - [ ] GitHub Pages deployment corresponds to the intended commit.
@@ -223,6 +245,8 @@ This runbook helps a future assistant/maintainer understand the architecture and
 - GitHub secrets, OAuth secrets, account access or 2FA recovery;
 - uncommitted local changes;
 - any configuration that was never recorded.
+
+**Cloudflare staging isolation requirement:** the staging build now requires all six Firebase config values to be supplied as environment variables: `KVS_STAGING_FIREBASE_API_KEY`, `KVS_STAGING_FIREBASE_AUTH_DOMAIN`, `KVS_STAGING_FIREBASE_PROJECT_ID`, `KVS_STAGING_FIREBASE_STORAGE_BUCKET`, `KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID`, and `KVS_STAGING_FIREBASE_APP_ID`. Configure them only from a dedicated Firebase staging web app; do not reuse production values. If these values are absent or identify the production project, the build must fail closed. CI uses synthetic test values only. The Cloudflare Pages environment still needs owner-side configuration and a successful preview verification; this code change alone does not prove the deployed site is isolated.
 
 **Keep a separate dated, offline/private backup of actual data and account recovery information.** Update this runbook after major architecture, hosting, database, authentication, or security changes.
 
