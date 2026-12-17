@@ -17,6 +17,9 @@ const production = {
   messagingSenderId: '572884166400',
   appId: '1:572884166400:web:e7b98b87cce0bb921ff5e5',
   measurementId: 'G-DQNVHLFPQE',
+  googleOAuthClientId: '572884166400-8iq062j9np0orf0nv30aaejk13rqeb0c.apps.googleusercontent.com',
+  googlePickerApiKey: 'AIzaSyCqWNDhZm69MlOHj3c-e6F_fOj0wZU7KVc',
+  adminUid: 'mOg50zvwuFSDOldEtBM8AtwNhdB3',
 };
 const staging = {
   apiKey: 'AIza0123456789ABCDEFGHIJKLMNOPQRSTUVWXY',
@@ -25,6 +28,9 @@ const staging = {
   storageBucket: 'kvs-samadhan-staging.firebasestorage.app',
   messagingSenderId: '123456789012',
   appId: '1:123456789012:web:abcdef0123456789',
+  googleOAuthClientId: '123456789012-abcdef0123456789.apps.googleusercontent.com',
+  googlePickerApiKey: 'AIzaBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+  adminUid: 'staging-admin-uid-0000000000000001',
 };
 const envNames = {
   apiKey: 'KVS_STAGING_FIREBASE_API_KEY',
@@ -33,6 +39,9 @@ const envNames = {
   storageBucket: 'KVS_STAGING_FIREBASE_STORAGE_BUCKET',
   messagingSenderId: 'KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID',
   appId: 'KVS_STAGING_FIREBASE_APP_ID',
+  googleOAuthClientId: 'KVS_STAGING_GOOGLE_OAUTH_CLIENT_ID',
+  googlePickerApiKey: 'KVS_STAGING_GOOGLE_PICKER_API_KEY',
+  adminUid: 'KVS_STAGING_ADMIN_UID',
 };
 const assets = ['index.html', 'backup-v2-constants.js', '_headers', 'manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -44,7 +53,7 @@ function fixture() {
   writeFileSync(join(root, 'backup-v2-constants.js'), 'globalThis.KVS_SAMADHAN_BACKUP_V2 = {};');
   const html = '<!doctype html><script>const firebaseConfig = { ' +
     Object.entries(production).map(([k,v]) => k + ': "' + v + '"').join(', ') +
-    ' };</script>';
+    ' };\nconst DRIVE_OAUTH_CLIENT_ID = "' + production.googleOAuthClientId + '";\nconst ADMIN_UID = "' + production.adminUid + '";\nwindow.google.picker.PickerBuilder().setDeveloperKey("' + production.googlePickerApiKey + '");</script>';
   writeFileSync(join(root, 'index.html'), html);
   for (const name of assets.slice(1)) writeFileSync(join(root, name), Buffer.from('fixture:' + name));
   return { root, html };
@@ -84,8 +93,14 @@ test('generated dist/index.html contains all staging config and no production id
     const output = readFileSync(join(f.root, 'dist/index.html'), 'utf8');
     const firebaseConfig = output.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
     assert.ok(firebaseConfig);
-    for (const value of Object.values(staging)) assert.ok(firebaseConfig.includes(value));
-    for (const value of Object.values(production)) assert.equal(firebaseConfig.includes(value), false);
+    for (const key of ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']) assert.ok(firebaseConfig.includes(staging[key]));
+    for (const key of ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId']) assert.equal(firebaseConfig.includes(production[key]), false);
+    assert.ok(output.includes(staging.googleOAuthClientId));
+    assert.ok(output.includes(staging.googlePickerApiKey));
+    assert.ok(output.includes(staging.adminUid));
+    assert.equal(output.includes(production.googleOAuthClientId), false);
+    assert.equal(output.includes(production.googlePickerApiKey), false);
+    assert.equal(output.includes(production.adminUid), false);
     assert.equal(firebaseConfig.includes('G-DQNVHLFPQE'), false);
   } finally { cleanup(f.root); }
 });
