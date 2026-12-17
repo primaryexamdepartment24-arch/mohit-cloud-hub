@@ -68,7 +68,7 @@ function cleanup(root) { rmSync(root, { recursive: true, force: true }); }
 
 test('missing staging configuration fails closed before dist changes', () => {
   const f = fixture();
-  try { const r = run(f.root, null); assert.notEqual(r.status, 0); assert.match(r.stderr, /complete staging Firebase config/); assert.equal(existsSync(join(f.root, 'dist')), false); }
+  try { const r = run(f.root, null); assert.notEqual(r.status, 0); assert.match(r.stderr, /complete staging Firebase.*configuration/); assert.equal(existsSync(join(f.root, 'dist')), false); }
   finally { cleanup(f.root); }
 });
 test('invalid staging API key fails closed', () => {
