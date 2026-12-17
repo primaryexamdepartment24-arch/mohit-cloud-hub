@@ -94,7 +94,8 @@ function toFirebaseIsoTimestamp(value, fieldName) {
 }
 
 export function buildAuthImportRecords(users) {
-  return users.map(user => {
+  // Complete all fallible metadata/claims mapping before allocating password buffers.
+  const records = users.map(user => {
     const record = {
       uid: user.localId,
       ...(user.email !== undefined && user.email !== null ? { email: user.email } : {}),
@@ -112,10 +113,6 @@ export function buildAuthImportRecords(users) {
         ...(provider.phoneNumber !== undefined ? { phoneNumber: provider.phoneNumber } : {})
       })) } : {})
     };
-    if (typeof user.passwordHash === 'string' && user.passwordHash.length > 0) {
-      record.passwordHash = Buffer.from(user.passwordHash, 'base64');
-      record.passwordSalt = Buffer.from(user.salt, 'base64');
-    }
     if (user.customAttributes) record.customClaims = JSON.parse(user.customAttributes);
     if (user.createdAt || user.lastSignedInAt) {
       record.metadata = {
@@ -125,6 +122,16 @@ export function buildAuthImportRecords(users) {
     }
     return record;
   });
+
+  // Allocate sensitive hash/salt buffers only after every record has mapped successfully.
+  for (let index = 0; index < users.length; index++) {
+    const user = users[index];
+    if (typeof user.passwordHash === 'string' && user.passwordHash.length > 0) {
+      records[index].passwordHash = Buffer.from(user.passwordHash, 'base64');
+      records[index].passwordSalt = Buffer.from(user.salt, 'base64');
+    }
+  }
+  return records;
 }
 
 function normalizedProviderData(providers = []) {
