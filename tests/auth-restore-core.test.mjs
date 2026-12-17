@@ -76,3 +76,13 @@ test('Auth metadata timestamps are normalized to ISO-8601 and invalid values fai
   assert.equal(record.metadata.creationTime, '2023-11-14T22:13:20.000Z');
   assert.throws(() => buildAuthImportRecords([{ localId: 'u1', createdAt: 'not-a-date' }]), /Invalid createdAt timestamp/);
 });
+
+test('Auth payload rejects empty exports and malformed Base64 password material', () => {
+  assert.throws(() => validateAuthImportPayload({ users: [] }), /Empty Auth backup/);
+  assert.throws(() => validateAuthImportPayload([{
+    localId: 'u1', passwordHash: 'not-base64!', salt: Buffer.from('salt').toString('base64')
+  }]), /valid standard Base64/);
+  assert.throws(() => validateAuthImportPayload([{
+    localId: 'u1', passwordHash: Buffer.from('hash').toString('base64'), salt: 'not-base64!'
+  }]), /valid standard Base64/);
+});
