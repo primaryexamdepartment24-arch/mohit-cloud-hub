@@ -18,10 +18,17 @@ export function enforceAuthRestoreSafety({ dryRun, sourceProjectId, targetProjec
   }
 }
 
-function isStandardBase64(value) {\n  if (typeof value !== 'string' || !value || value.length % 4 !== 0 ||\n      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return false;\n  return Buffer.from(value, 'base64').toString('base64') === value;\n}\n\nexport function validateAuthImportPayload(parsed) {
+function isStandardBase64(value) {
+  if (typeof value !== 'string' || !value || value.length % 4 !== 0 ||
+      !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) return false;
+  return Buffer.from(value, 'base64').toString('base64') === value;
+}
+
+export function validateAuthImportPayload(parsed) {
   const users = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.users) ? parsed.users : null;
   if (!users) throw new Error('[AUTH_RESTORE] Unsupported Firebase Auth export JSON structure.');
-  if (users.length === 0) throw new Error('[AUTH_RESTORE] Empty Auth backup: refusing a no-op or ambiguous restore.');\n  if (users.length > AUTH_IMPORT_MAX_USERS) {
+  if (users.length === 0) throw new Error('[AUTH_RESTORE] Empty Auth backup: refusing a no-op or ambiguous restore.');
+  if (users.length > AUTH_IMPORT_MAX_USERS) {
     throw new Error('[AUTH_RESTORE] More than 1000 users: refusing multi-batch restore.');
   }
   const seenUids = new Set();
@@ -49,7 +56,10 @@ function isStandardBase64(value) {\n  if (typeof value !== 'string' || !value ||
     }
     const hasHash = typeof user.passwordHash === 'string' && user.passwordHash.length > 0;
     const hasSalt = typeof user.salt === 'string' && user.salt.length > 0;
-    if (hasHash !== hasSalt) throw new Error('[AUTH_RESTORE] Password hash and salt must either both exist or both be absent.');\n    if (hasHash && (!isStandardBase64(user.passwordHash) || !isStandardBase64(user.salt))) {\n      throw new Error('[AUTH_RESTORE] Password hash and salt must use valid standard Base64 encoding.');\n    }
+    if (hasHash !== hasSalt) throw new Error('[AUTH_RESTORE] Password hash and salt must either both exist or both be absent.');
+    if (hasHash && (!isStandardBase64(user.passwordHash) || !isStandardBase64(user.salt))) {
+      throw new Error('[AUTH_RESTORE] Password hash and salt must use valid standard Base64 encoding.');
+    }
     if (user.providerUserInfo !== undefined && (!Array.isArray(user.providerUserInfo) ||
         user.providerUserInfo.some(provider => !provider || typeof provider !== 'object' || Array.isArray(provider) ||
           typeof provider.rawId !== 'string' || !provider.rawId.trim() ||
