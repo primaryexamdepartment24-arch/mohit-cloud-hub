@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  AUTH_RESTORE_CONFIRMATION,
+  enforceAuthRestoreSafety,
+  validateAuthImportPayload,
+  buildAuthImportRecords
+} from '../scripts/auth-restore-core.mjs';
+import { STAGING_PROJECT_ID } from '../scripts/backup-core.mjs';
+
+const safe = { dryRun: false, sourceProjectId: STAGING_PROJECT_ID, targetProjectId: 'kvs-samadhan-auth-restore-test', confirmation: AUTH_RESTORE_CONFIRMATION };
+
+test('Auth restore accepts only explicit isolated non-production target and exact confirmation', () => {
+  assert.doesNotThrow(() => enforceAuthRestoreSafety(safe));
+  assert.throws(() => enforceAuthRestoreSafety({ ...safe, targetProjectId: 'mohit-cloud-hub' }), /blocked/);
+  assert.throws(() => enforceAuthRestoreSafety({ ...safe, targetProjectId: '572884166400' }), /blocked/);
+  assert.throws(() => enforceAuthRestoreSafety({ ...safe, targetProjectId: STAGING_PROJECT_ID }), /blocked/);
+  assert.throws(() => enforceAuthRestoreSafety({ ...safe, targetProjectId: '' }), /explicitly/);
+  assert.throws(() => enforceAuthRestoreSafety({ ...safe, confirmation: 'I_UNDERSTAND_STAGING_EXPORT' }), /Exact non-production confirmation/);
+  assert.throws(() => enforceAuthRestoreSafety({ ...safe, sourceProjectId: 'unknown-project' }), /source/);
+});
+
+test('Auth restore dry-run still validates target but does not require live confirmation', () => {
+  assert.doesNotThrow(() => enforceAuthRestoreSafety({ ...safe, dryRun: true, confirmation: undefined }));
+});
+
+test('Auth export payload validates and counts users without exposing identifiers', () => {
+  const result = validateAuthImportPayload({ users: [{ localId: 'synthetic-uid', email: 'synthetic@example.invalid' }] });
+  assert.equal(result.userCount, 1);
+  assert.equal(result.hasPasswordHashes, false);
+});
+
+test('Auth payload rejects duplicate UIDs, emails, and phone numbers', () => {
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1' }, { localId: 'u1' }]), /Duplicate UID/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', email: 'A@example.invalid' }, { localId: 'u2', email: 'a@example.invalid' }]), /Duplicate email/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', phoneNumber: '+10000000001' }, { localId: 'u2', phoneNumber: '+10000000001' }]), /Duplicate phone/);
+});
+
+test('Auth payload rejects missing UID, malformed providers, claims and hash/salt mismatch', () => {
+  assert.throws(() => validateAuthImportPayload([{ email: 'x@example.invalid' }]), /localId/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', providerUserInfo: {} }]), /provider metadata/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', customAttributes: '{bad' }]), /claims JSON/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', passwordHash: 'aGVsbG8=' }]), /hash and salt/);
+});
+
+test('Auth restore refuses more than one SDK batch to avoid partial multi-batch replay', () => {
+  const users = Array.from({ length: 1001 }, (_, i) => ({ localId: 'uid-' + i }));
+  assert.throws(() => validateAuthImportPayload(users), /multi-batch/);
+});
+
+test('Auth import record mapping preserves provider data, custom claims and metadata', () => {
+  const [record] = buildAuthImportRecords([{
+    localId: 'uid-1', email: 'synthetic@example.invalid', emailVerified: true,
+    displayName: 'Synthetic', photoUrl: 'https://example.invalid/avatar.png',
+    providerUserInfo: [{ rawId: 'google-uid', providerId: 'google.com', email: 'synthetic@example.invalid' }],
+    customAttributes: '{"role":"teacher"}', createdAt: '1700000000000', lastSignedInAt: '1700000001000',
+    passwordHash: Buffer.from('hash').toString('base64'), salt: Buffer.from('salt').toString('base64')
+  }]);
+  assert.equal(record.uid, 'uid-1');
+  assert.equal(record.photoURL, 'https://example.invalid/avatar.png');
+  assert.equal(record.providerData[0].uid, 'google-uid');
+  assert.deepEqual(record.customClaims, { role: 'teacher' });
+  assert.equal(record.passwordHash.toString(), 'hash');
+  assert.equal(record.passwordSalt.toString(), 'salt');
+  assert.equal(record.metadata.creationTime, '1700000000000');
+});
