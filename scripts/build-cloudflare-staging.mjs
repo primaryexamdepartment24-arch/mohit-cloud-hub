@@ -101,9 +101,9 @@ let stagedHtml = sourceHtml.replace(
   }
 );
 stagedHtml = stagedHtml
-  .replace(/(const\\s+DRIVE_OAUTH_CLIENT_ID\\s*=\\s*)([\"'])([^\"'\\r\\n]+)(\\2\\s*;)/, (_m, prefix, quote) => prefix + quote + stagingConfig.googleOAuthClientId + quote + ';')
-  .replace(/(const\\s+ADMIN_UID\\s*=\\s*)([\"'])([^\"'\\r\\n]+)(\\2\\s*;)/, (_m, prefix, quote) => prefix + quote + stagingConfig.adminUid + quote + ';')
-  .replace(/(\\.setDeveloperKey\\(\\s*)([\"'])([^\"'\\r\\n]+)(\\2\\s*\\))/, (_m, prefix, quote) => prefix + quote + stagingConfig.googlePickerApiKey + quote + ')');
+  .replace(/(const\s+DRIVE_OAUTH_CLIENT_ID\s*=\s*)(["'])([^"'\r\n]+)(\2\s*;)/, (_m, prefix, quote) => prefix + quote + stagingConfig.googleOAuthClientId + quote + ';')
+  .replace(/(const\s+ADMIN_UID\s*=\s*)(["'])([^"'\r\n]+)(\2\s*;)/, (_m, prefix, quote) => prefix + quote + stagingConfig.adminUid + quote + ';')
+  .replace(/(\.setDeveloperKey\(\s*)(["'])([^"'\r\n]+)(\2\s*\))/, (_m, prefix, quote) => prefix + quote + stagingConfig.googlePickerApiKey + quote + ')');
 if (stagedHtml === sourceHtml ||
     Object.values(stagingConfig).some(value => !stagedHtml.includes(value)) ||
     stagedHtml.includes(sourceOAuthClientId) || stagedHtml.includes(sourcePickerApiKey) || stagedHtml.includes(sourceAdminUid)) {
