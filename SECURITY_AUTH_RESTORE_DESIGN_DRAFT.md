@@ -95,12 +95,15 @@ This document is a design checkpoint only. Implementation must be added on a sep
 
 ## Export-format fidelity boundary (independent audit finding)
 
-The current exporter invokes the Firebase CLI `auth:export --format=json`; it does not use a custom Admin SDK serializer. Firebase's documented CLI JSON schema includes UID, email, email verification, password hash/salt, display name, photo URL, creation/last-sign-in timestamps, phone number, and provider-user information. The documented schema does not define MFA enrollment data or tenant IDs. The Admin SDK import record supports `multiFactor` and `tenantId`, but this runner does not map or verify those fields. Therefore this workflow must not be described as a full-fidelity export/restore for projects that use MFA or Identity Platform tenants.
+The exporter pins Firebase CLI `firebase-tools@15.39.0`. Inspection of that exact release's `src/accountExporter.ts` shows its JSON allowlist includes `disabled`, `customAttributes`, and `mfaInfo`, in addition to UID, email, verification, SCRYPT password hash/salt, profile fields, timestamps, phone number, and provider-user information. The restore mapper preserves `disabled` and parses `customAttributes` into Admin SDK custom claims. The exporter filters provider records to its supported provider-ID allowlist.
 
-The runner can map `disabled` and `customAttributes` only if those properties are present in the encrypted JSON, but the documented Firebase CLI JSON schema does not list them. The current exporter does not independently fetch these fields through the Admin SDK. Consequently, preservation of disabled-account state and custom claims is not established by the current CLI export path, even though the restore mapper can consume those optional properties if present. Before accepting this workflow for any project that relies on these fields, implement a separately audited exporter and round-trip tests, or explicitly document and accept the omission. Do not infer preservation from the restore-side mapper alone.
+The current restore mapper does not convert CLI `mfaInfo` into the Admin SDK `multiFactor.enrolledFactors` shape. The runner now fails closed if a non-empty `mfaInfo` array is present, rather than silently restoring an account without its enrolled second factors. MFA-capable backups therefore require a future separately reviewed mapping and round-trip test before they can be restored by this runner.
 
-This limitation is separate from password compatibility: Firebase CLI exports password material only for SCRYPT-hashed accounts; other password algorithms are exported with empty hash/salt fields. A successful account import therefore does not prove every user can sign in with their original password. End-user sign-in checks remain mandatory in an isolated synthetic integration test.
+The inspected Firebase CLI 15.39.0 JSON export allowlist does not include `tenantId`; this workflow is not full-fidelity for Identity Platform multi-tenant projects. Do not use it for tenant-scoped accounts without a separately designed and verified tenant-aware exporter/importer.
 
-Audit references (official Firebase documentation):
-- CLI JSON export schema and SCRYPT export limitation: https://firebase.google.com/docs/auth/import-export-users-cli
-- Admin SDK import record fields, including `multiFactor` and `tenantId`: https://firebase.google.com/docs/reference/admin/node/firebase-admin.auth.userimportrecord
+This limitation is separate from password compatibility: Firebase CLI exports password material only for SCRYPT-hashed accounts; other password algorithms are exported with empty hash/salt fields. A successful account import therefore does not prove every user can sign in with their original password. End-user password and Google/provider sign-in checks remain mandatory in an isolated synthetic integration test.
+
+Audit references:
+- Exact pinned Firebase CLI 15.39.0 exporter source: https://github.com/firebase/firebase-tools/blob/v15.39.0/src/accountExporter.ts
+- Firebase CLI export documentation and SCRYPT limitation: https://firebase.google.com/docs/auth/import-export-users-cli
+- Admin SDK import record fields: https://firebase.google.com/docs/reference/admin/node/firebase-admin.auth.userimportrecord
