@@ -130,3 +130,15 @@ test("bootstrapped Admin still needs their own database permission for private r
   });
   await assertSucceeds(getDoc(recordRef));
 });
+
+test("staging rules are isolated from the Production Admin UID and protect bootstrap", () => {
+  const rules = fs.readFileSync(new URL("../firestore.staging.rules", import.meta.url), "utf8");
+  assert.equal(rules.includes("mOg50zvwuFSDOldEtBM8AtwNhdB3"), false);
+  assert.ok(rules.includes("match /_staging_config/{configId}"));
+  assert.ok(rules.includes("allow read, write: if false;"));
+  for (const collectionName of [
+    "accessRequests", "databaseAccess", "userStorage", "driveConnections",
+    "communitySettings", "communitySharedFiles", "publicChat",
+    "publicChatMessages", "samadhanAnnouncements"
+  ]) assert.ok(rules.includes("match /" + collectionName + "/"));
+});
