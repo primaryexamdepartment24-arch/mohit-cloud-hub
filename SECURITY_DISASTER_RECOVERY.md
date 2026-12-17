@@ -155,7 +155,27 @@ Recommended backup controls to configure in Google Cloud/Firebase:
 
 Firestore exports are not a substitute for Google Drive file backups. Drive file bytes must be backed up using a separately authorized Drive process. Authentication users, OAuth settings, secrets and GitHub configuration also need separate recovery procedures.
 
-## 8. Secrets and account recovery checklist (keep private)
+## 8. Cloudflare staging build: required isolated configuration
+
+The staging build must not reuse production Firebase or Google integration settings. The current branch-only build requires nine owner-supplied values before it will create `dist/`:
+
+- `KVS_STAGING_FIREBASE_API_KEY`
+- `KVS_STAGING_FIREBASE_AUTH_DOMAIN`
+- `KVS_STAGING_FIREBASE_PROJECT_ID`
+- `KVS_STAGING_FIREBASE_STORAGE_BUCKET`
+- `KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID`
+- `KVS_STAGING_FIREBASE_APP_ID`
+- `KVS_STAGING_GOOGLE_OAUTH_CLIENT_ID`
+- `KVS_STAGING_GOOGLE_PICKER_API_KEY`
+- `KVS_STAGING_ADMIN_UID`
+
+The first six must come from a dedicated staging Firebase web app. The OAuth client ID and Picker API key must belong to a staging Google Cloud configuration with only the required APIs, exact authorized origins, and appropriate HTTP-referrer/API restrictions. The staging Admin UID must belong to the intended administrator identity in the staging Firebase Auth project. Do not copy production values into staging.
+
+CI uses synthetic placeholders only. Those placeholders do not establish a real Firebase project, OAuth consent configuration, API restriction, authorized domain, or working Drive Picker. Owner-side Cloudflare Pages environment variables and Preview testing remain mandatory.
+
+The build replaces the Firebase web config, Google OAuth client ID, Picker developer key, and Admin UID in the generated staging HTML. It does not change the source `index.html` or production deployment. Browser-delivered configuration values are public identifiers, not secrets; API keys must still be restricted. Never put service-account keys, OAuth client secrets, Drive access tokens, or encryption keys in frontend code or build variables exposed to the browser.
+
+## 9. Secrets and account recovery checklist (keep private)
 
 Do not put actual values in this file. Keep the following in a secure password manager / organization vault and share only through the official console:
 
@@ -171,7 +191,7 @@ Do not put actual values in this file. Keep the following in a secure password m
 
 If a secret is exposed: revoke/rotate it first, inspect audit logs, then update dependent services. Do not paste it into ChatGPT or commit it.
 
-## 9. Recovery order after a major incident
+## 10. Recovery order after a major incident
 
 1. Secure owner accounts and revoke compromised sessions/keys.
 2. Restore GitHub repository source from a reviewed commit/backup.
@@ -184,7 +204,7 @@ If a secret is exposed: revoke/rotate it first, inspect audit logs, then update 
 9. Confirm logs, monitoring, backup schedule and restore drill.
 10. Record the incident, actions, source commit and data export used.
 
-## 10. Post-restore verification checklist
+## 11. Post-restore verification checklist
 
 - [ ] Live URL loads without JavaScript syntax/runtime error.
 - [ ] GitHub Pages deployment corresponds to the intended commit.
