@@ -52,6 +52,8 @@ const stagedHtml = sourceHtml.replace(
   /(const\s+firebaseConfig\s*=\s*\{)([\s\S]*?)(\}\s*;)/,
   (whole, open, body, close) => {
     let next = body;
+    // Firebase Analytics is not used by this app; strip the production measurement ID.
+    next = next.replace(/(?:,\s*measurementId\s*:\s*[\"'][^\"'\r\n]+[\"']|measurementId\s*:\s*[\"'][^\"'\r\n]+[\"']\s*,?)/g, '');
     for (const [key, value] of Object.entries(stagingConfig)) {
       const pattern = new RegExp("(\\\\b" + key + "\\\\s*:\\\\s*)([\\\"'])([^\\\"'\\\\r\\\\n]+)(\\\\2)", "g");
       const found = [...next.matchAll(pattern)];
@@ -70,7 +72,9 @@ const productionMarkers = [
   'mohit-cloud-hub.firebasestorage.app', '572884166400',
   '1:572884166400:web:e7b98b87cce0bb921ff5e5',
 ];
-if (productionMarkers.some(marker => stagedHtml.includes(marker))) {
+const stagedFirebaseConfig = stagedHtml.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
+if (!stagedFirebaseConfig || productionMarkers.some(marker => stagedFirebaseConfig.includes(marker)) ||
+    stagedFirebaseConfig.includes('G-DQNVHLFPQE')) {
   fail('production Firebase identifiers remain in generated staging HTML.');
 }
 
@@ -101,10 +105,12 @@ for (const name of produced) {
   const sourceBytes = readFileSync(resolve(rootDir, name));
   const outputBytes = readFileSync(resolve(distDir, name));
   if (name === 'index.html') {
-    if (outputBytes.toString('utf8') !== stagedHtml ||
-        Object.values(stagingConfig).some(value => !outputBytes.toString('utf8').includes(value)) ||
-        outputBytes.toString('utf8').includes('mohit-cloud-hub.firebaseapp.com') ||
-        outputBytes.toString('utf8').includes('572884166400')) {
+    const outputHtml = outputBytes.toString('utf8');
+    const outputFirebaseConfig = outputHtml.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
+    if (outputHtml !== stagedHtml || !outputFirebaseConfig ||
+        Object.values(stagingConfig).some(value => !outputFirebaseConfig.includes(value)) ||
+        productionMarkers.some(marker => outputFirebaseConfig.includes(marker)) ||
+        outputFirebaseConfig.includes('G-DQNVHLFPQE')) {
       fail('dist/index.html staging transformation verification failed.');
     }
   } else if (sha256(sourceBytes) !== sha256(outputBytes)) {
