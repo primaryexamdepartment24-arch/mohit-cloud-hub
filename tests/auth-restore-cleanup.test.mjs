@@ -42,3 +42,24 @@ test('cleanup reports app deletion failure without leaking secrets or masking cl
   assert.match(messages[0], /do not retry automatically/);
   assert.doesNotMatch(messages[0], /synthetic-key|synthetic cleanup failure/);
 });
+
+test('one unexpected buffer cleanup failure does not block other buffers or Admin app deletion', async () => {
+  const passwordSalt = Buffer.from('synthetic-salt');
+  const scryptKey = Buffer.from('synthetic-scrypt-key');
+  const messages = [];
+  let deleted = false;
+  const badBuffer = { fill() { throw new Error('synthetic buffer failure'); } };
+
+  await cleanupAuthRestoreResources({
+    records: [{ passwordHash: badBuffer, passwordSalt }],
+    hash: { key: scryptKey, saltSeparator: Buffer.alloc(0) },
+    app: { async delete() { deleted = true; } },
+    logger: { log() {}, error(message) { messages.push(message); } }
+  });
+
+  assert.equal(passwordSalt.every(byte => byte === 0), true);
+  assert.equal(scryptKey.every(byte => byte === 0), true);
+  assert.equal(deleted, true);
+  assert.equal(messages.length, 1);
+  assert.doesNotMatch(messages[0], /synthetic buffer failure/);
+});
