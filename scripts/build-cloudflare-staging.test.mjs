@@ -55,7 +55,7 @@ function fixture() {
     Object.entries(production).filter(([k]) => ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId'].includes(k)).map(([k,v]) => k + ': "' + v + '"').join(', ') +
     ' };\nconst DRIVE_OAUTH_CLIENT_ID = "' + production.googleOAuthClientId + '";\nconst ADMIN_UID = "' + production.adminUid + '";\nwindow.google.picker.PickerBuilder().setDeveloperKey("' + production.googlePickerApiKey + '");</script>';
   writeFileSync(join(root, 'index.html'), html);
-  for (const name of assets.slice(1)) writeFileSync(join(root, name), Buffer.from('fixture:' + name));
+  for (const name of assets.slice(1)) writeFileSync(join(root, name), Buffer.from(name === 'sw.js' ? 'const CACHE_PREFIX = "mohit-cloud-hub-";\\nconst CACHE_NAME = "mohit-cloud-hub-v1-cache-scope";' : 'fixture:' + name));
   return { root, html };
 }
 function run(root, config = staging) {
@@ -134,8 +134,16 @@ test('source index.html remains completely unchanged', () => {
   try { assert.equal(run(f.root).status, 0); assert.deepEqual(readFileSync(join(f.root, 'index.html')), Buffer.from(f.html)); }
   finally { cleanup(f.root); }
 });
-test('other seven whitelisted assets are byte-identical', () => {
+test('six unchanged assets remain byte-identical and Service Worker cache namespace is staging-only', () => {
   const f = fixture();
-  try { assert.equal(run(f.root).status, 0); for (const name of assets.slice(1)) assert.equal(sha256(readFileSync(join(f.root, name))), sha256(readFileSync(join(f.root, 'dist', name))), name); }
+  try {
+    assert.equal(run(f.root).status, 0);
+    for (const name of assets.filter(name => !['index.html','sw.js'].includes(name))) {
+      assert.equal(sha256(readFileSync(join(f.root, name))), sha256(readFileSync(join(f.root, 'dist', name))), name);
+    }
+    const sw = readFileSync(join(f.root, 'dist', 'sw.js'), 'utf8');
+    assert.ok(sw.includes('kvs-samadhan-staging-'));
+    assert.equal(sw.includes('mohit-cloud-hub'), false);
+  }
   finally { cleanup(f.root); }
 });
