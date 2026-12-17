@@ -93,7 +93,7 @@ function toFirebaseIsoTimestamp(value, fieldName) {
   return date.toISOString();
 }
 
-export function buildAuthImportRecords(users) {
+export function buildAuthImportRecords(users, { decodeBase64 = value => Buffer.from(value, 'base64') } = {}) {
   // Complete all fallible metadata/claims mapping before allocating password buffers.
   const records = users.map(user => {
     const record = {
@@ -123,15 +123,31 @@ export function buildAuthImportRecords(users) {
     return record;
   });
 
-  // Allocate sensitive hash/salt buffers only after every record has mapped successfully.
-  for (let index = 0; index < users.length; index++) {
-    const user = users[index];
-    if (typeof user.passwordHash === 'string' && user.passwordHash.length > 0) {
-      records[index].passwordHash = Buffer.from(user.passwordHash, 'base64');
-      records[index].passwordSalt = Buffer.from(user.salt, 'base64');
+  // Track every sensitive allocation immediately. If any later allocation fails,
+  // zero all buffers already created and remove their references before rethrowing.
+  const sensitiveBuffers = [];
+  try {
+    for (let index = 0; index < users.length; index++) {
+      const user = users[index];
+      if (typeof user.passwordHash === 'string' && user.passwordHash.length > 0) {
+        const passwordHash = decodeBase64(user.passwordHash);
+        sensitiveBuffers.push(passwordHash);
+        records[index].passwordHash = passwordHash;
+
+        const passwordSalt = decodeBase64(user.salt);
+        sensitiveBuffers.push(passwordSalt);
+        records[index].passwordSalt = passwordSalt;
+      }
     }
+    return records;
+  } catch (error) {
+    for (const buffer of sensitiveBuffers) buffer.fill(0);
+    for (const record of records) {
+      delete record.passwordHash;
+      delete record.passwordSalt;
+    }
+    throw error;
   }
-  return records;
 }
 
 function normalizedProviderData(providers = []) {
