@@ -107,8 +107,7 @@ test('runner paginates target directory and imports exactly once after two empty
   const fake = fakeLifecycle({
     pages: [
       { users: [], pageToken: 'page-2' }, { users: [] },
-      { users: [] }, { users: [] },
-      { users: [{ uid: 'synthetic-user-1' }] }
+      { users: [] }, { users: [{ uid: 'synthetic-user-1' }] }
     ],
     afterUsers: [{ uid: 'synthetic-user-1' }]
   });
