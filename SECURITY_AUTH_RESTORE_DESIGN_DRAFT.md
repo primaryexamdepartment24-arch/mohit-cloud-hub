@@ -26,15 +26,23 @@ Scope: isolated non-production Firebase Auth recovery for KVS Samadhan.
 11. Auth restore is independent of Firestore restore. Document the required order and consistency checks; do not imply that restoring one restores the other.
 12. Keep the current encrypted backup format backward compatible. Do not change existing backup bundles or encryption formats as part of this feature.
 
+## SDK behavior that materially affects safety
+
+The Firebase Admin SDK documentation explicitly states that `importUsers()` does not check UID/email/phone duplication and replaces an existing user when the UID collides. It accepts at most 1000 users per call and may partially succeed, returning per-user errors. Therefore:
+- The implementation must reject more than 1000 users rather than split into automatic batches.
+- A preflight empty-directory check is necessary but is not an atomic lock. It cannot by itself prevent a concurrent account creation between the check and import.
+- Before any live restore, the target project must be operationally isolated: no deployed client/app, no public sign-up path, no other operator/service account able to create users, and a single controlled restore operator. If this isolation cannot be demonstrated, do not import.
+- Any per-user import error or uncertain request outcome means stop; never retry automatically.
+
 ## Proposed restore workflow
 
 1. Validate command mode and explicit target configuration.
 2. Validate/decrypt the Auth bundle locally and validate every record.
 3. Validate required SCRYPT import configuration without printing it.
 4. Dry-run: report source ID, target ID, user count, and `writesPerformed: false`; exit without credentials or network.
-5. Live non-production run: initialize Admin SDK explicitly against the configured target; verify resolved project ID; fully paginate target Auth users and require an empty directory.
+5. Live non-production run: initialize Admin SDK explicitly against the configured target; verify resolved project ID; fully paginate target Auth users and require an empty directory. The project must also meet the operational isolation conditions above.
 6. Re-check all safety gates immediately before import.
-7. Invoke Firebase Auth import using the verified export data and exact SCRYPT parameters, or use an Admin SDK import path only if it is proven to preserve all supported user fields and password hashes. The selected method must be covered by integration tests before release.
+7. Invoke Firebase Admin SDK `importUsers()` once (maximum 1000 users) using the verified export data and exact SCRYPT parameters where password hashes are present. Map and test UID, provider data, custom claims, metadata, and profile fields. Do not split into multiple batches.
 8. Post-import: fully paginate target users; compare counts and a privacy-preserving, local-only canonical integrity comparison against the validated source export. Never print identifiers or hashes.
 9. On mismatch or partial failure, stop. Do not retry automatically; preserve the bundle and logs and isolate the target for investigation.
 
