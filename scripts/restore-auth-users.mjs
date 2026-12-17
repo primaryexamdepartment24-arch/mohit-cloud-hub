@@ -98,9 +98,7 @@ async function main() {
   const hash = payload.hasPasswordHashes ? readScryptConfig(process.env) : undefined;
   const records = buildAuthImportRecords(payload.users);
   let app;
-  let records;
   try {
-    records = buildAuthImportRecords(payload.users);
     const { applicationDefault, initializeApp } = await import('firebase-admin/app');
     const { getAuth } = await import('firebase-admin/auth');
     app = initializeApp({ credential: applicationDefault(), projectId: targetProjectId, name: 'kvs-samadhan-auth-restore' });
