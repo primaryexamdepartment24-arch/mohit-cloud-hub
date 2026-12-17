@@ -34,17 +34,27 @@ The Firebase Admin SDK documentation explicitly states that `importUsers()` does
 - Before any live restore, the target project must be operationally isolated: no deployed client/app, no public sign-up path, no other operator/service account able to create users, and a single controlled restore operator. If this isolation cannot be demonstrated, do not import.
 - Any per-user import error or uncertain request outcome means stop; never retry automatically.
 
-## Implemented runner gates (draft; not yet live-validated)\n\n- Encrypted Auth bundle validation, manifest HMAC, encrypted/plaintext hashes, JSON parsing, user-count checks, and record validation occur before Firebase Admin SDK is dynamically loaded.\n- Dry-run does not load Firebase credentials, initialize the SDK, make network calls, or write data.\n- Live mode requires the exact restore confirmation, a second confirmation matching the exact target project ID, and separate operational-isolation and sole-operator confirmations.\n- The runner dynamically initializes Firebase Admin against the explicitly configured target, verifies the configured project ID, paginates the entire Auth directory, and requires it to be empty. It repeats the empty-directory check immediately before one `importUsers()` call.\n- More than 1000 users are rejected; no batches or automatic retries are used. Partial import errors cause a stop.\n- If password hashes are present, explicit Firebase SCRYPT key, salt separator, rounds, and memory cost must be supplied through protected environment variables. The runner never prints them and clears in-memory buffers after use.\n- Post-import verification currently checks total count and exact UID set only. It does not yet prove password sign-in, provider sign-in, or every profile/claims field. These require isolated integration checks before acceptance.\n- Empty-directory preflight is not atomic. The operational isolation confirmations are a necessary human attestation, not a technical lock against concurrent account creation.\n\n## Proposed restore workflow
+## Implemented runner gates (draft; not yet live-validated)
 
-1. Validate command mode and explicit target configuration.
-2. Validate/decrypt the Auth bundle locally and validate every record.
-3. Validate required SCRYPT import configuration without printing it.
-4. Dry-run: report source ID, target ID, user count, and `writesPerformed: false`; exit without credentials or network.
-5. Live non-production run: initialize Admin SDK explicitly against the configured target; verify resolved project ID; fully paginate target Auth users and require an empty directory. The project must also meet the operational isolation conditions above.
-6. Re-check all safety gates immediately before import.
-7. Invoke Firebase Admin SDK `importUsers()` once (maximum 1000 users) using the verified export data and exact SCRYPT parameters where password hashes are present. Map and test UID, provider data, custom claims, metadata, and profile fields. Do not split into multiple batches.
-8. Post-import: fully paginate target users; compare counts and a privacy-preserving, local-only canonical integrity comparison against the validated source export. Never print identifiers or hashes.
-9. On mismatch or partial failure, stop. Do not retry automatically; preserve the bundle and logs and isolate the target for investigation.
+- Encrypted Auth bundle validation, manifest HMAC, encrypted/plaintext hashes, JSON parsing, user-count checks, and record validation occur before Firebase Admin SDK is dynamically loaded.
+- Empty exports and exports over 1000 users are rejected. Password hash and salt must be paired and valid standard Base64.
+- Dry-run does not load Firebase credentials, initialize the SDK, make network calls, or write data.
+- Live mode requires the exact restore confirmation, a second confirmation matching the exact target project ID, and separate operational-isolation and sole-operator confirmations.
+- The runner dynamically initializes Firebase Admin against the explicitly configured target, verifies the configured project ID, paginates the entire Auth directory, and requires it to be empty. It repeats the empty-directory check immediately before one `importUsers()` call.
+- No batches or automatic retries are used. Partial import errors cause a stop.
+- If password hashes are present, explicit Firebase SCRYPT key, salt separator, rounds, and memory cost must be supplied through protected environment variables. The runner never prints them and clears in-memory buffers after use.
+- Post-import verification currently checks total count and exact UID set only. It does not yet prove password sign-in, provider sign-in, or every profile/claims field. These require isolated integration checks before acceptance.
+- Empty-directory preflight is not atomic. The operational isolation confirmations are a necessary human attestation, not a technical lock against concurrent account creation.
+
+## Current restore workflow
+
+1. Validate/decrypt the Auth bundle and all user records locally before loading Firebase Admin SDK.
+2. Dry-run reports source ID, target ID, user count, and `writesPerformed: false`; it exits without credentials or network access.
+3. Live mode requires exact target-specific approval and operational isolation attestations.
+4. Initialize Admin SDK against the explicit non-production target; fully paginate and require an empty Auth directory; repeat the check immediately before the single import.
+5. Import at most 1000 records once. Never batch or retry automatically.
+6. Fully paginate after import and compare total count and exact UID set.
+7. On partial failure, timeout, or mismatch, stop and isolate the target for manual investigation. Do not retry.
 
 ## Required automated tests before implementation is accepted
 
