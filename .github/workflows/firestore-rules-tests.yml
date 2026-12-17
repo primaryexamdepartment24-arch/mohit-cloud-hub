@@ -6,6 +6,7 @@ on:
     branches:
       - security-hardening
       - security/firestore-hardening-2026-12
+      - audit/staging-isolation-and-recovery-docs-2026-12-17
   pull_request:
     branches:
       - main
