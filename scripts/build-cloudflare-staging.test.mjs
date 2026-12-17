@@ -51,7 +51,7 @@ function fixture() {
   mkdirSync(join(root, 'scripts'));
   cpSync(buildScript, join(root, 'scripts', 'build-cloudflare-staging.mjs'));
   writeFileSync(join(root, 'backup-v2-constants.js'), 'globalThis.KVS_SAMADHAN_BACKUP_V2 = {};');
-  const html = '<!doctype html><script>const firebaseConfig = { ' +
+  const html = '<!doctype html><a href="https://primaryexamdepartment24-arch.github.io/mohit-cloud-hub/">production app</a><script>const firebaseConfig = { ' +
     Object.entries(production).filter(([k]) => ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId','measurementId'].includes(k)).map(([k,v]) => k + ': "' + v + '"').join(', ') +
     ' };\nconst DRIVE_OAUTH_CLIENT_ID = "' + production.googleOAuthClientId + '";\nconst ADMIN_UID = "' + production.adminUid + '";\nwindow.google.picker.PickerBuilder().setDeveloperKey("' + production.googlePickerApiKey + '");</script>';
   writeFileSync(join(root, 'index.html'), html);
@@ -121,6 +121,8 @@ test('generated dist/index.html contains all staging config and no production id
     assert.ok(output.includes(staging.googleOAuthClientId));
     assert.ok(output.includes(staging.googlePickerApiKey));
     assert.ok(output.includes(staging.adminUid));
+    assert.ok(output.includes('https://kvs-samadhan-staging.pages.dev/'));
+    assert.equal(output.includes('https://primaryexamdepartment24-arch.github.io/mohit-cloud-hub/'), false);
     assert.equal(output.includes(production.googleOAuthClientId), false);
     assert.equal(output.includes(production.googlePickerApiKey), false);
     assert.equal(output.includes(production.adminUid), false);
