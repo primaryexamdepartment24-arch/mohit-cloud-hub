@@ -41,6 +41,10 @@ export function validateAuthImportPayload(parsed) {
     }
     if (seenUids.has(user.localId)) throw new Error('[AUTH_RESTORE] Duplicate UID in backup.');
     seenUids.add(user.localId);
+    if (user.displayName !== undefined && typeof user.displayName !== 'string') throw new Error('[AUTH_RESTORE] Invalid displayName field.');
+    if (user.photoUrl !== undefined && typeof user.photoUrl !== 'string') throw new Error('[AUTH_RESTORE] Invalid photoUrl field.');
+    if (user.passwordHash !== undefined && typeof user.passwordHash !== 'string') throw new Error('[AUTH_RESTORE] Invalid passwordHash field.');
+    if (user.salt !== undefined && typeof user.salt !== 'string') throw new Error('[AUTH_RESTORE] Invalid password salt field.');
     if (user.emailVerified !== undefined && typeof user.emailVerified !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid emailVerified field.');
     if (user.disabled !== undefined && typeof user.disabled !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid disabled field.');
     if (user.email !== undefined && user.email !== null) {
@@ -63,7 +67,8 @@ export function validateAuthImportPayload(parsed) {
     if (user.providerUserInfo !== undefined && (!Array.isArray(user.providerUserInfo) ||
         user.providerUserInfo.some(provider => !provider || typeof provider !== 'object' || Array.isArray(provider) ||
           typeof provider.rawId !== 'string' || !provider.rawId.trim() ||
-          typeof provider.providerId !== 'string' || !provider.providerId.trim()))) {
+          typeof provider.providerId !== 'string' || !provider.providerId.trim() ||
+          ['email', 'displayName', 'photoUrl', 'phoneNumber'].some(field => provider[field] !== undefined && typeof provider[field] !== 'string')))) {
       throw new Error('[AUTH_RESTORE] Invalid provider metadata.');
     }
     if (user.customAttributes !== undefined && user.customAttributes !== '') {
