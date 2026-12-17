@@ -120,14 +120,14 @@ export function buildAuthImportRecords(users) {
 }
 
 function normalizedProviderData(providers = []) {
-  return providers.map(provider => ({
+  return providers.map(provider => Object.fromEntries(Object.entries({
     uid: provider.uid,
     providerId: provider.providerId,
     email: provider.email,
     displayName: provider.displayName,
     photoURL: provider.photoURL,
     phoneNumber: provider.phoneNumber
-  })).sort((a, b) => String(a.providerId).localeCompare(String(b.providerId)) || String(a.uid).localeCompare(String(b.uid)));
+  }).filter(([, value]) => value !== undefined))).sort((a, b) => String(a.providerId).localeCompare(String(b.providerId)) || String(a.uid).localeCompare(String(b.uid)));
 }
 
 export function verifyImportedAuthUsers(expectedRecords, actualUsers) {
