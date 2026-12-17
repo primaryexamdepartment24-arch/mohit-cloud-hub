@@ -26,6 +26,9 @@ const stagingConfig = {
   storageBucket: process.env.KVS_STAGING_FIREBASE_STORAGE_BUCKET?.trim(),
   messagingSenderId: process.env.KVS_STAGING_FIREBASE_MESSAGING_SENDER_ID?.trim(),
   appId: process.env.KVS_STAGING_FIREBASE_APP_ID?.trim(),
+  googleOAuthClientId: process.env.KVS_STAGING_GOOGLE_OAUTH_CLIENT_ID?.trim(),
+  googlePickerApiKey: process.env.KVS_STAGING_GOOGLE_PICKER_API_KEY?.trim(),
+  adminUid: process.env.KVS_STAGING_ADMIN_UID?.trim(),
 };
 const required = Object.entries(stagingConfig);
 if (required.some(([, value]) => !value)) {
@@ -38,6 +41,11 @@ if (!/^AIza[0-9A-Za-z_-]{35}$/.test(stagingConfig.apiKey) ||
     !/^\d{8,15}$/.test(stagingConfig.messagingSenderId) ||
     !new RegExp('^1:' + stagingConfig.messagingSenderId + ':web:[0-9a-f]+$', 'i').test(stagingConfig.appId)) {
   fail('one or more staging Firebase config values have an invalid format.');
+}
+if (!/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/.test(stagingConfig.googleOAuthClientId) ||
+    !/^AIza[0-9A-Za-z_-]{35}$/.test(stagingConfig.googlePickerApiKey) ||
+    !/^[A-Za-z0-9_-]{1,128}$/.test(stagingConfig.adminUid)) {
+  fail('staging Google OAuth client, Picker API key, or Admin UID has an invalid format.');
 }
 if (stagingConfig.projectId === 'mohit-cloud-hub' ||
     stagingConfig.authDomain === 'mohit-cloud-hub.firebaseapp.com' ||
@@ -63,7 +71,21 @@ if (!sourceFirebaseConfig || sourceApiKeys.length !== 1 ||
     stagingConfig.apiKey === sourceApiKeys[0][2]) {
   fail('source Firebase apiKey is missing/invalid or staging apiKey matches production.');
 }
-const stagedHtml = sourceHtml.replace(
+const sourceOAuthClientMatches = [...sourceHtml.matchAll(/const\s+DRIVE_OAUTH_CLIENT_ID\s*=\s*(["'])([^"'\r\n]+)\1\s*;/g)];
+const sourceAdminUidMatches = [...sourceHtml.matchAll(/const\s+ADMIN_UID\s*=\s*(["'])([^"'\r\n]+)\1\s*;/g)];
+const sourcePickerKeyMatches = [...sourceHtml.matchAll(/\.setDeveloperKey\(\s*(["'])([^"'\r\n]+)\1\s*\)/g)];
+if (sourceOAuthClientMatches.length !== 1 || sourceAdminUidMatches.length !== 1 || sourcePickerKeyMatches.length !== 1) {
+  fail('could not identify exactly one Google OAuth client, Admin UID, and Picker API key in source.');
+}
+const sourceOAuthClientId = sourceOAuthClientMatches[0][2];
+const sourceAdminUid = sourceAdminUidMatches[0][2];
+const sourcePickerApiKey = sourcePickerKeyMatches[0][2];
+if (stagingConfig.googleOAuthClientId === sourceOAuthClientId ||
+    stagingConfig.googlePickerApiKey === sourcePickerApiKey ||
+    stagingConfig.adminUid === sourceAdminUid) {
+  fail('staging Google OAuth, Picker API key, and Admin UID must be separate from production.');
+}
+let stagedHtml = sourceHtml.replace(
   /(const\s+firebaseConfig\s*=\s*\{)([\s\S]*?)(\}\s*;)/,
   (whole, open, body, close) => {
     let next = body;
@@ -78,9 +100,14 @@ const stagedHtml = sourceHtml.replace(
     return open + next + close;
   }
 );
+stagedHtml = stagedHtml
+  .replace(/(const\\s+DRIVE_OAUTH_CLIENT_ID\\s*=\\s*)([\"'])([^\"'\\r\\n]+)(\\2\\s*;)/, (_m, prefix, quote) => prefix + quote + stagingConfig.googleOAuthClientId + quote + ';')
+  .replace(/(const\\s+ADMIN_UID\\s*=\\s*)([\"'])([^\"'\\r\\n]+)(\\2\\s*;)/, (_m, prefix, quote) => prefix + quote + stagingConfig.adminUid + quote + ';')
+  .replace(/(\\.setDeveloperKey\\(\\s*)([\"'])([^\"'\\r\\n]+)(\\2\\s*\\))/, (_m, prefix, quote) => prefix + quote + stagingConfig.googlePickerApiKey + quote + ')');
 if (stagedHtml === sourceHtml ||
-    Object.values(stagingConfig).some(value => !stagedHtml.includes(value))) {
-  fail('staging Firebase config substitution verification failed.');
+    Object.values(stagingConfig).some(value => !stagedHtml.includes(value)) ||
+    stagedHtml.includes(sourceOAuthClientId) || stagedHtml.includes(sourcePickerApiKey) || stagedHtml.includes(sourceAdminUid)) {
+  fail('staging Firebase/Google OAuth/Picker/Admin configuration substitution verification failed.');
 }
 const productionMarkers = [
   'mohit-cloud-hub.firebaseapp.com', 'projectId: "mohit-cloud-hub"',
@@ -123,7 +150,9 @@ for (const name of produced) {
     const outputHtml = outputBytes.toString('utf8');
     const outputFirebaseConfig = outputHtml.match(/const\s+firebaseConfig\s*=\s*\{[\s\S]*?\}\s*;/)?.[0] ?? '';
     if (outputHtml !== stagedHtml || !outputFirebaseConfig ||
-        Object.values(stagingConfig).some(value => !outputFirebaseConfig.includes(value)) ||
+        Object.entries(stagingConfig).filter(([key]) => ['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId'].includes(key)).some(([, value]) => !outputFirebaseConfig.includes(value)) ||
+        !outputHtml.includes(stagingConfig.googleOAuthClientId) || !outputHtml.includes(stagingConfig.googlePickerApiKey) || !outputHtml.includes(stagingConfig.adminUid) ||
+        outputHtml.includes(sourceOAuthClientId) || outputHtml.includes(sourcePickerApiKey) || outputHtml.includes(sourceAdminUid) ||
         productionMarkers.some(marker => outputFirebaseConfig.includes(marker)) ||
         outputFirebaseConfig.includes('G-DQNVHLFPQE')) {
       fail('dist/index.html staging transformation verification failed.');
@@ -133,4 +162,4 @@ for (const name of produced) {
   }
   console.log(`  - ${name} (${statSync(resolve(distDir, name)).size} bytes)`);
 }
-console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; complete isolated staging Firebase config injected; seven assets SHA-256 identical.`);
+console.log(`[build-cloudflare-staging] PASS: exactly ${produced.length} whitelisted files; staging Firebase, Google OAuth, Picker key, and Admin UID injected; seven assets SHA-256 identical.`);
