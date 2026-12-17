@@ -62,5 +62,17 @@ test('Auth import record mapping preserves provider data, custom claims and meta
   assert.deepEqual(record.customClaims, { role: 'teacher' });
   assert.equal(record.passwordHash.toString(), 'hash');
   assert.equal(record.passwordSalt.toString(), 'salt');
-  assert.equal(record.metadata.creationTime, '1700000000000');
+  assert.equal(record.metadata.creationTime, '2023-11-14T22:13:20.000Z');
+});
+
+test('Auth payload rejects malformed provider records and non-boolean flags', () => {
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', providerUserInfo: [{ providerId: 'google.com' }] }]), /provider metadata/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', emailVerified: 'false' }]), /emailVerified/);
+  assert.throws(() => validateAuthImportPayload([{ localId: 'u1', disabled: 'false' }]), /disabled/);
+});
+
+test('Auth metadata timestamps are normalized to ISO-8601 and invalid values fail closed', () => {
+  const [record] = buildAuthImportRecords([{ localId: 'u1', createdAt: '1700000000000' }]);
+  assert.equal(record.metadata.creationTime, '2023-11-14T22:13:20.000Z');
+  assert.throws(() => buildAuthImportRecords([{ localId: 'u1', createdAt: 'not-a-date' }]), /Invalid createdAt timestamp/);
 });
