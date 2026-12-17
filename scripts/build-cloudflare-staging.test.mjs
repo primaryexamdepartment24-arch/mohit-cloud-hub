@@ -115,7 +115,7 @@ test("missing required variables fail before touching existing dist", () => {
     env: env({ KVS_STAGING_FIREBASE_APP_ID: "" }),
     sourceHtmlPath: f.sourceHtmlPath,
     finalDistDir: f.finalDistDir
-  }), /missing required variable/);
+  }), /Missing required staging variable/);
   assert.equal(fs.readFileSync(path.join(f.finalDistDir, "keep.txt"), "utf8"), "EXISTING_DIST_MUST_SURVIVE");
 });
 
