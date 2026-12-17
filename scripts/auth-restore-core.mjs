@@ -64,6 +64,9 @@ export function validateAuthImportPayload(parsed) {
     if (hasHash && (!isStandardBase64(user.passwordHash) || !isStandardBase64(user.salt))) {
       throw new Error('[AUTH_RESTORE] Password hash and salt must use valid standard Base64 encoding.');
     }
+    if (user.mfaInfo !== undefined && (!Array.isArray(user.mfaInfo) || user.mfaInfo.length > 0)) {
+      throw new Error('[AUTH_RESTORE] MFA enrollment data is present but this restore runner does not yet support importing MFA factors.');
+    }
     if (user.providerUserInfo !== undefined && (!Array.isArray(user.providerUserInfo) ||
         user.providerUserInfo.some(provider => !provider || typeof provider !== 'object' || Array.isArray(provider) ||
           typeof provider.rawId !== 'string' || !provider.rawId.trim() ||
