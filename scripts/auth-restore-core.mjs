@@ -34,7 +34,9 @@ export function validateAuthImportPayload(parsed) {
     }
     if (seenUids.has(user.localId)) throw new Error('[AUTH_RESTORE] Duplicate UID in backup.');
     seenUids.add(user.localId);
-    if (user.emailVerified !== undefined && typeof user.emailVerified !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid emailVerified field.');\n    if (user.disabled !== undefined && typeof user.disabled !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid disabled field.');\n    if (user.email !== undefined && user.email !== null) {
+    if (user.emailVerified !== undefined && typeof user.emailVerified !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid emailVerified field.');
+    if (user.disabled !== undefined && typeof user.disabled !== 'boolean') throw new Error('[AUTH_RESTORE] Invalid disabled field.');
+    if (user.email !== undefined && user.email !== null) {
       if (typeof user.email !== 'string' || !user.email.trim()) throw new Error('[AUTH_RESTORE] Invalid email field.');
       const email = user.email.trim().toLowerCase();
       if (seenEmails.has(email)) throw new Error('[AUTH_RESTORE] Duplicate email in backup.');
@@ -63,7 +65,7 @@ export function validateAuthImportPayload(parsed) {
 
 function toFirebaseIsoTimestamp(value, fieldName) {
   if (value === undefined || value === null || value === '') return undefined;
-  const date = typeof value === 'number' || /^\\d+$/.test(String(value))
+  const date = typeof value === 'number' || /^\d+$/.test(String(value))
     ? new Date(Number(value))
     : new Date(String(value));
   if (!Number.isFinite(date.getTime())) throw new Error('[AUTH_RESTORE] Invalid ' + fieldName + ' timestamp.');
