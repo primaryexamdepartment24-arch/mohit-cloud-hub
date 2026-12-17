@@ -22,7 +22,7 @@ async function listAllUsers(auth) {
 }
 
 export async function runAuthRestoreWithClient({ auth, app, targetProjectId, records, hash, logger = console }) {
-  try {
+
     if (app?.options?.projectId !== targetProjectId) {
       throw new Error('[AUTH_RESTORE] Resolved Firebase project does not match the explicitly confirmed target.');
     }
@@ -73,25 +73,6 @@ export async function runAuthRestoreWithClient({ auth, app, targetProjectId, rec
         writesPerformed: true
       }));
     return { importedUserCount: records.length, verifiedUserCount: after.length, writesPerformed: true };
-  } finally {
-    if (records) {
-      for (const record of records) {
-        record.passwordHash?.fill(0);
-        record.passwordSalt?.fill(0);
-      }
-    }
-    if (hash) {
-      hash.key?.fill(0);
-      hash.saltSeparator?.fill(0);
-    }
-    if (app) {
-      try {
-        await app.delete();
-      } catch {
-        logger.error('[AUTH_RESTORE] Admin app cleanup failed; this is not evidence that the import failed. Inspect the target before any further action; do not retry automatically.');
-      }
-    }
-  }
 }
 
 import { verifyImportedAuthUsers } from './auth-restore-core.mjs';
